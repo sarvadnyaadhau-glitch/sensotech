@@ -7,7 +7,8 @@
     "dev": "export NODE_ENV=development && pnpm run build && pnpm run start",
     "build": "node ./build.mjs",
     "start": "node --enable-source-maps ./dist/index.mjs",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "sensor-ingest": "node --enable-source-maps ./dist/scripts/sensor-ingest.mjs"
   },
   "dependencies": {
     "@clerk/express": "^2.1.48",
@@ -20,6 +21,7 @@
     "cors": "^2",
     "drizzle-orm": "catalog:",
     "express": "^5",
+    "firebase-admin": "^13.0.0",
     "http-proxy-middleware": "^4.2.0",
     "pino": "^9",
     "pino-http": "^10"

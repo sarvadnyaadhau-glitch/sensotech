@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { ai } from "@workspace/integrations-gemini-ai";
+
 
 const router = Router();
 
@@ -571,6 +571,7 @@ IMPORTANT RULES:
 6. When talking about crops — refer to "${crop}".
 7. When talking about fertilizer — refer to "${fertilizer}".`;
 
+    const { ai } = await import("@workspace/integrations-gemini-ai");
     const response = await ai.models.generateContent({
       model: "gemini-3-flash-preview",
       contents: [{ role: "user", parts: [{ text: question }] }],

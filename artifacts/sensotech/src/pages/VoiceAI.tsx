@@ -16,6 +16,7 @@ import { useSensorData } from "@/lib/useSensorData";
 
 interface VoiceAIProps {
   onBack: () => void;
+  farmId?: string;
 }
 
 interface ChatMessage {
@@ -433,11 +434,11 @@ function looksLikeDate(q: string): boolean {
 /*  VOICEAI COMPONENT                                                           */
 /* ═══════════════════════════════════════════════════════════════════════════════════════════════════ */
 
-export default function VoiceAI({ onBack }: VoiceAIProps) {
+export default function VoiceAI({ onBack, farmId }: VoiceAIProps) {
   const [lang, setLang] = useState<Language>(() => getSavedLang() ?? "en");
   const [showPicker, setShowPicker] = useState(() => !getSavedLang());
   const [showLangDropdown, setShowLangDropdown] = useState(false);
-  const { data: sensorData } = useSensorData();
+  const { data: sensorData } = useSensorData(farmId);
   const [phase, setPhase] = useState<Phase>("idle");
   const [messages, setMessages] = useState<ChatMessage[]>(() => {
     const saved = getSavedLang();

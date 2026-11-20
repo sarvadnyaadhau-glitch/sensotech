@@ -47,3 +47,12 @@ Thumbs.db
 # Replit
 .cache/
 .local/
+
+# local environment variables
+.env.local
+.env.*.local
+
+.env
+
+# Generated Replit security rules
+.config/replit/.semgrep/semgrep_rules.json

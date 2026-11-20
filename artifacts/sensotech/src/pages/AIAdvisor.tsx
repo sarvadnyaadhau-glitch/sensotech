@@ -5,10 +5,11 @@ import { useSensorData } from "@/lib/useSensorData";
 interface AIAdvisorProps {
   onBack: () => void;
   lang: Language;
+  farmId: string;
 }
 
-export default function AIAdvisor({ onBack, lang }: AIAdvisorProps) {
-  const { data: sensorData, loading } = useSensorData();
+export default function AIAdvisor({ onBack, lang, farmId }: AIAdvisorProps) {
+  const { data: sensorData, loading } = useSensorData(farmId);
 
   const cropName = sensorData.crop || "Cotton";
   const fertilizerName = sensorData.fertilizer || "No Fertilizer Required";

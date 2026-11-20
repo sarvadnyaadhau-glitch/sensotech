@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Leaf } from "lucide-react";
 import { t, type Language } from "@/lib/translations";
+import { useSensorData } from "@/lib/useSensorData";
 
 interface HomeScreenProps {
   profile: { name: string; mobile: string; address: string };
@@ -10,6 +11,7 @@ interface HomeScreenProps {
   lang: Language;
   onLogout: () => void;
   isAdmin: boolean;
+  activeFarm?: string;
 }
 
 const farms = [
@@ -45,8 +47,31 @@ const farms = [
   },
 ];
 
-export default function HomeScreen({ profile, onFarmClick, onNav, activeNav, lang, onLogout, isAdmin }: HomeScreenProps) {
+export default function HomeScreen({ profile, onFarmClick, onNav, activeNav, lang, onLogout, isAdmin, activeFarm }: HomeScreenProps) {
   const [showProfile, setShowProfile] = useState(false);
+  const { health } = useSensorData(activeFarm);
+
+  const getBadgeColor = () => {
+    switch (health.status) {
+      case "live": return "#4ade80";
+      case "stale": return "#fde047";
+      case "demo": return "#60a5fa";
+      case "no_timestamp": return "#a78bfa";
+      case "invalid_farm": return "#9ca3af";
+      default: return "#ef4444";
+    }
+  };
+  const badgeColor = getBadgeColor();
+  const badgeText =
+    health.status === "live"
+      ? t(lang, "live")
+      : health.status === "demo"
+      ? "Demo"
+      : health.status === "stale"
+      ? "Stale"
+      : health.status === "invalid_farm"
+      ? "Neutral"
+      : "Offline";
 
   return (
     <div
@@ -90,9 +115,9 @@ export default function HomeScreen({ profile, onFarmClick, onNav, activeNav, lan
 
             {/* Profile Icon */}
             <div className="flex items-center gap-2">
-              <div className="flex items-center gap-1">
-                <div className="w-2 h-2 rounded-full bg-green-400 animate-pulse" />
-                <span className="text-green-300 text-xs font-bold">{t(lang, "live")}</span>
+              <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-full" style={{ background: `${badgeColor}15`, border: `1px solid ${badgeColor}40` }}>
+                <div className="w-1.5 h-1.5 rounded-full animate-pulse" style={{ background: badgeColor }} />
+                <span className="text-[11px] font-bold" style={{ color: badgeColor }}>{badgeText}</span>
               </div>
               {isAdmin && (
                 <span

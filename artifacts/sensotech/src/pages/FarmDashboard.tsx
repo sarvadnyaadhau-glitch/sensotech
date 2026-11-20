@@ -154,17 +154,41 @@ async function fetchAkolaWeather(): Promise<WeatherDay[]> {
 }
 
 export default function FarmDashboard({
-  farmId: _farmId,
+  farmId,
   profile,
   onBack,
   onAIAdvisor,
   onVoiceAI,
   lang,
 }: FarmDashboardProps) {
-  const { data: sensorData } = useSensorData();
+  const { data: sensorData, health } = useSensorData(farmId);
   const [pumpOn, setPumpOn] = useState(true);
   const [weatherDays, setWeatherDays] = useState<WeatherDay[]>([]);
   const [weatherLoading, setWeatherLoading] = useState(true);
+  
+  // Health badge display logic
+  const getBadgeColor = () => {
+    switch (health.status) {
+      case "live": return "#4ade80";
+      case "stale": return "#fde047";
+      case "demo": return "#60a5fa";
+      case "no_timestamp": return "#a78bfa";
+      case "invalid_farm": return "#9ca3af";
+      default: return "#ef4444"; // disconnected
+    }
+  };
+  const badgeColor = getBadgeColor();
+
+  const getBadgeTextKey = () => {
+    switch (health.status) {
+      case "live": return "liveSensors";
+      case "stale": return "staleSensors";
+      case "demo": return "demoDataMode";
+      case "no_timestamp": return "noTimestamp";
+      case "invalid_farm": return "invalidFarm";
+      default: return "sensorDisconnected";
+    }
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -349,13 +373,60 @@ export default function FarmDashboard({
               Mauli Farm {t(lang, "dashboard")}
             </h1>
           </div>
-          <div className="flex items-center gap-1">
-            <div className="w-2 h-2 rounded-full bg-green-400 animate-pulse" />
-            <span className="text-green-400 text-xs">
-              {t(lang, "liveSensors")}
+          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full" style={{ background: `${badgeColor}15`, border: `1px solid ${badgeColor}40` }}>
+            <div className="w-2 h-2 rounded-full animate-pulse" style={{ background: badgeColor }} />
+            <span className="text-xs font-semibold" style={{ color: badgeColor }}>
+              {t(lang, getBadgeTextKey())}
             </span>
           </div>
         </div>
+
+        {/* Health status banner when not live */}
+        {health.status !== "live" && (
+          <div
+            className="px-4 py-2 text-xs flex items-center justify-between"
+            style={{
+              background: health.status === "demo"
+                  ? "rgba(96, 165, 250, 0.15)"
+                  : health.status === "stale"
+                  ? "rgba(253, 224, 71, 0.15)"
+                  : health.status === "invalid_farm"
+                  ? "rgba(156, 163, 175, 0.15)"
+                  : "rgba(239, 68, 68, 0.15)",
+              borderBottom: `1px solid ${
+                health.status === "demo"
+                  ? "rgba(96, 165, 250, 0.3)"
+                  : health.status === "stale"
+                  ? "rgba(253, 224, 71, 0.3)"
+                  : health.status === "invalid_farm"
+                  ? "rgba(156, 163, 175, 0.3)"
+                  : "rgba(239, 68, 68, 0.3)"
+              }`,
+              color: health.status === "demo"
+                  ? "#93c5fd"
+                  : health.status === "stale"
+                  ? "#fef08a"
+                  : health.status === "invalid_farm"
+                  ? "#e5e7eb"
+                  : "#fca5a5",
+            }}
+          >
+            <span>
+              {health.status === "demo"
+                ? t(lang, "demoBannerText")
+                : health.status === "stale"
+                ? t(lang, "staleBannerText")
+                : health.status === "invalid_farm"
+                ? t(lang, "invalidFarmBannerText")
+                : t(lang, "disconnectedBannerText")}
+            </span>
+            {health.lastSeen && (
+              <span className="opacity-75 text-[10px]">
+                {Math.round((Date.now() - health.lastSeen.getTime()) / 60000)}m ago
+              </span>
+            )}
+          </div>
+        )}
 
         {/* Content */}
         <div className="flex-1 px-4 pt-4 pb-28 overflow-y-auto">

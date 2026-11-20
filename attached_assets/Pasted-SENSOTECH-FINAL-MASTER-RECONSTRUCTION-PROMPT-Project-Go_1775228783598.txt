@@ -18,7 +18,7 @@ Size: Make the 5 circular progress charts much larger. They should dominate the 
 Included Charts: 1. Soil Moisture (%), 2. pH Value, 3. EC Value (ms), 4. Nitrogen (N), 5. Temperature (°C).
 Pump Control: Below the charts, keep the 'Pump Auto ON/OFF' toggle. When ON, status should change to "Pump is Running". Below it, keep the text: "System Status: Self-Operated (AI Controlled)".
 5. SENSOTECH Voice AI "The Brain" (Gemini Integration):
-Mic Button: Make the Mic button functional using the Web Speech API (Speech-to-Text).
+Mic Button: Mqake the Mic button functional using the Web Speech API (Speech-to-Text).
 AI Processing: Link the converted text to the Gemini 3 Flash API.
 AI Personality: The AI must act as a 'Smart Farming Expert'. It should analyze the dashboard's current sensor data to answer questions (e.g., "Should I water my farm?" or "Is my soil pH okay?").
 Fallback Logic: If the question is non-farming related or too complex, the AI should say: "I am not sure about this. For better guidance, please click on the Expert Call button to talk to our specialist."

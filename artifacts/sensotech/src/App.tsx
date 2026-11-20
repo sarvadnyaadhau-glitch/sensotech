@@ -1,3 +1,4 @@
+import SoilTestRecords from "@/routes/SoilTestRecords";
 import { useEffect, useState } from "react";
 import {
   ClerkProvider,
@@ -23,6 +24,7 @@ import HomeScreen from "@/pages/HomeScreen";
 import FarmDashboard from "@/pages/FarmDashboard";
 import AIAdvisor from "@/pages/AIAdvisor";
 import VoiceAI from "@/pages/VoiceAI";
+import Historical from "@/routes/Historical";
 import { type Language } from "@/lib/translations";
 
 type Step = "language" | "profile" | "home" | "dashboard" | "ai" | "voiceai";
@@ -220,6 +222,7 @@ function AuthenticatedApp() {
         lang={lang}
         onLogout={handleLogout}
         isAdmin={isAdmin}
+        activeFarm={activeFarm}
       />
     );
   }
@@ -238,10 +241,10 @@ function AuthenticatedApp() {
   }
 
   if (step === "ai") {
-    return <AIAdvisor onBack={() => setStep("dashboard")} lang={lang} />;
+    return <AIAdvisor onBack={() => setStep("dashboard")} lang={lang} farmId={activeFarm} />;
   }
 
-  return <VoiceAI onBack={() => setStep("dashboard")} />;
+  return <VoiceAI onBack={() => setStep("dashboard")} farmId={activeFarm} />;
 }
 
 function getStoredProfile(value: unknown): StoredProfile | null {
@@ -271,11 +274,29 @@ function HomeRoute() {
   return isSignedIn ? <AuthenticatedApp /> : <PublicHome />;
 }
 
+// Historical page authentication and route
+function HistoricalRoute() {
+  const { isLoaded, isSignedIn } = useAuth();
+
+  if (!isLoaded) return <AuthLoading />;
+
+  return isSignedIn ? <Historical /> : <Redirect to="/" />;
+}
+function SoilTestRecordsRoute() {
+  const { isLoaded, isSignedIn } = useAuth();
+
+  if (!isLoaded) return <AuthLoading />;
+
+  return isSignedIn ? <SoilTestRecords /> : <Redirect to="/" />;
+}
+
 function ClerkRoutes() {
   return (
     <Switch>
       <Route path="/sign-in/*?" component={SignInPage} />
       <Route path="/sign-up/*?" component={SignUpPage} />
+      <Route path="/historical" component={HistoricalRoute} />
+      <Route path="/soil-test-records" component={SoilTestRecordsRoute} />
       <Route path="/" component={HomeRoute} />
       <Route>
         <Redirect to="/" />
@@ -283,6 +304,8 @@ function ClerkRoutes() {
     </Switch>
   );
 }
+
+
 
 function useNightMode() {
   const [isNight, setIsNight] = useState(() => {
