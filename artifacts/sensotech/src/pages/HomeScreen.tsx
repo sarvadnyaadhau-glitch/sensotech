@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Leaf } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { ExternalLink, Leaf, RefreshCw } from "lucide-react";
 import { t, type Language } from "@/lib/translations";
 
 interface HomeScreenProps {
@@ -280,52 +280,283 @@ function CommunityChat({ lang }: { lang: Language }) {
   );
 }
 
+interface FarmingNewsItem {
+  id: string;
+  title: string;
+  summary: string;
+  source: string;
+  category: string;
+  url: string;
+  publishedAt: string | null;
+}
+
+interface FarmingNewsResponse {
+  items: FarmingNewsItem[];
+  fetchedAt: string | null;
+  isStale: boolean;
+  isPartial: boolean;
+}
+
+const NEWS_COPY: Record<
+  Language,
+  {
+    latest: string;
+    refresh: string;
+    loading: string;
+    error: string;
+    retry: string;
+    empty: string;
+    readArticle: string;
+    dateUnavailable: string;
+    updated: string;
+    stale: string;
+    partial: string;
+  }
+> = {
+  en: {
+    latest: "Latest agriculture updates",
+    refresh: "Refresh",
+    loading: "Loading real agriculture news...",
+    error: "News is temporarily unavailable. Please try again.",
+    retry: "Try again",
+    empty: "No recent agriculture stories are available right now.",
+    readArticle: "Read original article",
+    dateUnavailable: "Publication date unavailable",
+    updated: "Last checked",
+    stale: "News sources are temporarily unavailable. Showing the last successful update.",
+    partial: "Some news sources could not be reached. Showing the available stories.",
+  },
+  mr: {
+    latest: "शेतीविषयक ताज्या बातम्या",
+    refresh: "रीफ्रेश",
+    loading: "खऱ्या शेती बातम्या आणत आहोत...",
+    error: "बातम्या सध्या उपलब्ध नाहीत. पुन्हा प्रयत्न करा.",
+    retry: "पुन्हा प्रयत्न करा",
+    empty: "सध्या नवीन शेती बातम्या उपलब्ध नाहीत.",
+    readArticle: "मूळ बातमी वाचा",
+    dateUnavailable: "प्रकाशन तारीख उपलब्ध नाही",
+    updated: "शेवटचे तपासले",
+    stale: "बातमी स्रोत सध्या उपलब्ध नाहीत. शेवटचे यशस्वी अपडेट दाखवत आहोत.",
+    partial: "काही बातमी स्रोत उपलब्ध नाहीत. उपलब्ध बातम्या दाखवत आहोत.",
+  },
+  hi: {
+    latest: "खेती की ताज़ा खबरें",
+    refresh: "रिफ्रेश",
+    loading: "असली कृषि समाचार लोड हो रहे हैं...",
+    error: "समाचार अभी उपलब्ध नहीं हैं। कृपया फिर कोशिश करें।",
+    retry: "फिर कोशिश करें",
+    empty: "अभी कोई नई कृषि खबर उपलब्ध नहीं है।",
+    readArticle: "मूल खबर पढ़ें",
+    dateUnavailable: "प्रकाशन की तारीख उपलब्ध नहीं",
+    updated: "आखिरी बार जाँचा गया",
+    stale: "समाचार स्रोत अभी उपलब्ध नहीं हैं। पिछला सफल अपडेट दिखाया जा रहा है।",
+    partial: "कुछ समाचार स्रोत उपलब्ध नहीं हैं। उपलब्ध खबरें दिखाई जा रही हैं।",
+  },
+};
+
 function FarmingNews({ lang }: { lang: Language }) {
-  const news = [
-    { id: 1, title: "Maharashtra Farmers Get New Subsidy Scheme for Drip Irrigation", channel: "AgriTV India", views: "2.4M", time: "2 days ago", thumb: "/maharashtra-subsidy-news.png", duration: "12:34" },
-    { id: 2, title: "New AI Technology Predicts Pest Attacks 2 Weeks in Advance", channel: "KisanTV", views: "890K", time: "3 days ago", thumb: "/ai-pest-prediction-news.png", duration: "8:21" },
-    { id: 3, title: "Water Conservation Techniques for Summer Farming - Expert Guide", channel: "Smart Farming", views: "1.2M", time: "4 days ago", thumb: "/water-conservation-news.png", duration: "15:07" },
-    { id: 4, title: "MSP Rates Announced for Kharif 2025 Season", channel: "India AgriNews", views: "3.1M", time: "5 days ago", thumb: "/msp-kharif-news.png", duration: "6:45" },
-    { id: 5, title: "Soil Health Card Program: How to Get Maximum Benefits", channel: "Krishi Jagat", views: "567K", time: "6 days ago", thumb: "https://images.unsplash.com/photo-1586771107445-d3ca888129ce?w=400&q=80", duration: "10:12" },
-  ];
+  const copy = NEWS_COPY[lang];
+  const locale = lang === "mr" ? "mr-IN" : lang === "hi" ? "hi-IN" : "en-IN";
+  const [items, setItems] = useState<FarmingNewsItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [fetchedAt, setFetchedAt] = useState<string | null>(null);
+  const [isStale, setIsStale] = useState(false);
+  const [isPartial, setIsPartial] = useState(false);
+
+  const loadNews = useCallback(async () => {
+    setLoading(true);
+    setError("");
+
+    try {
+      const response = await fetch("/api/news", {
+        method: "GET",
+        headers: { Accept: "application/json" },
+        credentials: "same-origin",
+      });
+      const payload = (await response.json()) as FarmingNewsResponse & {
+        error?: string;
+      };
+
+      if (!response.ok) {
+        throw new Error(payload.error || copy.error);
+      }
+
+      setItems(Array.isArray(payload.items) ? payload.items : []);
+      setFetchedAt(payload.fetchedAt ?? null);
+      setIsStale(Boolean(payload.isStale));
+      setIsPartial(Boolean(payload.isPartial));
+    } catch {
+      setError(copy.error);
+    } finally {
+      setLoading(false);
+    }
+  }, [copy.error]);
+
+  useEffect(() => {
+    void loadNews();
+  }, [loadNews]);
+
+  const formattedUpdateTime = fetchedAt
+    ? new Date(fetchedAt).toLocaleString(locale, {
+        day: "numeric",
+        month: "short",
+        hour: "numeric",
+        minute: "2-digit",
+      })
+    : null;
+
   return (
     <div>
-      <h2 className="text-white font-black text-xl mb-1">{t(lang, "farmingNews")}</h2>
-      <p className="text-white/40 text-xs mb-4 uppercase tracking-wider">{t(lang, "last7Days")}</p>
-      <div className="flex flex-col gap-4">
-        {news.map((item) => (
-          <div key={item.id} className="rounded-xl overflow-hidden" style={{ background: "rgba(0, 15, 0, 0.65)", border: "1px solid rgba(74, 222, 128, 0.15)" }}>
-            <div className="relative">
-              <img src={item.thumb} alt={item.title} className="w-full h-44 object-cover" />
-              <div className="absolute inset-0" style={{ background: "linear-gradient(to bottom, transparent 40%, rgba(0,0,0,0.45) 100%)" }} />
-              <div className="absolute bottom-2 right-2 px-2 py-0.5 rounded text-white text-xs font-bold" style={{ background: "rgba(0,0,0,0.85)" }}>{item.duration}</div>
-              <div className="absolute inset-0 flex items-center justify-center">
-                <div
-                  className="flex items-center justify-center"
+      <div className="flex items-start justify-between gap-3 mb-1">
+        <div>
+          <h2 className="text-white font-black text-xl mb-1">
+            {t(lang, "farmingNews")}
+          </h2>
+          <p className="text-green-300/70 text-xs uppercase tracking-wider">
+            {copy.latest}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => void loadNews()}
+          disabled={loading}
+          className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-green-200 disabled:opacity-50"
+          style={{
+            background: "rgba(74, 222, 128, 0.1)",
+            border: "1px solid rgba(74, 222, 128, 0.25)",
+          }}
+        >
+          <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
+          {copy.refresh}
+        </button>
+      </div>
+
+      {formattedUpdateTime && (
+        <p className="text-white/35 text-[11px] mb-4">
+          {copy.updated}: {formattedUpdateTime}
+        </p>
+      )}
+
+      {(isStale || isPartial) && (
+        <div
+          className="rounded-lg px-3 py-2 mb-3 text-xs text-amber-100/90"
+          style={{
+            background: "rgba(245, 158, 11, 0.1)",
+            border: "1px solid rgba(245, 158, 11, 0.22)",
+          }}
+        >
+          {isStale ? copy.stale : copy.partial}
+        </div>
+      )}
+
+      {error && (
+        <div
+          className="rounded-xl p-4 mb-3 text-sm text-red-100"
+          style={{
+            background: "rgba(127, 29, 29, 0.2)",
+            border: "1px solid rgba(248, 113, 113, 0.25)",
+          }}
+        >
+          <p>{error}</p>
+          <button
+            type="button"
+            onClick={() => void loadNews()}
+            className="mt-2 font-bold text-red-200 underline underline-offset-2"
+          >
+            {copy.retry}
+          </button>
+        </div>
+      )}
+
+      {loading && items.length === 0 && (
+        <div
+          className="rounded-xl p-5 text-center text-sm text-white/55"
+          style={{
+            background: "rgba(0, 15, 0, 0.65)",
+            border: "1px solid rgba(74, 222, 128, 0.15)",
+          }}
+        >
+          <RefreshCw size={18} className="animate-spin mx-auto mb-2 text-green-300" />
+          {copy.loading}
+        </div>
+      )}
+
+      {!loading && !error && items.length === 0 && (
+        <div
+          className="rounded-xl p-5 text-center text-sm text-white/55"
+          style={{
+            background: "rgba(0, 15, 0, 0.65)",
+            border: "1px solid rgba(74, 222, 128, 0.15)",
+          }}
+        >
+          {copy.empty}
+        </div>
+      )}
+
+      <div className="flex flex-col gap-3 mt-3">
+        {items.map((item) => {
+          const publishedLabel = item.publishedAt
+            ? new Date(item.publishedAt).toLocaleString(locale, {
+                day: "numeric",
+                month: "short",
+                year: "numeric",
+                hour: "numeric",
+                minute: "2-digit",
+              })
+            : copy.dateUnavailable;
+
+          return (
+            <article
+              key={item.id}
+              className="rounded-xl p-4"
+              style={{
+                background: "rgba(0, 15, 0, 0.72)",
+                border: "1px solid rgba(74, 222, 128, 0.15)",
+              }}
+            >
+              <div className="flex items-center justify-between gap-2 mb-3">
+                <span
+                  className="rounded-full px-2.5 py-1 text-[10px] font-bold text-green-200"
                   style={{
-                    width: 52,
-                    height: 52,
-                    borderRadius: "50%",
-                    background: "rgba(0,0,0,0.55)",
-                    border: "2.5px solid rgba(255,255,255,0.85)",
-                    backdropFilter: "blur(2px)",
+                    background: "rgba(74, 222, 128, 0.1)",
+                    border: "1px solid rgba(74, 222, 128, 0.22)",
                   }}
                 >
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="white">
-                    <polygon points="6,3 20,12 6,21" />
-                  </svg>
-                </div>
+                  {item.category}
+                </span>
+                <span className="text-white/40 text-[11px] text-right">
+                  {publishedLabel}
+                </span>
               </div>
-            </div>
-            <div className="p-3">
-              <p className="text-white font-bold text-sm leading-tight mb-2">{item.title}</p>
-              <div className="flex items-center justify-between">
-                <span className="text-green-400 text-xs">{item.channel}</span>
-                <span className="text-white/40 text-xs">{item.views} views • {item.time}</span>
+
+              <h3 className="text-white font-bold text-base leading-snug mb-2">
+                {item.title}
+              </h3>
+
+              {item.summary && (
+                <p className="text-white/65 text-sm leading-relaxed mb-3">
+                  {item.summary}
+                </p>
+              )}
+
+              <div className="flex items-center justify-between gap-3 pt-2 border-t border-white/10">
+                <span className="text-green-300 text-xs font-semibold">
+                  {item.source}
+                </span>
+                <a
+                  href={item.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-green-200 hover:text-green-100"
+                >
+                  {copy.readArticle}
+                  <ExternalLink size={13} />
+                </a>
               </div>
-            </div>
-          </div>
-        ))}
+            </article>
+          );
+        })}
       </div>
     </div>
   );
