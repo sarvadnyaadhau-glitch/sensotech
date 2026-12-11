@@ -282,11 +282,13 @@ function CommunityChat({ lang }: { lang: Language }) {
 
 interface FarmingNewsItem {
   id: string;
+  videoId: string;
   title: string;
   summary: string;
   source: string;
   category: string;
   url: string;
+  thumbnailUrl: string;
   publishedAt: string | null;
 }
 
@@ -306,7 +308,7 @@ const NEWS_COPY: Record<
     error: string;
     retry: string;
     empty: string;
-    readArticle: string;
+    watchVideo: string;
     dateUnavailable: string;
     updated: string;
     stale: string;
@@ -320,7 +322,7 @@ const NEWS_COPY: Record<
     error: "News is temporarily unavailable. Please try again.",
     retry: "Try again",
     empty: "No recent agriculture stories are available right now.",
-    readArticle: "Read original article",
+    watchVideo: "Watch on YouTube",
     dateUnavailable: "Publication date unavailable",
     updated: "Last checked",
     stale: "News sources are temporarily unavailable. Showing the last successful update.",
@@ -333,7 +335,7 @@ const NEWS_COPY: Record<
     error: "बातम्या सध्या उपलब्ध नाहीत. पुन्हा प्रयत्न करा.",
     retry: "पुन्हा प्रयत्न करा",
     empty: "सध्या नवीन शेती बातम्या उपलब्ध नाहीत.",
-    readArticle: "मूळ बातमी वाचा",
+    watchVideo: "YouTube वर पाहा",
     dateUnavailable: "प्रकाशन तारीख उपलब्ध नाही",
     updated: "शेवटचे तपासले",
     stale: "बातमी स्रोत सध्या उपलब्ध नाहीत. शेवटचे यशस्वी अपडेट दाखवत आहोत.",
@@ -346,7 +348,7 @@ const NEWS_COPY: Record<
     error: "समाचार अभी उपलब्ध नहीं हैं। कृपया फिर कोशिश करें।",
     retry: "फिर कोशिश करें",
     empty: "अभी कोई नई कृषि खबर उपलब्ध नहीं है।",
-    readArticle: "मूल खबर पढ़ें",
+    watchVideo: "YouTube पर देखें",
     dateUnavailable: "प्रकाशन की तारीख उपलब्ध नहीं",
     updated: "आखिरी बार जाँचा गया",
     stale: "समाचार स्रोत अभी उपलब्ध नहीं हैं। पिछला सफल अपडेट दिखाया जा रहा है।",
@@ -507,55 +509,86 @@ function FarmingNews({ lang }: { lang: Language }) {
             : copy.dateUnavailable;
 
           return (
-            <article
-              key={item.id}
-              className="rounded-xl p-4"
+            <a
+              key={item.videoId}
+              href={item.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={\`\${item.title} — \${copy.watchVideo}\`}
+              className="block rounded-xl overflow-hidden group focus:outline-none focus-visible:ring-2 focus-visible:ring-green-300"
               style={{
                 background: "rgba(0, 15, 0, 0.72)",
-                border: "1px solid rgba(74, 222, 128, 0.15)",
+                border: "1px solid rgba(74, 222, 128, 0.2)",
               }}
             >
-              <div className="flex items-center justify-between gap-2 mb-3">
-                <span
-                  className="rounded-full px-2.5 py-1 text-[10px] font-bold text-green-200"
-                  style={{
-                    background: "rgba(74, 222, 128, 0.1)",
-                    border: "1px solid rgba(74, 222, 128, 0.22)",
-                  }}
+              <div className="relative">
+                <img
+                  src={item.thumbnailUrl}
+                  alt={item.title}
+                  loading="lazy"
+                  className="w-full aspect-video object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                />
+                <div
+                  className="absolute inset-0 flex items-center justify-center"
+                  style={{ background: "rgba(0, 0, 0, 0.12)" }}
                 >
-                  {item.category}
-                </span>
-                <span className="text-white/40 text-[11px] text-right">
-                  {publishedLabel}
+                  <span
+                    className="flex items-center justify-center rounded-full"
+                    style={{
+                      width: 58,
+                      height: 58,
+                      background: "rgba(0, 0, 0, 0.78)",
+                      border: "2px solid rgba(255, 255, 255, 0.9)",
+                      boxShadow: "0 4px 18px rgba(0,0,0,0.35)",
+                    }}
+                  >
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="white" aria-hidden="true">
+                      <polygon points="6,3 20,12 6,21" />
+                    </svg>
+                  </span>
+                </div>
+                <span className="absolute left-3 bottom-3 rounded px-2 py-1 text-[10px] font-black text-white bg-red-600">
+                  YouTube
                 </span>
               </div>
 
-              <h3 className="text-white font-bold text-base leading-snug mb-2">
-                {item.title}
-              </h3>
+              <div className="p-3">
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <span
+                    className="rounded-full px-2.5 py-1 text-[10px] font-bold text-green-200"
+                    style={{
+                      background: "rgba(74, 222, 128, 0.1)",
+                      border: "1px solid rgba(74, 222, 128, 0.22)",
+                    }}
+                  >
+                    {item.category}
+                  </span>
+                  <span className="text-white/40 text-[11px] text-right">
+                    {publishedLabel}
+                  </span>
+                </div>
 
-              {item.summary && (
-                <p className="text-white/65 text-sm leading-relaxed mb-3">
-                  {item.summary}
-                </p>
-              )}
+                <h3 className="text-white font-bold text-base leading-snug mb-2 group-hover:text-green-100">
+                  {item.title}
+                </h3>
 
-              <div className="flex items-center justify-between gap-3 pt-2 border-t border-white/10">
-                <span className="text-green-300 text-xs font-semibold">
-                  {item.source}
-                </span>
-                <a
-                  href={item.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 text-xs font-bold text-green-200 hover:text-green-100"
-                >
-                  {copy.readArticle}
-                  <ExternalLink size={13} />
-                </a>
+                {item.summary && (
+                  <p className="text-white/65 text-sm leading-relaxed mb-3 line-clamp-3">
+                    {item.summary}
+                  </p>
+                )}
+
+                <div className="flex items-center justify-between gap-3 pt-2 border-t border-white/10">
+                  <span className="text-green-300 text-xs font-semibold">
+                    {item.source}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-green-200">
+                    {copy.watchVideo}
+                    <ExternalLink size={13} />
+                  </span>
+                </div>
               </div>
-            </article>
-          );
+            </a>
         })}
       </div>
     </div>
