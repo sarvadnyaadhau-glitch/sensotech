@@ -25,6 +25,7 @@ import AIAdvisor from "@/pages/AIAdvisor";
 import VoiceAI from "@/pages/VoiceAI";
 import { type Language } from "@/lib/translations";
 import { setApiAuthTokenGetter } from "@/lib/api-url";
+import { setAuthTokenGetter } from "@workspace/api-client-react";
 
 type Step = "language" | "profile" | "home" | "dashboard" | "ai" | "voiceai";
 type NavTab = "home" | "chat" | "news";
