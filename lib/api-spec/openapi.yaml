@@ -11,6 +11,8 @@ tags:
     description: Health operations
   - name: farm-ai
     description: SENSOTECH Farm AI operations
+  - name: news
+    description: Live agriculture news from external publishers
 paths:
   /healthz:
     get:
@@ -62,6 +64,54 @@ paths:
                 $ref: "#/components/schemas/FarmAIResponse"
 components:
   schemas:
+    NewsItem:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        summary:
+          type: string
+        source:
+          type: string
+        category:
+          type: string
+        url:
+          type: string
+          format: uri
+        publishedAt:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+        - id
+        - title
+        - summary
+        - source
+        - category
+        - url
+        - publishedAt
+    NewsResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/NewsItem"
+        fetchedAt:
+          type: string
+          format: date-time
+          nullable: true
+        isStale:
+          type: boolean
+        isPartial:
+          type: boolean
+      required:
+        - items
+        - fetchedAt
+        - isStale
+        - isPartial
     HealthStatus:
       type: object
       properties:
