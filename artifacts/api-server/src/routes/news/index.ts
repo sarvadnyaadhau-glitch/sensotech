@@ -207,7 +207,7 @@ export function parseFeed(xml: string, feed: NewsFeed): NewsItem[] {
           ? parsedLink.searchParams.get("v")
           : null;
       const shortsMatch = parsedLink.pathname.match(
-        /^\\/shorts\\/([A-Za-z0-9_-]{11})\\/?$/,
+        /^\/shorts\/([A-Za-z0-9_-]{11})\/?$/,
       );
       const linkedVideoId = watchVideoId ?? shortsMatch?.[1] ?? null;
 
