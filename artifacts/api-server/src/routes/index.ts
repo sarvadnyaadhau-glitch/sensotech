@@ -4,6 +4,7 @@ import newsRouter from "./news";
 import farmAIRouter from "./farm-ai";
 import cropPlanRouter from "./crop-plan";
 import adminRouter from "./admin";
+import satelliteRouter from "./satellite";
 import { requireAdmin } from "../lib/admin";
 import { requireAuth } from "../middlewares/requireAuth";
 
@@ -13,6 +14,7 @@ router.use(healthRouter);
 router.use("/news", requireAuth, newsRouter);
 router.use("/farm-ai", requireAuth, farmAIRouter);
 router.use("/crop-plan", requireAuth, cropPlanRouter);
+router.use("/satellite", requireAuth, satelliteRouter);
 router.use("/admin", requireAdmin, adminRouter);
 
 export default router;
