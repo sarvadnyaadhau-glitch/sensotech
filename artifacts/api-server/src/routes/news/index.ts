@@ -137,7 +137,7 @@ function readTag(xml: string, tagName: string): string | null {
 
 function readArticleLink(itemXml: string): string | null {
   const alternateLink = itemXml.match(
-    /<link\\b(?=[^>]*\\brel=["']alternate["'])[^>]*\\bhref=["']([^"']+)["'][^>]*\\/?\\s*>/i,
+    /<link\b(?=[^>]*\brel=["']alternate["'])[^>]*\bhref=["']([^"']+)["'][^>]*\/?\s*>/i,
   );
   if (alternateLink?.[1]) {
     return decodeXmlEntities(alternateLink[1]).trim();
@@ -167,8 +167,7 @@ function parsePublishedDate(itemXml: string): string | null {
 
 function parseFeed(xml: string, feed: NewsFeed): NewsItem[] {
   const entries =
-    xml.match(/<(?:item|entry)\\b[^>]*>[\\s\\S]*?<\\/(?:item|entry)\\s*>/gi) ??
-    [];
+    xml.match(/<(?:item|entry)\b[^>]*>[\s\S]*?<\/(?:item|entry)\s*>/gi) ?? [];
 
   return entries.flatMap((entry): NewsItem[] => {
     const titleValue = readTag(entry, "title");
@@ -182,17 +181,22 @@ function parseFeed(xml: string, feed: NewsFeed): NewsItem[] {
     if (
       !title ||
       !/^[A-Za-z0-9_-]{11}$/.test(videoId) ||
-      (feedVideoLink && !feedVideoLink.includes(videoId))
+      !feedVideoLink
     ) {
       return [];
     }
 
-    if (
-      feed.agricultureOnly &&
-      !AGRICULTURE_TERMS.some((term) =>
-        title.toLowerCase().includes(term),
-      )
-    ) {
+    try {
+      const parsedLink = new URL(feedVideoLink);
+      if (
+        parsedLink.protocol !== "https:" ||
+        parsedLink.hostname !== "www.youtube.com" ||
+        parsedLink.pathname !== "/watch" ||
+        parsedLink.searchParams.get("v") !== videoId
+      ) {
+        return [];
+      }
+    } catch {
       return [];
     }
 
@@ -204,18 +208,27 @@ function parseFeed(xml: string, feed: NewsFeed): NewsItem[] {
       ? cleanXmlText(summaryValue).slice(0, 360)
       : "";
 
+    if (
+      feed.agricultureOnly &&
+      !AGRICULTURE_TERMS.some((term) =>
+        \`\${title} \${summary}\`.toLowerCase().includes(term),
+      )
+    ) {
+      return [];
+    }
+
     const thumbnailMatch = entry.match(
-      /<media:thumbnail\\b[^>]*\\burl=["']([^"']+)["'][^>]*\\/?\\s*>/i,
+      /<media:thumbnail\b[^>]*\burl=["']([^"']+)["'][^>]*\/?\s*>/i,
     );
     const suppliedThumbnail = thumbnailMatch?.[1]
       ? decodeXmlEntities(thumbnailMatch[1]).trim()
       : "";
     const thumbnailUrl = isSafeYoutubeThumbnail(suppliedThumbnail)
       ? suppliedThumbnail
-      : `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
+      : \`https://i.ytimg.com/vi/\${videoId}/hqdefault.jpg\`;
 
     const publishedAt = parsePublishedDate(entry);
-    const url = `https://www.youtube.com/watch?v=${videoId}`;
+    const url = \`https://www.youtube.com/watch?v=\${videoId}\`;
 
     return [
       {
