@@ -119,19 +119,19 @@ function decodeXmlEntities(value: string): string {
     .replace(/&lt;/gi, "<")
     .replace(/&gt;/gi, ">")
     .replace(/&nbsp;/gi, " ")
-    .replace(/&#(\\d+);/g, (_match, decimal: string) =>
+    .replace(/&#(\d+);/g, (_match, decimal: string) =>
       decodeCodePoint(decimal, 10),
     )
-    .replace(/&#x([\\da-f]+);/gi, (_match, hex: string) =>
+    .replace(/&#x([\da-f]+);/gi, (_match, hex: string) =>
       decodeCodePoint(hex, 16),
     );
 }
 
 function cleanXmlText(value: string): string {
-  const withoutCdata = value.replace(/<!\\[CDATA\\[([\\s\\S]*?)\\]\\]>/g, "$1");
+  const withoutCdata = value.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1");
   const decoded = decodeXmlEntities(withoutCdata);
   const withoutMarkup = decoded.replace(/<[^>]*>/g, " ");
-  return decodeXmlEntities(withoutMarkup).replace(/\\s+/g, " ").trim();
+  return decodeXmlEntities(withoutMarkup).replace(/\s+/g, " ").trim();
 }
 
 function readTag(xml: string, tagName: string): string | null {
