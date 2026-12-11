@@ -514,7 +514,7 @@ function FarmingNews({ lang }: { lang: Language }) {
               href={item.url}
               target="_blank"
               rel="noopener noreferrer"
-              aria-label={\`\${item.title} — \${copy.watchVideo}\`}
+              aria-label={item.title + " — " + copy.watchVideo}
               className="block rounded-xl overflow-hidden group focus:outline-none focus-visible:ring-2 focus-visible:ring-green-300"
               style={{
                 background: "rgba(0, 15, 0, 0.72)",
@@ -589,6 +589,7 @@ function FarmingNews({ lang }: { lang: Language }) {
                 </div>
               </div>
             </a>
+          );
         })}
       </div>
     </div>
