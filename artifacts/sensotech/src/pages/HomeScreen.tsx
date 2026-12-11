@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ExternalLink, Leaf, RefreshCw } from "lucide-react";
 import { t, type Language } from "@/lib/translations";
 import { apiFetch } from "@/lib/api-url";
+import AppSidebar, { type SidebarDestination } from "@/components/AppSidebar";
 
 interface HomeScreenProps {
   profile: { name: string; mobile: string; address: string };
@@ -11,6 +12,9 @@ interface HomeScreenProps {
   lang: Language;
   onLogout: () => void;
   isAdmin: boolean;
+  currentFarmName: string;
+  profileModalRequest: number;
+  onMenuNavigate: (destination: SidebarDestination) => void;
 }
 
 const farms = [
@@ -46,8 +50,12 @@ const farms = [
   },
 ];
 
-export default function HomeScreen({ profile, onFarmClick, onNav, activeNav, lang, onLogout, isAdmin }: HomeScreenProps) {
+export default function HomeScreen({ profile, onFarmClick, onNav, activeNav, lang, onLogout, isAdmin, currentFarmName, profileModalRequest, onMenuNavigate }: HomeScreenProps) {
   const [showProfile, setShowProfile] = useState(false);
+
+  useEffect(() => {
+    if (profileModalRequest > 0) setShowProfile(true);
+  }, [profileModalRequest]);
 
   return (
     <div
@@ -68,8 +76,10 @@ export default function HomeScreen({ profile, onFarmClick, onNav, activeNav, lan
           style={{ borderBottom: "1px solid rgba(74, 222, 128, 0.15)" }}
         >
           <div className="flex items-center justify-between mb-1">
-            {/* Logo + Name */}
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-3">
+              <AppSidebar currentFarmName={currentFarmName} onNavigate={onMenuNavigate} />
+              {/* Logo + Name */}
+              <div className="flex items-center gap-2">
               <div
                 className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0"
                 style={{ background: "rgba(74, 222, 128, 0.15)", border: "1.5px solid rgba(74, 222, 128, 0.4)" }}
@@ -87,6 +97,7 @@ export default function HomeScreen({ profile, onFarmClick, onNav, activeNav, lan
               >
                 SENSOTECH
               </span>
+              </div>
             </div>
 
             {/* Profile Icon */}
