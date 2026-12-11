@@ -14,9 +14,12 @@ import {
 import { type Language } from "@/lib/translations";
 import { useSensorData } from "@/lib/useSensorData";
 import { apiFetch } from "@/lib/api-url";
+import AppSidebar, { type SidebarDestination } from "@/components/AppSidebar";
 
 interface VoiceAIProps {
   onBack: () => void;
+  currentFarmName: string;
+  onMenuNavigate: (destination: SidebarDestination) => void;
 }
 
 interface ChatMessage {
@@ -434,7 +437,7 @@ function looksLikeDate(q: string): boolean {
 /*  VOICEAI COMPONENT                                                           */
 /* ═══════════════════════════════════════════════════════════════════════════════════════════════════ */
 
-export default function VoiceAI({ onBack }: VoiceAIProps) {
+export default function VoiceAI({ onBack, currentFarmName, onMenuNavigate }: VoiceAIProps) {
   const [lang, setLang] = useState<Language>(() => getSavedLang() ?? "en");
   const [showPicker, setShowPicker] = useState(() => !getSavedLang());
   const [showLangDropdown, setShowLangDropdown] = useState(false);
@@ -1008,6 +1011,7 @@ export default function VoiceAI({ onBack }: VoiceAIProps) {
           className="flex items-center gap-3 px-4 py-4 flex-shrink-0"
           style={{ borderBottom: "1px solid rgba(74,222,128,0.13)" }}
         >
+          <AppSidebar currentFarmName={currentFarmName} onNavigate={onMenuNavigate} />
           <button
             onClick={onBack}
             className="w-9 h-9 rounded-full flex items-center justify-center"
