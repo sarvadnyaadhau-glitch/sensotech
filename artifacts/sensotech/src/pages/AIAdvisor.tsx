@@ -1,13 +1,16 @@
 import { Leaf } from "lucide-react";
 import { t, type Language } from "@/lib/translations";
 import { useSensorData } from "@/lib/useSensorData";
+import AppSidebar, { type SidebarDestination } from "@/components/AppSidebar";
 
 interface AIAdvisorProps {
   onBack: () => void;
   lang: Language;
+  currentFarmName: string;
+  onMenuNavigate: (destination: SidebarDestination) => void;
 }
 
-export default function AIAdvisor({ onBack, lang }: AIAdvisorProps) {
+export default function AIAdvisor({ onBack, lang, currentFarmName, onMenuNavigate }: AIAdvisorProps) {
   const { data: sensorData, loading } = useSensorData();
 
   const cropName = sensorData.crop || "Cotton";
@@ -121,6 +124,7 @@ export default function AIAdvisor({ onBack, lang }: AIAdvisorProps) {
       <div className="relative z-10 flex flex-col min-h-screen">
         {/* Header */}
         <div className="flex items-center gap-3 px-4 py-4" style={{ borderBottom: "1px solid rgba(74, 222, 128, 0.15)" }}>
+          <AppSidebar currentFarmName={currentFarmName} onNavigate={onMenuNavigate} />
           <button
             onClick={onBack}
             className="w-9 h-9 rounded-full flex items-center justify-center"
