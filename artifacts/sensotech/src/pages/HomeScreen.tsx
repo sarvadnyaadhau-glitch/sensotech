@@ -13,7 +13,8 @@ interface HomeScreenProps {
   onLogout: () => void;
   isAdmin: boolean;
   currentFarmName: string;
-  profileModalRequest: number;
+  profileModalRequest: boolean;
+  onProfileModalHandled: () => void;
   onMenuNavigate: (destination: SidebarDestination) => void;
 }
 
@@ -54,8 +55,11 @@ export default function HomeScreen({ profile, onFarmClick, onNav, activeNav, lan
   const [showProfile, setShowProfile] = useState(false);
 
   useEffect(() => {
-    if (profileModalRequest > 0) setShowProfile(true);
-  }, [profileModalRequest]);
+    if (profileModalRequest) {
+      setShowProfile(true);
+      onProfileModalHandled();
+    }
+  }, [profileModalRequest, onProfileModalHandled]);
 
   return (
     <div
