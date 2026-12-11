@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { parseFeed } from "./index.ts";
+import { parseFeed, uniqueAndSort } from "./index.ts";
 
 const feed = {
   source: "DD Kisan",
@@ -68,6 +68,37 @@ test("rejects entries with invalid video IDs or mismatched watch links", () => {
   assert.deepEqual(parseFeed(atomFeed(invalidId, mismatchedLink), feed), []);
 });
 
+
+
+test("keeps distinct videos while deduplicating the same video across feed links", () => {
+  const firstVideo = atomEntry({
+    id: videoId,
+    title: "First agriculture update",
+  });
+  const duplicateAsShort = atomEntry({
+    id: videoId,
+    title: "Duplicate version of the first video",
+    link: `https://www.youtube.com/shorts/${videoId}`,
+  });
+  const secondVideoId = "Zyxwv987654";
+  const secondVideo = atomEntry({
+    id: secondVideoId,
+    title: "Second agriculture update",
+  });
+
+  const parsed = parseFeed(
+    atomFeed(firstVideo, duplicateAsShort, secondVideo),
+    feed,
+  );
+  const deduplicated = uniqueAndSort(parsed);
+
+  assert.equal(parsed.length, 3);
+  assert.equal(deduplicated.length, 2);
+  assert.deepEqual(
+    deduplicated.map((item) => item.videoId).sort(),
+    [videoId, secondVideoId].sort(),
+  );
+});
 
 test("accepts YouTube Shorts links and normalizes them to the video watch URL", () => {
   const shorts = atomEntry({
