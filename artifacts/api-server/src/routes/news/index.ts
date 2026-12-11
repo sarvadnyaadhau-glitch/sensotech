@@ -211,7 +211,7 @@ function parseFeed(xml: string, feed: NewsFeed): NewsItem[] {
     if (
       feed.agricultureOnly &&
       !AGRICULTURE_TERMS.some((term) =>
-        \`\${title} \${summary}\`.toLowerCase().includes(term),
+        `${title} ${summary}`.toLowerCase().includes(term),
       )
     ) {
       return [];
@@ -225,10 +225,10 @@ function parseFeed(xml: string, feed: NewsFeed): NewsItem[] {
       : "";
     const thumbnailUrl = isSafeYoutubeThumbnail(suppliedThumbnail)
       ? suppliedThumbnail
-      : \`https://i.ytimg.com/vi/\${videoId}/hqdefault.jpg\`;
+      : `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
 
     const publishedAt = parsePublishedDate(entry);
-    const url = \`https://www.youtube.com/watch?v=\${videoId}\`;
+    const url = `https://www.youtube.com/watch?v=${videoId}`;
 
     return [
       {
