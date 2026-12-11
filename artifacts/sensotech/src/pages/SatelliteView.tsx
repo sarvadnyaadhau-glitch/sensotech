@@ -26,6 +26,7 @@ type ProviderStatus = "checking" | "connected" | "needs-credentials" | "unavaila
 interface SatelliteViewProps {
   currentFarmName: string;
   farmId: string;
+  userId: string;
   onBack: () => void;
   onMenuNavigate: (destination: SidebarDestination) => void;
 }
@@ -235,10 +236,11 @@ function geometryToCoordinateText(geometry: SatelliteGeometry): string {
 export default function SatelliteView({
   currentFarmName,
   farmId,
+  userId,
   onBack,
   onMenuNavigate,
 }: SatelliteViewProps) {
-  const storageKey = STORAGE_PREFIX + farmId;
+  const storageKey = STORAGE_PREFIX + encodeURIComponent(userId) + ":" + farmId;
   const today = useMemo(() => new Date(), []);
   const thirtyDaysAgo = useMemo(() => {
     const date = new Date(today);
