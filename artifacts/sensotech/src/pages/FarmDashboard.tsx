@@ -3,6 +3,7 @@ import { Leaf, Mic, Phone } from "lucide-react";
 import { t, type Language } from "@/lib/translations";
 import { useSensorData } from "@/lib/useSensorData";
 import { apiFetch } from "@/lib/api-url";
+import AppSidebar, { type SidebarDestination } from "@/components/AppSidebar";
 
 interface FarmDashboardProps {
   farmId: string;
@@ -11,6 +12,8 @@ interface FarmDashboardProps {
   onAIAdvisor: () => void;
   onVoiceAI: () => void;
   lang: Language;
+  currentFarmName: string;
+  onMenuNavigate: (destination: SidebarDestination) => void;
 }
 
 function CircleProgress({
@@ -161,6 +164,8 @@ export default function FarmDashboard({
   onAIAdvisor,
   onVoiceAI,
   lang,
+  currentFarmName,
+  onMenuNavigate,
 }: FarmDashboardProps) {
   const { data: sensorData } = useSensorData();
   const [pumpOn, setPumpOn] = useState(true);
@@ -318,6 +323,7 @@ export default function FarmDashboard({
           className="flex items-center gap-3 px-4 py-4"
           style={{ borderBottom: "1px solid rgba(74, 222, 128, 0.15)" }}
         >
+          <AppSidebar currentFarmName={currentFarmName} onNavigate={onMenuNavigate} />
           <button
             onClick={onBack}
             className="w-9 h-9 rounded-full flex items-center justify-center"
@@ -347,7 +353,7 @@ export default function FarmDashboard({
               </span>
             </div>
             <h1 className="text-white font-black text-xl">
-              Mauli Farm {t(lang, "dashboard")}
+              {currentFarmName} {t(lang, "dashboard")}
             </h1>
           </div>
           <div className="flex items-center gap-1">
