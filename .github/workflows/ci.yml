@@ -1,0 +1,65 @@
+name: SENSOTECH CI
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sensotech-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Typecheck and production build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+          run_install: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Verify public YouTube agriculture feeds
+        shell: bash
+        run: |
+          set -euo pipefail
+          for channel_id in \
+            UCnDfmcUyhgJp6xC1LmBLfUg \
+            UCGn6a5SI8SNlj7WylmPD6GQ \
+            UCy5uIHLkQrHYd6Dj8CsqHrw
+          do
+            echo "Checking YouTube feed: ${channel_id}"
+            feed="$(curl --fail --silent --show-error --location --max-time 20 \
+              "https://www.youtube.com/feeds/videos.xml?channel_id=${channel_id}")"
+            grep -q "<entry>" <<< "${feed}"
+            grep -q "<yt:videoId>" <<< "${feed}"
+            echo "Feed returned video entries."
+          done
+
+      - name: Test YouTube RSS parser
+        run: node --experimental-strip-types --test artifacts/api-server/src/routes/news/index.test.mjs
+
+      - name: Run typecheck and production builds
+        run: pnpm run build

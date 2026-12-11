@@ -11,6 +11,8 @@ tags:
     description: Health operations
   - name: farm-ai
     description: SENSOTECH Farm AI operations
+  - name: news
+    description: Live agriculture news from external publishers
 paths:
   /healthz:
     get:
@@ -25,6 +27,23 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /news:
+    get:
+      operationId: getAgricultureNews
+      tags: [news]
+      summary: Get latest agriculture news
+      description: Returns recent agriculture videos with verified YouTube watch links, thumbnails, publishers, publication dates, and summaries.
+      responses:
+        "200":
+          description: Agriculture news stories
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NewsResponse"
+        "401":
+          description: Authentication required
+        "502":
+          description: News sources are temporarily unavailable
   /farm-ai/ask:
     post:
       operationId: askFarmAI
@@ -45,6 +64,63 @@ paths:
                 $ref: "#/components/schemas/FarmAIResponse"
 components:
   schemas:
+    NewsItem:
+      type: object
+      properties:
+        id:
+          type: string
+        videoId:
+          type: string
+          minLength: 11
+          maxLength: 11
+        title:
+          type: string
+        summary:
+          type: string
+        source:
+          type: string
+        category:
+          type: string
+        url:
+          type: string
+          format: uri
+        thumbnailUrl:
+          type: string
+          format: uri
+        publishedAt:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+        - id
+        - videoId
+        - title
+        - summary
+        - source
+        - category
+        - url
+        - thumbnailUrl
+        - publishedAt
+    NewsResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/NewsItem"
+        fetchedAt:
+          type: string
+          format: date-time
+          nullable: true
+        isStale:
+          type: boolean
+        isPartial:
+          type: boolean
+      required:
+        - items
+        - fetchedAt
+        - isStale
+        - isPartial
     HealthStatus:
       type: object
       properties:

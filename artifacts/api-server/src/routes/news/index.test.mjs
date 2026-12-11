@@ -1,0 +1,108 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { parseFeed } from "./index.ts";
+
+const feed = {
+  source: "DD Kisan",
+  category: "Government Farmer News",
+  url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCnDfmcUyhgJp6xC1LmBLfUg",
+  agricultureOnly: false,
+};
+
+const videoId = "Abcdef12345";
+const thumbnailUrl = `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
+
+function atomEntry({
+  id = videoId,
+  title = "Farmers learn smart irrigation techniques",
+  link = `https://www.youtube.com/watch?v=${id}`,
+  thumbnail = thumbnailUrl,
+  published = "2026-12-10T08:00:00+05:30",
+  description = "A practical agriculture update for Indian farmers.",
+} = {}) {
+  return `<entry>
+    <id>yt:video:${id}</id>
+    <yt:videoId>${id}</yt:videoId>
+    <yt:channelId>UCnDfmcUyhgJp6xC1LmBLfUg</yt:channelId>
+    <title>${title}</title>
+    <link rel="alternate" href="${link}" />
+    <published>${published}</published>
+    <media:group>
+      <media:description><![CDATA[${description}]]></media:description>
+      <media:thumbnail url="${thumbnail}" />
+    </media:group>
+  </entry>`;
+}
+
+function atomFeed(...entries) {
+  return `<?xml version="1.0" encoding="UTF-8"?>
+    <feed xmlns="http://www.w3.org/2005/Atom"
+      xmlns:yt="http://www.youtube.com/xml/schemas/2015"
+      xmlns:media="http://search.yahoo.com/mrss/">
+      ${entries.join("\n")}
+    </feed>`;
+}
+
+test("parses a valid YouTube Atom entry into a clickable video card", () => {
+  const [item] = parseFeed(atomFeed(atomEntry()), feed);
+
+  assert.ok(item);
+  assert.equal(item.videoId, videoId);
+  assert.equal(item.id, videoId);
+  assert.equal(item.title, "Farmers learn smart irrigation techniques");
+  assert.equal(item.source, "DD Kisan");
+  assert.equal(item.category, "Government Farmer News");
+  assert.equal(item.url, `https://www.youtube.com/watch?v=${videoId}`);
+  assert.equal(item.thumbnailUrl, thumbnailUrl);
+  assert.equal(item.summary, "A practical agriculture update for Indian farmers.");
+  assert.equal(item.publishedAt, "2026-12-10T02:30:00.000Z");
+});
+
+test("rejects entries with invalid video IDs or mismatched watch links", () => {
+  const invalidId = atomEntry({ id: "short" });
+  const mismatchedLink = atomEntry({
+    link: "https://www.youtube.com/watch?v=Zyxwv987654",
+  });
+
+  assert.deepEqual(parseFeed(atomFeed(invalidId, mismatchedLink), feed), []);
+});
+
+test("rejects an entry when its watch link is not YouTube", () => {
+  const badLink = atomEntry({
+    link: `https://example.com/watch?v=${videoId}`,
+  });
+
+  assert.deepEqual(parseFeed(atomFeed(badLink), feed), []);
+});
+
+test("uses a safe YouTube thumbnail fallback for an untrusted image URL", () => {
+  const [item] = parseFeed(
+    atomFeed(atomEntry({ thumbnail: "https://attacker.example/tracker.jpg" })),
+    feed,
+  );
+
+  assert.ok(item);
+  assert.equal(
+    item.thumbnailUrl,
+    `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
+  );
+});
+
+test("filters PIB-style government videos to agriculture-related topics", () => {
+  const governmentFeed = { ...feed, source: "PIB India", agricultureOnly: true };
+  const agriculture = atomEntry({
+    title: "किसानों के लिए नई सिंचाई योजना",
+  });
+  const unrelated = atomEntry({
+    id: "Zyxwv987654",
+    title: "National science and technology award ceremony",
+    link: "https://www.youtube.com/watch?v=Zyxwv987654",
+    description: "A general public information announcement.",
+  });
+
+  const items = parseFeed(atomFeed(agriculture, unrelated), governmentFeed);
+
+  assert.equal(items.length, 1);
+  assert.match(items[0].title, /किसानों/);
+});
