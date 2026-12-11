@@ -41,5 +41,22 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Verify public YouTube agriculture feeds
+        shell: bash
+        run: |
+          set -euo pipefail
+          for channel_id in \
+            UCnDfmcUyhgJp6xC1LmBLfUg \
+            UCGn6a5SI8SNlj7WylmPD6GQ \
+            UCy5uIHLkQrHYd6Dj8CsqHrw
+          do
+            echo "Checking YouTube feed: ${channel_id}"
+            feed="$(curl --fail --silent --show-error --location --max-time 20 \
+              "https://www.youtube.com/feeds/videos.xml?channel_id=${channel_id}")"
+            grep -q "<entry>" <<< "${feed}"
+            grep -q "<yt:videoId>" <<< "${feed}"
+            echo "Feed returned video entries."
+          done
+
       - name: Run typecheck and production builds
         run: pnpm run build
