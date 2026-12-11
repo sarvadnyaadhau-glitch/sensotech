@@ -187,7 +187,7 @@ function AuthenticatedApp() {
   const [profile, setProfile] = useState<Profile>(initialProfile);
   const [activeFarm, setActiveFarm] = useState<string>("");
   const [activeNav, setActiveNav] = useState<NavTab>("home");
-  const [profileModalRequest, setProfileModalRequest] = useState(0);
+  const [profileModalRequest, setProfileModalRequest] = useState(false);
   const currentFarmName =
     activeFarm === "sarvadnya"
       ? "Sarvadnya Farm"
@@ -242,7 +242,7 @@ function AuthenticatedApp() {
       case "profile":
         setActiveNav("home");
         setStep("home");
-        setProfileModalRequest((request) => request + 1);
+        setProfileModalRequest(true);
         break;
     }
   };
@@ -286,6 +286,7 @@ function AuthenticatedApp() {
         isAdmin={isAdmin}
         currentFarmName={currentFarmName}
         profileModalRequest={profileModalRequest}
+        onProfileModalHandled={() => setProfileModalRequest(false)}
         onMenuNavigate={handleMenuNavigate}
       />
     );
