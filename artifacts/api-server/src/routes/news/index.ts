@@ -12,7 +12,7 @@ interface NewsItem {
   publishedAt: string | null;
 }
 
-interface NewsFeed {
+export interface NewsFeed {
   source: string;
   category: string;
   url: string;
@@ -179,7 +179,7 @@ function parsePublishedDate(itemXml: string): string | null {
   return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
 }
 
-function parseFeed(xml: string, feed: NewsFeed): NewsItem[] {
+export function parseFeed(xml: string, feed: NewsFeed): NewsItem[] {
   const entries =
     xml.match(/<(?:item|entry)\b[^>]*>[\s\S]*?<\/(?:item|entry)\s*>/gi) ?? [];
 
