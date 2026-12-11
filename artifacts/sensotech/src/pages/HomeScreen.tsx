@@ -366,16 +366,20 @@ function FarmingNews({ lang }: { lang: Language }) {
   const [isStale, setIsStale] = useState(false);
   const [isPartial, setIsPartial] = useState(false);
 
-  const loadNews = useCallback(async () => {
+  const loadNews = useCallback(async (forceRefresh = false) => {
     setLoading(true);
     setError("");
 
     try {
-      const response = await fetch("/api/news", {
-        method: "GET",
-        headers: { Accept: "application/json" },
-        credentials: "same-origin",
-      });
+      const response = await fetch(
+        forceRefresh ? "/api/news?refresh=1" : "/api/news",
+        {
+          method: "GET",
+          headers: { Accept: "application/json" },
+          credentials: "same-origin",
+          cache: "no-store",
+        },
+      );
       const payload = (await response.json()) as FarmingNewsResponse & {
         error?: string;
       };
@@ -421,7 +425,7 @@ function FarmingNews({ lang }: { lang: Language }) {
         </div>
         <button
           type="button"
-          onClick={() => void loadNews()}
+          onClick={() => void loadNews(true)}
           disabled={loading}
           className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-green-200 disabled:opacity-50"
           style={{
@@ -463,7 +467,7 @@ function FarmingNews({ lang }: { lang: Language }) {
           <p>{error}</p>
           <button
             type="button"
-            onClick={() => void loadNews()}
+            onClick={() => void loadNews(true)}
             className="mt-2 font-bold text-red-200 underline underline-offset-2"
           >
             {copy.retry}
