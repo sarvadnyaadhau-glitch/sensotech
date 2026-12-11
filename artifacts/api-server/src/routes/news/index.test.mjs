@@ -68,6 +68,29 @@ test("rejects entries with invalid video IDs or mismatched watch links", () => {
   assert.deepEqual(parseFeed(atomFeed(invalidId, mismatchedLink), feed), []);
 });
 
+
+test("accepts YouTube Shorts links and normalizes them to the video watch URL", () => {
+  const shorts = atomEntry({
+    link: `https://www.youtube.com/shorts/${videoId}`,
+    title: "Short agriculture update",
+  });
+
+  const [item] = parseFeed(atomFeed(shorts), feed);
+
+  assert.ok(item);
+  assert.equal(item.videoId, videoId);
+  assert.equal(item.title, "Short agriculture update");
+  assert.equal(item.url, `https://www.youtube.com/watch?v=${videoId}`);
+});
+
+test("rejects a YouTube Shorts link when its path ID does not match the feed video ID", () => {
+  const mismatchedShorts = atomEntry({
+    link: "https://www.youtube.com/shorts/Zyxwv987654",
+  });
+
+  assert.deepEqual(parseFeed(atomFeed(mismatchedShorts), feed), []);
+});
+
 test("rejects an entry when its watch link is not YouTube", () => {
   const badLink = atomEntry({
     link: `https://example.com/watch?v=${videoId}`,
