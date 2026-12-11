@@ -51,7 +51,7 @@ const farms = [
   },
 ];
 
-export default function HomeScreen({ profile, onFarmClick, onNav, activeNav, lang, onLogout, isAdmin, currentFarmName, profileModalRequest, onMenuNavigate }: HomeScreenProps) {
+export default function HomeScreen({ profile, onFarmClick, onNav, activeNav, lang, onLogout, isAdmin, currentFarmName, profileModalRequest, onProfileModalHandled, onMenuNavigate }: HomeScreenProps) {
   const [showProfile, setShowProfile] = useState(false);
 
   useEffect(() => {
