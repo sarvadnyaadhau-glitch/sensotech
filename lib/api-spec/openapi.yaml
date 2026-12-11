@@ -25,6 +25,23 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /news:
+    get:
+      operationId: getAgricultureNews
+      tags: [news]
+      summary: Get latest agriculture news
+      description: Returns recent agriculture stories with publisher, publication date, summary, and original article URL.
+      responses:
+        "200":
+          description: Agriculture news stories
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NewsResponse"
+        "401":
+          description: Authentication required
+        "502":
+          description: News sources are temporarily unavailable
   /farm-ai/ask:
     post:
       operationId: askFarmAI
