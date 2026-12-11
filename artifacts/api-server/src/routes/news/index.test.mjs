@@ -98,6 +98,7 @@ test("filters PIB-style government videos to agriculture-related topics", () => 
     id: "Zyxwv987654",
     title: "National science and technology award ceremony",
     link: "https://www.youtube.com/watch?v=Zyxwv987654",
+    description: "A general public information announcement.",
   });
 
   const items = parseFeed(atomFeed(agriculture, unrelated), governmentFeed);
