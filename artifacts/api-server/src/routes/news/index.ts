@@ -2,11 +2,13 @@ import { Router, type IRouter } from "express";
 
 interface NewsItem {
   id: string;
+  videoId: string;
   title: string;
   summary: string;
   source: string;
   category: string;
   url: string;
+  thumbnailUrl: string;
   publishedAt: string | null;
 }
 
@@ -25,33 +27,21 @@ interface NewsCache {
 
 const FEEDS: NewsFeed[] = [
   {
-    source: "Press Information Bureau (PIB)",
-    category: "Government",
-    url: "https://pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=1",
+    source: "DD Kisan",
+    category: "Government Farmer News",
+    url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCnDfmcUyhgJp6xC1LmBLfUg",
+    agricultureOnly: false,
+  },
+  {
+    source: "PIB India",
+    category: "Government Updates",
+    url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCGn6a5SI8SNlj7WylmPD6GQ",
     agricultureOnly: true,
   },
   {
-    source: "ET Agriculture",
-    category: "Agriculture",
-    url: "https://agriculture.economictimes.indiatimes.com/rss/recentstories",
-    agricultureOnly: false,
-  },
-  {
-    source: "ET Agriculture",
-    category: "Agri-tech",
-    url: "https://agriculture.economictimes.indiatimes.com/rss/agri-tech-and-innovation",
-    agricultureOnly: false,
-  },
-  {
-    source: "ET Agriculture",
-    category: "Markets & Trade",
-    url: "https://agriculture.economictimes.indiatimes.com/rss/markets-and-trade",
-    agricultureOnly: false,
-  },
-  {
-    source: "ET Agriculture",
-    category: "Policy & Rural Economy",
-    url: "https://agriculture.economictimes.indiatimes.com/rss/policy-and-rural-economy",
+    source: "Krishi Jagran Business",
+    category: "Agriculture & Agri-tech",
+    url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCsOi0xFyxgh4jLgGTAkIRyQ",
     agricultureOnly: false,
   },
 ];
@@ -146,26 +136,20 @@ function readTag(xml: string, tagName: string): string | null {
 }
 
 function readArticleLink(itemXml: string): string | null {
+  const alternateLink = itemXml.match(
+    /<link\\b(?=[^>]*\\brel=["']alternate["'])[^>]*\\bhref=["']([^"']+)["'][^>]*\\/?\\s*>/i,
+  );
+  if (alternateLink?.[1]) {
+    return decodeXmlEntities(alternateLink[1]).trim();
+  }
+
   const textLink = readTag(itemXml, "link");
   if (textLink) {
     const cleaned = cleanXmlText(textLink);
     if (cleaned) return cleaned;
   }
 
-  const atomLink = itemXml.match(
-    /<link\b[^>]*href=["']([^"']+)["'][^>]*>/i,
-  );
-  return atomLink?.[1] ? decodeXmlEntities(atomLink[1]).trim() : null;
-}
-
-function isSafeArticleUrl(value: string): string | null {
-  try {
-    const url = new URL(value);
-    if (url.protocol !== "https:") return null;
-    return url.toString();
-  } catch {
-    return null;
-  }
+  return null;
 }
 
 function parsePublishedDate(itemXml: string): string | null {
@@ -183,50 +167,83 @@ function parsePublishedDate(itemXml: string): string | null {
 
 function parseFeed(xml: string, feed: NewsFeed): NewsItem[] {
   const entries =
-    xml.match(/<(?:item|entry)\b[^>]*>[\s\S]*?<\/(?:item|entry)\s*>/gi) ??
+    xml.match(/<(?:item|entry)\\b[^>]*>[\\s\\S]*?<\\/(?:item|entry)\\s*>/gi) ??
     [];
 
   return entries.flatMap((entry): NewsItem[] => {
     const titleValue = readTag(entry, "title");
-    const linkValue = readArticleLink(entry);
-    if (!titleValue || !linkValue) return [];
+    const rawVideoId =
+      readTag(entry, "yt:videoId") ?? readTag(entry, "videoId");
+    if (!titleValue || !rawVideoId) return [];
 
     const title = cleanXmlText(titleValue).slice(0, 240);
-    const url = isSafeArticleUrl(linkValue);
-    if (!title || !url) return [];
-
-    const summaryValue =
-      readTag(entry, "description") ??
-      readTag(entry, "summary") ??
-      readTag(entry, "content:encoded") ??
-      readTag(entry, "content");
-    const summary = summaryValue
-      ? cleanXmlText(summaryValue).slice(0, 360)
-      : "";
+    const videoId = cleanXmlText(rawVideoId).trim();
+    const feedVideoLink = readArticleLink(entry);
+    if (
+      !title ||
+      !/^[A-Za-z0-9_-]{11}$/.test(videoId) ||
+      (feedVideoLink && !feedVideoLink.includes(videoId))
+    ) {
+      return [];
+    }
 
     if (
       feed.agricultureOnly &&
       !AGRICULTURE_TERMS.some((term) =>
-        `${title} ${summary}`.toLowerCase().includes(term),
+        title.toLowerCase().includes(term),
       )
     ) {
       return [];
     }
 
+    const summaryValue =
+      readTag(entry, "media:description") ??
+      readTag(entry, "summary") ??
+      readTag(entry, "description");
+    const summary = summaryValue
+      ? cleanXmlText(summaryValue).slice(0, 360)
+      : "";
+
+    const thumbnailMatch = entry.match(
+      /<media:thumbnail\\b[^>]*\\burl=["']([^"']+)["'][^>]*\\/?\\s*>/i,
+    );
+    const suppliedThumbnail = thumbnailMatch?.[1]
+      ? decodeXmlEntities(thumbnailMatch[1]).trim()
+      : "";
+    const thumbnailUrl = isSafeYoutubeThumbnail(suppliedThumbnail)
+      ? suppliedThumbnail
+      : `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
+
     const publishedAt = parsePublishedDate(entry);
-    const id = url.replace(/#.*$/, "");
+    const url = `https://www.youtube.com/watch?v=${videoId}`;
+
     return [
       {
-        id,
+        id: videoId,
+        videoId,
         title,
         summary,
         source: feed.source,
         category: feed.category,
         url,
+        thumbnailUrl,
         publishedAt,
       },
     ];
   });
+}
+
+function isSafeYoutubeThumbnail(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return (
+      url.protocol === "https:" &&
+      (url.hostname === "i.ytimg.com" ||
+        url.hostname === "img.youtube.com")
+    );
+  } catch {
+    return false;
+  }
 }
 
 async function fetchFeed(feed: NewsFeed): Promise<NewsItem[]> {
