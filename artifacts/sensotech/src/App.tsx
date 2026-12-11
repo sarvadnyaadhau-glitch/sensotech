@@ -24,6 +24,8 @@ import FarmDashboard from "@/pages/FarmDashboard";
 import AIAdvisor from "@/pages/AIAdvisor";
 import VoiceAI from "@/pages/VoiceAI";
 import { type Language } from "@/lib/translations";
+import { setApiAuthTokenGetter } from "@/lib/api-url";
+import { setAuthTokenGetter } from "@workspace/api-client-react";
 
 type Step = "language" | "profile" | "home" | "dashboard" | "ai" | "voiceai";
 type NavTab = "home" | "chat" | "news";
@@ -96,6 +98,24 @@ function stripBase(path: string): string {
   return basePath && path.startsWith(basePath)
     ? path.slice(basePath.length) || "/"
     : path;
+}
+
+
+function ClerkApiAuthBridge() {
+  const { getToken } = useAuth();
+
+  useEffect(() => {
+    const tokenGetter = () => getToken();
+    setApiAuthTokenGetter(tokenGetter);
+    setAuthTokenGetter(tokenGetter);
+
+    return () => {
+      setApiAuthTokenGetter(null);
+      setAuthTokenGetter(null);
+    };
+  }, [getToken]);
+
+  return null;
 }
 
 function AuthLoading() {
@@ -320,6 +340,7 @@ export default function App() {
           window.dispatchEvent(new PopStateEvent("popstate"));
         }}
       >
+        <ClerkApiAuthBridge />
         <ClerkRoutes />
       </ClerkProvider>
     </WouterRouter>
