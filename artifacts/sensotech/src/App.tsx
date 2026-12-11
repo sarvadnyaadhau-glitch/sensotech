@@ -23,11 +23,13 @@ import HomeScreen from "@/pages/HomeScreen";
 import FarmDashboard from "@/pages/FarmDashboard";
 import AIAdvisor from "@/pages/AIAdvisor";
 import VoiceAI from "@/pages/VoiceAI";
+import SatelliteView from "@/pages/SatelliteView";
+import { type SidebarDestination } from "@/components/AppSidebar";
 import { type Language } from "@/lib/translations";
 import { setApiAuthTokenGetter } from "@/lib/api-url";
 import { setAuthTokenGetter } from "@workspace/api-client-react";
 
-type Step = "language" | "profile" | "home" | "dashboard" | "ai" | "voiceai";
+type Step = "language" | "profile" | "home" | "dashboard" | "ai" | "voiceai" | "satellite";
 type NavTab = "home" | "chat" | "news";
 
 interface Profile {
@@ -185,6 +187,13 @@ function AuthenticatedApp() {
   const [profile, setProfile] = useState<Profile>(initialProfile);
   const [activeFarm, setActiveFarm] = useState<string>("");
   const [activeNav, setActiveNav] = useState<NavTab>("home");
+  const [profileModalRequest, setProfileModalRequest] = useState(0);
+  const currentFarmName =
+    activeFarm === "sarvadnya"
+      ? "Sarvadnya Farm"
+      : activeFarm === "kranti"
+        ? "Kranti Farm"
+        : "Mauli Farm";
   const isNight = useNightMode();
   const isAdmin =
     user?.primaryEmailAddress?.emailAddress.toLowerCase() === ADMIN_EMAIL;
@@ -201,6 +210,41 @@ function AuthenticatedApp() {
 
   const handleLogout = () => {
     void signOut({ redirectUrl: basePath || "/" });
+  };
+
+  const handleMenuNavigate = (destination: SidebarDestination) => {
+    switch (destination) {
+      case "home":
+      case "farms":
+        setActiveNav("home");
+        setStep("home");
+        break;
+      case "satellite":
+        setStep("satellite");
+        break;
+      case "soil":
+      case "weather":
+        if (!activeFarm) setActiveFarm("mauli");
+        setStep("dashboard");
+        break;
+      case "ai":
+        if (!activeFarm) setActiveFarm("mauli");
+        setStep("ai");
+        break;
+      case "voice":
+        if (!activeFarm) setActiveFarm("mauli");
+        setStep("voiceai");
+        break;
+      case "news":
+        setActiveNav("news");
+        setStep("home");
+        break;
+      case "profile":
+        setActiveNav("home");
+        setStep("home");
+        setProfileModalRequest((request) => request + 1);
+        break;
+    }
   };
 
   if (step === "language") {
@@ -240,6 +284,9 @@ function AuthenticatedApp() {
         lang={lang}
         onLogout={handleLogout}
         isAdmin={isAdmin}
+        currentFarmName={currentFarmName}
+        profileModalRequest={profileModalRequest}
+        onMenuNavigate={handleMenuNavigate}
       />
     );
   }
@@ -253,15 +300,40 @@ function AuthenticatedApp() {
         onAIAdvisor={() => setStep("ai")}
         onVoiceAI={() => setStep("voiceai")}
         lang={lang}
+        currentFarmName={currentFarmName}
+        onMenuNavigate={handleMenuNavigate}
+      />
+    );
+  }
+
+  if (step === "satellite") {
+    return (
+      <SatelliteView
+        currentFarmName={currentFarmName}
+        onBack={() => setStep("home")}
+        onMenuNavigate={handleMenuNavigate}
       />
     );
   }
 
   if (step === "ai") {
-    return <AIAdvisor onBack={() => setStep("dashboard")} lang={lang} />;
+    return (
+      <AIAdvisor
+        onBack={() => setStep("dashboard")}
+        lang={lang}
+        currentFarmName={currentFarmName}
+        onMenuNavigate={handleMenuNavigate}
+      />
+    );
   }
 
-  return <VoiceAI onBack={() => setStep("dashboard")} />;
+  return (
+    <VoiceAI
+      onBack={() => setStep("dashboard")}
+      currentFarmName={currentFarmName}
+      onMenuNavigate={handleMenuNavigate}
+    />
+  );
 }
 
 function getStoredProfile(value: unknown): StoredProfile | null {
