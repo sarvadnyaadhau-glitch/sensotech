@@ -318,6 +318,23 @@ router.get("/", async (_req, res) => {
   }
 
   const items = uniqueAndSort(successfulFeeds.flatMap((result) => result.value));
+
+  if (
+    items.length === 0 &&
+    failedFeedCount > 0 &&
+    newsCache &&
+    now - newsCache.cachedAt < STALE_CACHE_MAX_AGE_MS
+  ) {
+    res.setHeader("Cache-Control", "private, max-age=60");
+    res.json({
+      items: newsCache.items,
+      fetchedAt: new Date(newsCache.cachedAt).toISOString(),
+      isStale: true,
+      isPartial: true,
+    });
+    return;
+  }
+
   newsCache = {
     items,
     cachedAt: Date.now(),
