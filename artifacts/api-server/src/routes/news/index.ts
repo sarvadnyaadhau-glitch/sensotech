@@ -98,6 +98,19 @@ const AGRICULTURE_TERMS = [
 
 let newsCache: NewsCache | null = null;
 
+function decodeCodePoint(value: string, radix: number): string {
+  const codePoint = Number.parseInt(value, radix);
+  if (
+    !Number.isInteger(codePoint) ||
+    codePoint < 0 ||
+    codePoint > 0x10ffff ||
+    (codePoint >= 0xd800 && codePoint <= 0xdfff)
+  ) {
+    return "";
+  }
+  return String.fromCodePoint(codePoint);
+}
+
 function decodeXmlEntities(value: string): string {
   return value
     .replace(/&amp;/gi, "&")
@@ -106,18 +119,19 @@ function decodeXmlEntities(value: string): string {
     .replace(/&lt;/gi, "<")
     .replace(/&gt;/gi, ">")
     .replace(/&nbsp;/gi, " ")
-    .replace(/&#(\d+);/g, (_match, decimal: string) =>
-      String.fromCodePoint(Number(decimal)),
+    .replace(/&#(\\d+);/g, (_match, decimal: string) =>
+      decodeCodePoint(decimal, 10),
     )
-    .replace(/&#x([\da-f]+);/gi, (_match, hex: string) =>
-      String.fromCodePoint(Number.parseInt(hex, 16)),
+    .replace(/&#x([\\da-f]+);/gi, (_match, hex: string) =>
+      decodeCodePoint(hex, 16),
     );
 }
 
 function cleanXmlText(value: string): string {
-  const withoutCdata = value.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1");
-  const withoutMarkup = withoutCdata.replace(/<[^>]*>/g, " ");
-  return decodeXmlEntities(withoutMarkup).replace(/\s+/g, " ").trim();
+  const withoutCdata = value.replace(/<!\\[CDATA\\[([\\s\\S]*?)\\]\\]>/g, "$1");
+  const decoded = decodeXmlEntities(withoutCdata);
+  const withoutMarkup = decoded.replace(/<[^>]*>/g, " ");
+  return decodeXmlEntities(withoutMarkup).replace(/\\s+/g, " ").trim();
 }
 
 function readTag(xml: string, tagName: string): string | null {
