@@ -307,11 +307,13 @@ async function fetchFeed(feed: NewsFeed): Promise<NewsItem[]> {
   return parseFeed(xml, feed);
 }
 
-function uniqueAndSort(items: NewsItem[]): NewsItem[] {
+export function uniqueAndSort(items: NewsItem[]): NewsItem[] {
   const unique = new Map<string, NewsItem>();
 
   for (const item of items) {
-    const key = item.url.toLowerCase().replace(/[?#].*$/, "");
+    // The YouTube video ID is the stable identity. Removing query strings from
+    // watch URLs would strip "v=<id>" and collapse every video into one card.
+    const key = item.videoId.toLowerCase();
     if (!unique.has(key)) unique.set(key, item);
   }
 
