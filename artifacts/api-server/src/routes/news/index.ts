@@ -39,9 +39,9 @@ const FEEDS: NewsFeed[] = [
     agricultureOnly: true,
   },
   {
-    source: "Krishi Jagran Business",
+    source: "Krishi Jagran",
     category: "Agriculture & Agri-tech",
-    url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCsOi0xFyxgh4jLgGTAkIRyQ",
+    url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCy5uIHLkQrHYd6Dj8CsqHrw",
     agricultureOnly: false,
   },
 ];
@@ -84,6 +84,20 @@ const AGRICULTURE_TERMS = [
   "rural economy",
   "food processing",
   "organic farming",
+  "किसान",
+  "कृषि",
+  "खेती",
+  "फसल",
+  "सिंचाई",
+  "मिट्टी",
+  "उर्वरक",
+  "खाद",
+  "शेतकरी",
+  "शेती",
+  "पीक",
+  "सिंचन",
+  "माती",
+  "खत",
 ];
 
 let newsCache: NewsCache | null = null;
@@ -304,11 +318,12 @@ function uniqueAndSort(items: NewsItem[]): NewsItem[] {
 
 const router: IRouter = Router();
 
-router.get("/", async (_req, res) => {
+router.get("/", async (req, res) => {
   const now = Date.now();
+  const forceRefresh = req.query.refresh === "1";
 
-  if (newsCache && now - newsCache.cachedAt < CACHE_TTL_MS) {
-    res.setHeader("Cache-Control", "private, max-age=300");
+  if (!forceRefresh && newsCache && now - newsCache.cachedAt < CACHE_TTL_MS) {
+    res.setHeader("Cache-Control", "private, no-store");
     res.json({
       items: newsCache.items,
       fetchedAt: new Date(newsCache.cachedAt).toISOString(),
@@ -327,7 +342,7 @@ router.get("/", async (_req, res) => {
 
   if (successfulFeeds.length === 0) {
     if (newsCache && now - newsCache.cachedAt < STALE_CACHE_MAX_AGE_MS) {
-      res.setHeader("Cache-Control", "private, max-age=60");
+      res.setHeader("Cache-Control", "private, no-store");
       res.json({
         items: newsCache.items,
         fetchedAt: new Date(newsCache.cachedAt).toISOString(),
@@ -371,7 +386,7 @@ router.get("/", async (_req, res) => {
     isPartial: failedFeedCount > 0,
   };
 
-  res.setHeader("Cache-Control", "private, max-age=300");
+  res.setHeader("Cache-Control", "private, no-store");
   res.json({
     items,
     fetchedAt: new Date(newsCache.cachedAt).toISOString(),
