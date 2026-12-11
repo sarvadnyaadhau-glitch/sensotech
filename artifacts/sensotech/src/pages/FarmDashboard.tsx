@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Leaf, Mic, Phone } from "lucide-react";
 import { t, type Language } from "@/lib/translations";
 import { useSensorData } from "@/lib/useSensorData";
+import { apiFetch } from "@/lib/api-url";
 
 interface FarmDashboardProps {
   farmId: string;
@@ -243,7 +244,7 @@ export default function FarmDashboard({
       }
 
       try {
-        const resp = await fetch("/api/farm-ai/ask", {
+        const resp = await apiFetch("/api/farm-ai/ask", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
