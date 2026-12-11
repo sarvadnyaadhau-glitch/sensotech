@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ExternalLink, Leaf, RefreshCw } from "lucide-react";
 import { t, type Language } from "@/lib/translations";
+import { apiFetch } from "@/lib/api-url";
 
 interface HomeScreenProps {
   profile: { name: string; mobile: string; address: string };
@@ -371,12 +372,11 @@ function FarmingNews({ lang }: { lang: Language }) {
     setError("");
 
     try {
-      const response = await fetch(
+      const response = await apiFetch(
         forceRefresh ? "/api/news?refresh=1" : "/api/news",
         {
           method: "GET",
           headers: { Accept: "application/json" },
-          credentials: "same-origin",
           cache: "no-store",
         },
       );
