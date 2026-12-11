@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { type Language } from "@/lib/translations";
 import { useSensorData } from "@/lib/useSensorData";
+import { apiFetch } from "@/lib/api-url";
 
 interface VoiceAIProps {
   onBack: () => void;
@@ -614,10 +615,8 @@ export default function VoiceAI({ onBack }: VoiceAIProps) {
   };
 
   // ── API helpers ────────────────────────────────────────────────────
-  const baseUrl = () => import.meta.env.BASE_URL?.replace(/\/$/, "") || "";
-
   const callRecommend = async () => {
-    const resp = await fetch(`${baseUrl()}/api/crop-plan/recommend`, {
+    const resp = await apiFetch("/api/crop-plan/recommend", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ sensorData, language: lang }),
@@ -628,7 +627,7 @@ export default function VoiceAI({ onBack }: VoiceAIProps) {
   };
 
   const callConfirm = async (crop: string) => {
-    const resp = await fetch(`${baseUrl()}/api/crop-plan/confirm`, {
+    const resp = await apiFetch("/api/crop-plan/confirm", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ crop, language: lang }),
@@ -638,7 +637,7 @@ export default function VoiceAI({ onBack }: VoiceAIProps) {
   };
 
   const callAskDate = async (crop: string) => {
-    const resp = await fetch(`${baseUrl()}/api/crop-plan/ask-date`, {
+    const resp = await apiFetch("/api/crop-plan/ask-date", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ crop, language: lang }),
@@ -648,7 +647,7 @@ export default function VoiceAI({ onBack }: VoiceAIProps) {
   };
 
   const callSchedule = async (crop: string, startDate: string) => {
-    const resp = await fetch(`${baseUrl()}/api/crop-plan/schedule`, {
+    const resp = await apiFetch("/api/crop-plan/schedule", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ crop, startDate, language: lang }),
@@ -658,7 +657,7 @@ export default function VoiceAI({ onBack }: VoiceAIProps) {
   };
 
   const callGeneralAI = async (question: string) => {
-    const resp = await fetch(`${baseUrl()}/api/farm-ai/ask`, {
+    const resp = await apiFetch("/api/farm-ai/ask", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
