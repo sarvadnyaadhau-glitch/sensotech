@@ -22,31 +22,22 @@ const farms = [
   {
     id: "mauli",
     name: "Mauli Farm",
-    cropKey: "lemonOrchard",
     emoji: "🍋",
-    area: "4.5 Acres",
-    statusKey: "healthy",
-    statusColor: "#4ade80",
+    isDemo: false,
     image: "https://images.unsplash.com/photo-1587132137056-bfbf0166836e?w=800&q=80",
   },
   {
     id: "sarvadnya",
     name: "Sarvadnya Farm",
-    cropKey: "mushroomFarm",
     emoji: "🍄",
-    area: "1.2 Acres",
-    statusKey: "growing",
-    statusColor: "#fde047",
+    isDemo: true,
     image: "https://images.unsplash.com/photo-1504545102780-26774c1bb073?w=800&q=80",
   },
   {
     id: "kranti",
     name: "Kranti Farm",
-    cropKey: "appleOrchard",
     emoji: "🍎",
-    area: "6.0 Acres",
-    statusKey: "needsWater",
-    statusColor: "#fb923c",
+    isDemo: true,
     image: "https://images.unsplash.com/photo-1570913149827-d2ac84ab3f9a?w=800&q=80",
   },
 ];
@@ -106,10 +97,7 @@ export default function HomeScreen({ profile, onFarmClick, onNav, activeNav, lan
 
             {/* Profile Icon */}
             <div className="flex items-center gap-2">
-              <div className="flex items-center gap-1">
-                <div className="w-2 h-2 rounded-full bg-green-400 animate-pulse" />
-                <span className="text-green-300 text-xs font-bold">{t(lang, "live")}</span>
-              </div>
+
               {isAdmin && (
                 <span
                   className="rounded-full px-2 py-1 text-[10px] font-black uppercase tracking-wide text-yellow-200"
@@ -166,16 +154,22 @@ export default function HomeScreen({ profile, onFarmClick, onNav, activeNav, lan
                           <div className="flex items-center gap-2 mb-1">
                             <span className="text-2xl">{farm.emoji}</span>
                             <span
-                              className="text-xs px-2 py-0.5 rounded-full font-bold"
-                              style={{ background: "rgba(0,0,0,0.5)", color: farm.statusColor, border: `1px solid ${farm.statusColor}40` }}
+                              className="text-xs px-2 py-0.5 rounded-full font-bold text-white/90"
+                              style={{ background: "rgba(0,0,0,0.5)", border: "1px solid rgba(255,255,255,0.2)" }}
                             >
-                              {t(lang, farm.statusKey)}
+                              {farm.isDemo
+                                ? lang === "hi" ? "डेमो खेत" : lang === "mr" ? "डेमो शेत" : "Demo farm"
+                                : lang === "hi" ? "मुख्य खेत" : lang === "mr" ? "मुख्य शेत" : "Primary farm"}
                             </span>
                           </div>
                           <h3 className="text-white font-black text-xl" style={{ textShadow: "0 2px 10px rgba(0,0,0,0.8)" }}>
                             {farm.name}
                           </h3>
-                          <p className="text-white/70 text-sm">{t(lang, farm.cropKey)} • {farm.area}</p>
+                          <p className="text-white/70 text-sm">
+                            {farm.isDemo
+                              ? lang === "hi" ? "डेमो खेत — लाइव सेंसर नहीं जुड़ा" : lang === "mr" ? "डेमो शेत — थेट सेन्सर जोडलेला नाही" : "Demo farm — no live sensor assigned"
+                              : lang === "hi" ? "सेंसर रीडिंग केवल ताज़ा होने पर दिखाई जाएगी" : lang === "mr" ? "सेन्सर रीडिंग नवीन असल्यावरच दाखवली जाईल" : "Sensor readings appear only when recent and verified"}
+                          </p>
                         </div>
                         <div
                           className="w-10 h-10 rounded-full flex items-center justify-center"

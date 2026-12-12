@@ -228,7 +228,7 @@ ${schedule.irrigationDates.map((d) => `\u2022 ${d}`).join("\n")}
 ${schedule.pestInspectionDates.map((d) => `\u2022 ${d}`).join("\n")}
 
 **\u{1F33E} फसल कटाई:** ${schedule.harvestDate}
-**\u23F1\uFE0F कुल अवधि:** ${schedule.totalDays} दिन`;
+**\u23F1\uFE0F कुल अवधि:** ${schedule.totalDays} दिन\n\nयह सामान्य कैलेंडर है। पानी और खाद का फैसला फसल की अवस्था, मिट्टी और मौसम देखकर करें।`;
   }
 
   if (l === "Marathi") {
@@ -248,7 +248,7 @@ ${schedule.irrigationDates.map((d) => `\u2022 ${d}`).join("\n")}
 ${schedule.pestInspectionDates.map((d) => `\u2022 ${d}`).join("\n")}
 
 **\u{1F33E} कापणी:** ${schedule.harvestDate}
-**\u23F1\uFE0F एकूण कालावधी:** ${schedule.totalDays} दिवस`;
+**\u23F1\uFE0F एकूण कालावधी:** ${schedule.totalDays} दिवस\n\nहे सामान्य वेळापत्रक आहे. पाणी आणि खताचा निर्णय पिकाची अवस्था, माती आणि हवामान पाहून घ्या.`;
   }
 
   // English
@@ -268,15 +268,38 @@ ${schedule.irrigationDates.map((d) => `\u2022 ${d}`).join("\n")}
 ${schedule.pestInspectionDates.map((d) => `\u2022 ${d}`).join("\n")}
 
 **\u{1F33E} Harvest Date:** ${schedule.harvestDate}
-**\u23F1\uFE0F Total Duration:** ${schedule.totalDays} days`;
+**\u23F1\uFE0F Total Duration:** ${schedule.totalDays} days\n\nThis is a general calendar. Decide irrigation and fertilizer from crop stage, soil and weather—not dates alone.`;
 }
 
-/* ── Recommend crops based on sensor data ── */
+/* ── Preliminary crop screening from fresh pH + moisture readings only ── */
+function validateScreeningData(sensorData: unknown): string | null {
+  if (!sensorData || typeof sensorData !== "object" || Array.isArray(sensorData)) {
+    return "Sensor readings are missing. Refresh the sensor before crop screening.";
+  }
+  const values = sensorData as Record<string, unknown>;
+  if (values.ph === null || values.ph === undefined || values.ph === "") {
+    return "A current pH reading is required.";
+  }
+  if (values.moisture === null || values.moisture === undefined || values.moisture === "") {
+    return "A current moisture reading is required.";
+  }
+  const ph = Number(values.ph);
+  const moisture = Number(values.moisture);
+  if (!Number.isFinite(ph) || ph < 0 || ph > 14) {
+    return "A valid pH reading from 0 to 14 is required.";
+  }
+  if (!Number.isFinite(moisture) || moisture < 0 || moisture > 100) {
+    return "A valid moisture reading from 0 to 100 is required.";
+  }
+  return null;
+}
+
 function recommendCrops(sensorData: any): string[] {
-  const { moisture, ph, nitrogen, phosphorus, potassium } = sensorData;
+  const moisture = Number(sensorData.moisture);
+  const ph = Number(sensorData.ph);
   const crops: string[] = [];
 
-  // Cotton: pH 6.0-8.0, moderate moisture, needs NPK
+  // Broad pH and moisture filter only; NPK, season, soil texture and water access are not evaluated.
   if (ph >= 6.0 && ph <= 8.0 && moisture >= 40 && moisture <= 70) {
     crops.push("Cotton");
   }
@@ -317,11 +340,7 @@ function recommendCrops(sensorData: any): string[] {
     crops.push("Bajra");
   }
 
-  // Fallback if no matches
-  if (crops.length === 0) {
-    crops.push("Cotton", "Soybean", "Bengal Gram");
-  }
-
+  // No fallback guesses: an empty list means no crop matched these broad checks.
   return crops;
 }
 
@@ -331,14 +350,23 @@ function formatRecommendation(crops: string[], sensorData: any, lang: string): s
   const cropList = crops.map((c, i) => `${i + 1}. ${c}`).join("\n");
 
   if (l === "Hindi") {
-    return `\u{1F4C9} **आपकी मिट्टी के आंकड़ों के आधार पर:**\n\u{1F33E} pH: ${sensorData.ph}\n\u{1F4A7} नमी: ${sensorData.moisture}%\n\u{1F331} N: ${sensorData.nitrogen}, P: ${sensorData.phosphorus}, K: ${sensorData.potassium}\n\n**\u{1F31F} अनुशंसित फसलें:**\n${cropList}\n\n\u{1F449} क्या आप इनमें से किसी फसल की विस्तृत खेती योजना चाहते हैं? कृपया फसल का नाम बताएं.`;
+    const cropResult = crops.length
+      ? `**संभावित फसलें (सिर्फ शुरुआती जांच):**\n${cropList}`
+      : "इन pH और नमी की रीडिंग से कोई फसल मेल नहीं खाई।";
+    return `**शुरुआती जांच — सिर्फ pH और नमी:**\npH: ${sensorData.ph} | नमी: ${sensorData.moisture}%\n\n${cropResult}\n\nयह अंतिम फसल सलाह नहीं है। मौसम, मिट्टी का प्रकार, पानी और स्थानीय कृषि सलाह भी जरूरी हैं।`;
   }
 
   if (l === "Marathi") {
-    return `\u{1F4C9} **तुमच्या मातीच्या आकड्यांवर आधारित:**\n\u{1F33E} pH: ${sensorData.ph}\n\u{1F4A7} आर्द्रता: ${sensorData.moisture}%\n\u{1F331} N: ${sensorData.nitrogen}, P: ${sensorData.phosphorus}, K: ${sensorData.potassium}\n\n**\u{1F31F} शिफारस केलेली पीके:**\n${cropList}\n\n\u{1F449} या पैकी कोणत्याही पिकाची विस्तृत शेती योजना हवी आहे का? कृपया पिकाचे नाव सांगा.`;
+    const cropResult = crops.length
+      ? `**संभाव्य पिके (फक्त प्राथमिक तपासणी):**\n${cropList}`
+      : "या pH आणि ओलाव्याच्या रीडिंगमध्ये कोणतेही पीक जुळले नाही.";
+    return `**प्राथमिक तपासणी — फक्त pH आणि ओलावा:**\npH: ${sensorData.ph} | ओलावा: ${sensorData.moisture}%\n\n${cropResult}\n\nहा अंतिम पीक सल्ला नाही. हवामान, मातीचा प्रकार, पाणी आणि स्थानिक कृषी सल्ला देखील आवश्यक आहे.`;
   }
 
-  return `\u{1F4C9} **Based on your soil data:**\n\u{1F33E} pH: ${sensorData.ph}\n\u{1F4A7} Moisture: ${sensorData.moisture}%\n\u{1F331} N: ${sensorData.nitrogen}, P: ${sensorData.phosphorus}, K: ${sensorData.potassium}\n\n**\u{1F31F} Recommended Crops:**\n${cropList}\n\n\u{1F449} Would you like a detailed farming plan for any of these? Please type the crop name.`;
+  const cropResult = crops.length
+    ? `**Possible crops (initial screening only):**\n${cropList}`
+    : "No crop matched these broad pH and moisture checks.";
+  return `**Initial screening — pH and moisture only:**\npH: ${sensorData.ph} | Moisture: ${sensorData.moisture}%\n\n${cropResult}\n\nThis is not a final crop recommendation. Season, soil type, water availability and local agronomy must also be checked.`;
 }
 
 /* ── Confirm plan prompt ── */
@@ -408,7 +436,22 @@ function parseDate(text: string): Date | null {
 
 /* ── Step 1: Get crop recommendations ── */
 router.post("/recommend", (req, res) => {
-  const { sensorData, language } = req.body;
+  const { sensorData, language, sensorStatus } = req.body ?? {};
+  if (sensorStatus?.isFresh !== true || sensorStatus?.status !== "live") {
+    res.status(409).json({
+      error: language === "hi"
+        ? "नई सेंसर रीडिंग नहीं मिली। फसल की शुरुआती जांच से पहले सेंसर अपडेट करें।"
+        : language === "mr"
+          ? "नवीन सेन्सर रीडिंग मिळाली नाही. पीक तपासणीपूर्वी सेन्सर अपडेट करा."
+          : "Fresh sensor readings are required before crop screening. Update the sensor first.",
+    });
+    return;
+  }
+  const validationError = validateScreeningData(sensorData);
+  if (validationError) {
+    res.status(422).json({ error: validationError });
+    return;
+  }
   try {
     const crops = recommendCrops(sensorData);
     const response = formatRecommendation(crops, sensorData, language || "en");
@@ -496,8 +539,14 @@ router.post("/schedule", (req, res) => {
 
 /* ── Fallback: parse any crop-related intent and route ── */
 router.post("/ask", async (req, res) => {
-  const { question, language, sensorData, farmName, cropType } = req.body;
+  const { question, language, sensorData, sensorStatus, farmName, cropType } = req.body ?? {};
   const l = language || "en";
+  if (typeof question !== "string" || !question.trim()) {
+    return res.status(400).json({ answer: "Please enter a farming question." });
+  }
+  if (!sensorData || typeof sensorData !== "object" || Array.isArray(sensorData)) {
+    return res.status(400).json({ answer: "Farm sensor information is missing." });
+  }
 
   // Quick intent detection for crop planning
   const q = (question || "").toLowerCase();
@@ -507,6 +556,17 @@ router.post("/ask", async (req, res) => {
 
   // If it's a recommendation request, return recommendations
   if (isRecommend) {
+    if (sensorStatus?.isFresh !== true || sensorStatus?.status !== "live") {
+      return res.status(409).json({
+        answer: l === "hi"
+          ? "फसल की शुरुआती जांच के लिए ताज़ा सेंसर रीडिंग चाहिए। पहले सेंसर अपडेट करें।"
+          : l === "mr"
+            ? "पीक तपासणीसाठी नवीन सेन्सर रीडिंग आवश्यक आहेत. आधी सेन्सर अपडेट करा."
+            : "Fresh sensor readings are required for crop screening. Update the sensor first.",
+      });
+    }
+    const validationError = validateScreeningData(sensorData);
+    if (validationError) return res.status(422).json({ answer: validationError });
     const crops = recommendCrops(sensorData);
     const response = formatRecommendation(crops, sensorData, l);
     return res.json({
@@ -525,32 +585,30 @@ router.post("/ask", async (req, res) => {
 
   try {
     const langName = langMap[l] || "English";
-    const crop = cropType || sensorData.crop || "Unknown";
-    const fertilizer = sensorData.fertilizer || "Not specified";
+    const crop = cropType || sensorData.crop || "not confirmed";
+    const sensorIsFresh = sensorStatus?.isFresh === true && sensorStatus?.status === "live";
+    const read = (value: unknown) => {
+      if (value === null || value === undefined || value === "") return "not available";
+      const number = Number(value);
+      return Number.isFinite(number) ? String(number) : "not available";
+    };
 
-    const systemPrompt = `You are SENSOTECH AI, an expert smart farming assistant.
-Current live sensor readings for ${farmName || "the farm"} (Crop: ${crop}):
-- Soil Moisture: ${sensorData.moisture}%
-- pH Value: ${sensorData.ph}
-- Nitrogen (N): ${sensorData.nitrogen} mg/L
-- Phosphorus (P): ${sensorData.phosphorus} mg/L
-- Potassium (K): ${sensorData.potassium} mg/L
-- AI Recommended Crop: ${crop}
-- AI Recommended Fertilizer: ${fertilizer}
-
-IMPORTANT RULES:
-1. You MUST answer ONLY in ${langName} language.
-2. Keep answers concise — 2 to 4 sentences max.
-3. ALWAYS spell "SENSOTECH" exactly in ALL CAPS.
-4. The crop name is "${crop}". Do NOT translate it.
-5. Be warm, encouraging, and supportive.
-6. When talking about crops — refer to "${crop}".
-7. When talking about fertilizer — refer to "${fertilizer}".`;
+    const systemPrompt = `You are SENSOTECH, a practical farm helper.
+Reply only in ${langName}. Use very simple words and 2–4 short sentences.
+Selected farm: ${farmName || "selected farm"}. Crop: ${crop}.
+Sensor feed: ${sensorIsFresh ? "recent update received" : "not verified as recent; do not call readings live"}.
+Sensor moisture: ${read(sensorData.moisture)}.
+Sensor pH: ${read(sensorData.ph)}.
+Sensor N: ${read(sensorData.nitrogen)}; P: ${read(sensorData.phosphorus)}; K: ${read(sensorData.potassium)}.
+Do not fill missing readings with guesses. Device readings are not a laboratory soil test.
+Do not prescribe exact fertilizer or pesticide doses. Do not claim a plant, pest, disease or satellite image was inspected unless supplied.
+Answer only the question asked. Ask at most one short question when an essential detail is missing.
+Always spell the brand SENSOTECH in uppercase.`;
 
     const response = await ai.models.generateContent({
       model: "gemini-3-flash-preview",
-      contents: [{ role: "user", parts: [{ text: question }] }],
-      config: { systemInstruction: systemPrompt, maxOutputTokens: 8192 },
+      contents: [{ role: "user", parts: [{ text: question.trim() }] }],
+      config: { systemInstruction: systemPrompt, maxOutputTokens: 500 },
     });
 
     const answer: string =
@@ -559,18 +617,12 @@ IMPORTANT RULES:
       (response as any).candidates?.[0]?.content?.parts?.map((p: any) => p.text).filter(Boolean).join("") ||
       "";
 
-    // Sanitize
-    let sanitized = answer;
-    sanitized = sanitized.replace(/Sensotech/gi, "SENSOTECH");
-    const cottonVariants = ["Kapas", "kapas", "कपास", "कापूस", "कापस", "कापूस", "कापस"];
-    for (const v of cottonVariants) {
-      const re = new RegExp(v, "g");
-      sanitized = sanitized.replace(re, "Cotton");
+    if (!answer.trim()) {
+      return res.status(502).json({ answer: "SENSOTECH AI returned an empty answer. Please try again." });
     }
-
     return res.json({
-          answer: sanitized,
-          confidence: "high"
+      answer: answer.replace(/Sensotech/gi, "SENSOTECH").trim(),
+      confidence: sensorIsFresh ? "recent-device-readings-not-lab-verified" : "general-guidance-no-verified-current-sensor-data",
     });
   } catch (error) {
     req.log.error({ error }, "Crop plan fallback error");

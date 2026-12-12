@@ -133,37 +133,72 @@ components:
       properties:
         question:
           type: string
+          maxLength: 1000
         language:
           type: string
+        farmId:
+          type: string
+        farmName:
+          type: string
+        cropType:
+          type:
+            - string
+            - "null"
+        sensorStatus:
+          type: object
+          properties:
+            status:
+              type: string
+            isFresh:
+              type: boolean
+            lastUpdatedAt:
+              type:
+                - string
+                - "null"
+              format: date-time
         sensorData:
           type: object
           properties:
             moisture:
-              type: number
+              type:
+                - number
+                - "null"
             ph:
-              type: number
+              type:
+                - number
+                - "null"
             ec:
-              type: number
+              type:
+                - number
+                - "null"
             nitrogen:
-              type: number
+              type:
+                - number
+                - "null"
+            phosphorus:
+              type:
+                - number
+                - "null"
+            potassium:
+              type:
+                - number
+                - "null"
             temperature:
-              type: number
-          required:
-            - moisture
-            - ph
-            - ec
-            - nitrogen
-            - temperature
-        farmName:
-          type: string
-        cropType:
-          type: string
+              type:
+                - number
+                - "null"
+            crop:
+              type:
+                - string
+                - "null"
+            fertilizer:
+              type:
+                - string
+                - "null"
       required:
         - question
         - language
         - sensorData
-        - farmName
-        - cropType
     FarmAIResponse:
       type: object
       properties:

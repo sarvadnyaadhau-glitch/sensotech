@@ -322,6 +322,7 @@ function AuthenticatedApp() {
   if (step === "ai") {
     return (
       <AIAdvisor
+        farmId={activeFarm || "mauli"}
         onBack={() => setStep("dashboard")}
         lang={lang}
         currentFarmName={currentFarmName}
@@ -332,6 +333,7 @@ function AuthenticatedApp() {
 
   return (
     <VoiceAI
+      farmId={activeFarm || "mauli"}
       onBack={() => setStep("dashboard")}
       currentFarmName={currentFarmName}
       onMenuNavigate={handleMenuNavigate}
