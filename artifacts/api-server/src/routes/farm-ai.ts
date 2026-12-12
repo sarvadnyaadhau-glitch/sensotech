@@ -41,14 +41,16 @@ function cleanText(value: unknown, maxLength = 180): string {
 }
 
 function hasUnverifiedDose(text: string): boolean {
-  const quantity = /\\b\\d+(?:\\.\\d+)?\\s*(?:kg|kgs|kilograms?|g|grams?|mg|ml|millilit(?:er|re)s?|lit(?:er|re)s?|l|minutes?|mins?|hours?|hrs?|seconds?|secs?|bags?|packets?|sachets?|tablespoons?|teaspoons?|per\\s+plant)\\b/i;
-  const farmAction = /fertili[sz]|pesticid|spray|chemical|irrigat|water|paani|sinch|pump|dose|\\u0916\\u0924|\\u092a\\u093e\\u0923\\u0940|\\u0926\\u0935\\u093e|\\u0909\\u0930\\u094d\\u0935\\u0930\\u0915/i;
-  return quantity.test(text) && farmAction.test(text);
+  const quantity = /\b\d+(?:\.\d+)?\s*(?:kg|kgs|kilograms?|g|grams?|mg|ml|millilit(?:er|re)s?|lit(?:er|re)s?|l|minutes?|mins?|hours?|hrs?|seconds?|secs?|bags?|packets?|sachets?|tablespoons?|teaspoons?|per\s+plant)\b/i;
+  const farmAction = /fertili[sz]|pesticid|spray|chemical|irrigat|water|paani|sinch|pump|dose|\u0916\u0924|\u092a\u093e\u0923\u0940|\u0926\u0935\u093e|\u0909\u0930\u094d\u0935\u0930\u0915/i;
+  const timedWatering = /(?:water|irrigat|paani|sinch).{0,70}\\b\\d{1,2}(?:[:\\-]\\d{1,2})?\\s*(?:am|pm)\\b/i.test(text);
+  const repeatedSchedule = /\b\d+\s*(?:days?|weeks?)\b/i.test(text) && /fertili[sz]|irrigat|water|paani|sinch/i.test(text);
+  return (quantity.test(text) && farmAction.test(text)) || timedWatering || repeatedSchedule;
 }
 
 function hasPumpCommand(text: string): boolean {
-  return /\\b(?:pump|motor)\\b/i.test(text) &&
-    /\\b(?:start|switch\\s+on|turn\\s+on|run|switch\\s+off|turn\\s+off|stop)\\b/i.test(text);
+  return /\b(?:pump|motor)\b/i.test(text) &&
+    /\b(?:start|switch\s+on|turn\s+on|run|switch\s+off|turn\s+off|stop)\b/i.test(text);
 }
 
 function safeDoseMessage(language: unknown): string {
@@ -287,9 +289,7 @@ async function createActionPlan(context: ReturnType<typeof buildFarmContext>, la
     ) return [];
     const combined = [item.title, item.timing, item.action, item.reason].join(" ");
     const containsDose = hasUnverifiedDose(combined);
-    const containsPumpCommand =
-      /\b(?:pump|motor)\b/i.test(combined) &&
-      /\b(?:start|switch\s+on|turn\s+on|run|switch\s+off|turn\s+off|stop)\b/i.test(combined);
+    const containsPumpCommand = hasPumpCommand(combined);
     const unsafe = containsDose || containsPumpCommand;
     const status = unsafe ? "hold" : item.status === "do" || item.status === "hold" ? item.status : "check";
     const safeAction = unsafe
