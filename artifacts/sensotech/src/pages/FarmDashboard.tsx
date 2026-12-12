@@ -487,7 +487,7 @@ export default function FarmDashboard({
                   max={500}
                   color="#c084fc"
                   label="Phosphorus"
-                  unit="mg/L"
+                  unit="sensor"
                   icon="⚗️"
                 />
               </div>
@@ -497,7 +497,7 @@ export default function FarmDashboard({
                   max={200}
                   color="#4ade80"
                   label={t(lang, "nitrogen")}
-                  unit="mg/L"
+                  unit="sensor"
                   icon="🌿"
                 />
                 <CircleProgress
@@ -505,7 +505,7 @@ export default function FarmDashboard({
                   max={500}
                   color="#fb923c"
                   label="Potassium"
-                  unit="mg/L"
+                  unit="sensor"
                   icon="🌾"
                 />
                 <CircleProgress
