@@ -1,6 +1,7 @@
 import { clerkClient, getAuth } from "@clerk/express";
 import { Router, type Request } from "express";
 import { getSatelliteEvalscript, isSatelliteLayer, type SatelliteLayer } from "../lib/satellite-indices";
+import { getSentinel1Evalscript, isSentinel1Layer, type Sentinel1Layer } from "../lib/satellite-sar";
 import {
   MAX_PRIVATE_METADATA_BYTES,
   isAllowedSatelliteFarmId,
@@ -220,13 +221,87 @@ async function requestSatelliteImage(
   return response;
 }
 
+async function requestSentinel1Image(
+  geometry: SatelliteGeometry,
+  layer: Sentinel1Layer,
+  from: string,
+  to: string,
+): Promise<Response> {
+  const accessToken = await getAccessToken();
+  const { width, height } = getImageDimensions(geometry);
+  const requestBody = {
+    input: {
+      bounds: {
+        properties: { crs: CRS84 },
+        geometry,
+      },
+      data: [
+        {
+          type: "sentinel-1-grd",
+          dataFilter: {
+            timeRange: {
+              from: from + "T00:00:00Z",
+              to: to + "T23:59:59Z",
+            },
+            acquisitionMode: "IW",
+            polarization: "DV",
+            resolution: "HIGH",
+            mosaickingOrder: "mostRecent",
+          },
+          processing: {
+            orthorectify: "true",
+            backCoeff: "GAMMA0_TERRAIN",
+            demInstance: "COPERNICUS_30",
+            speckleFilter: {
+              type: "LEE",
+              windowSizeX: 3,
+              windowSizeY: 3,
+            },
+          },
+        },
+      ],
+    },
+    output: {
+      width,
+      height,
+      responses: [
+        {
+          identifier: "default",
+          format: { type: "image/png" },
+        },
+      ],
+    },
+    evalscript: getSentinel1Evalscript(layer),
+  };
+
+  const send = (token: string) =>
+    fetch(PROCESS_URL, {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + token,
+        "Content-Type": "application/json",
+        Accept: "image/png",
+      },
+      body: JSON.stringify(requestBody),
+      signal: AbortSignal.timeout(60_000),
+    });
+
+  let response = await send(accessToken);
+  if (response.status === 401) {
+    const refreshedToken = await getAccessToken(true);
+    response = await send(refreshedToken);
+  }
+
+  return response;
+}
+
 router.get("/status", (_req, res) => {
   const configured = Boolean(
     process.env.CDSE_CLIENT_ID && process.env.CDSE_CLIENT_SECRET,
   );
   res.json({
     provider: "Copernicus Data Space Ecosystem",
-    collection: "Sentinel-2 L2A",
+    collection: "Sentinel-2 L2A + Sentinel-1 GRD",
     configured,
     requiredEnvironmentVariables: configured
       ? []
@@ -345,6 +420,124 @@ router.delete("/boundaries/:farmId", async (req, res) => {
     req.log.error({ err: error }, "Could not delete the satellite boundary");
     res.status(502).json({
       error: "Could not remove the saved boundary from your account. Please retry.",
+    });
+  }
+});
+
+router.post("/sentinel-1/preview", async (req, res) => {
+  const geometry = normalizeSatelliteGeometry(req.body?.geometry);
+  const layer = req.body?.layer;
+  const from = req.body?.from;
+  const to = req.body?.to;
+
+  if (!geometry) {
+    res.status(400).json({
+      error:
+        "A valid farm-sized GeoJSON Polygon or MultiPolygon boundary is required.",
+    });
+    return;
+  }
+  if (!isSentinel1Layer(layer)) {
+    res.status(400).json({ error: "Unsupported Sentinel-1 radar layer." });
+    return;
+  }
+  if (!validDate(from) || !validDate(to) || from > to) {
+    res.status(400).json({ error: "A valid date range is required." });
+    return;
+  }
+
+  const today = new Date().toISOString().slice(0, 10);
+  if (to > today) {
+    res.status(400).json({ error: "The end date cannot be in the future." });
+    return;
+  }
+
+  const rangeDays =
+    (Date.parse(to + "T00:00:00Z") - Date.parse(from + "T00:00:00Z")) /
+    86_400_000;
+  if (rangeDays > MAX_DATE_RANGE_DAYS) {
+    res.status(400).json({
+      error: "Choose a date range of 60 days or less.",
+    });
+    return;
+  }
+
+  try {
+    const response = await requestSentinel1Image(geometry, layer, from, to);
+    if (!response.ok) {
+      const providerMessage = await response.text().catch(() => "");
+      req.log.warn(
+        {
+          providerStatus: response.status,
+          providerMessage: providerMessage.slice(0, 500),
+          layer,
+          from,
+          to,
+          collection: "sentinel-1-grd",
+        },
+        "Copernicus Sentinel-1 processing request failed",
+      );
+      res.status(response.status === 429 ? 429 : 502).json({
+        error:
+          response.status === 429
+            ? "Satellite provider rate limit reached. Please retry later."
+            : response.status === 400
+              ? "Copernicus rejected the Sentinel-1 radar request. Try a wider date range or retry later."
+              : "No usable Sentinel-1 radar image was returned for this farm and date range. Try a wider date range.",
+      });
+      return;
+    }
+
+    const contentType = response.headers.get("content-type") || "";
+    if (!contentType.toLowerCase().includes("image/png")) {
+      res.status(502).json({
+        error: "Sentinel-1 provider returned an unexpected image format.",
+      });
+      return;
+    }
+
+    const image = Buffer.from(await response.arrayBuffer());
+    if (image.length === 0 || image.length > MAX_IMAGE_BYTES) {
+      res.status(502).json({
+        error: "Sentinel-1 image response was empty or exceeded the image limit.",
+      });
+      return;
+    }
+
+    res.setHeader("Content-Type", "image/png");
+    res.setHeader("Cache-Control", "private, max-age=300");
+    res.setHeader("X-Satellite-Source", "Copernicus Sentinel-1 GRD");
+    res.setHeader("X-Satellite-Layer", layer);
+    res.setHeader("X-Satellite-Date-Range", from + "/" + to);
+    res.send(image);
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      error.message === "SATELLITE_PROVIDER_NOT_CONFIGURED"
+    ) {
+      res.status(503).json({
+        error:
+          "Satellite imagery is not connected yet. Configure the Copernicus OAuth credentials on the API server.",
+        code: "SATELLITE_PROVIDER_NOT_CONFIGURED",
+      });
+      return;
+    }
+    if (
+      error instanceof Error &&
+      error.message === "SATELLITE_AUTH_FAILED"
+    ) {
+      res.status(502).json({
+        error:
+          "Copernicus authentication failed. Check the server-side OAuth credentials.",
+        code: "SATELLITE_AUTH_FAILED",
+      });
+      return;
+    }
+
+    req.log.error({ err: error }, "Sentinel-1 radar preview failed");
+    res.status(502).json({
+      error:
+        "Sentinel-1 radar imagery is temporarily unavailable. Please try again later.",
     });
   }
 });
