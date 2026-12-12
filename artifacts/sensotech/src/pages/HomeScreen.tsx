@@ -44,6 +44,15 @@ const farms = [
 
 export default function HomeScreen({ profile, onFarmClick, onNav, activeNav, lang, onLogout, isAdmin, currentFarmName, profileModalRequest, onProfileModalHandled, onMenuNavigate }: HomeScreenProps) {
   const [showProfile, setShowProfile] = useState(false);
+  const visibleFarms = isAdmin
+    ? farms
+    : [{
+        id: "mauli-training",
+        name: "Mauli Training Farm",
+        emoji: "🌱",
+        isDemo: true,
+        image: "https://images.unsplash.com/photo-1500382017468-9049fed747ef?w=800&q=80",
+      }];
 
   useEffect(() => {
     if (profileModalRequest) {
@@ -131,7 +140,7 @@ export default function HomeScreen({ profile, onFarmClick, onNav, activeNav, lan
                 </span>
               </div>
               <div className="flex flex-col gap-4">
-                {farms.map((farm) => (
+                {visibleFarms.map((farm) => (
                   <button
                     key={farm.id}
                     onClick={() => onFarmClick(farm.id)}
@@ -230,7 +239,7 @@ export default function HomeScreen({ profile, onFarmClick, onNav, activeNav, lan
             </div>
             <div className="flex flex-col gap-3 mb-5">
               {[
-                { label: t(lang, "address"), value: profile.address || "Akola, Maharashtra" },
+                { label: t(lang, "address"), value: profile.address || "Add your farm location" },
                 { label: "Serial No", value: "001", valueColor: "#4ade80" },
                 { label: "Status", value: "Active ●", valueColor: "#4ade80" },
                   ...(isAdmin ? [{ label: "Role", value: "Administrator", valueColor: "#fde047" }] : []),
