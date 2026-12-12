@@ -19,7 +19,10 @@ const PROCESS_URL = "https://sh.dataspace.copernicus.eu/process/v1";
 const CRS84 = "http://www.opengis.net/def/crs/OGC/1.3/CRS84";
 const BOUNDARIES_METADATA_KEY = "sensotechSatelliteBoundariesV1";
 const SATELLITE_ADVISOR_CONTEXT_KEY = "sensotechSatelliteAdvisorContextV1";
-const LEGACY_MAULI_OWNER_EMAIL = "vanshalmadhau@gmail.com";
+const OWNER_EMAILS = new Set([
+  "sarvadnyaadhau@gmail.com",
+  "vanshalmadhau@gmail.com",
+]);
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 const MAX_DATE_RANGE_DAYS = 60;
 
@@ -44,11 +47,10 @@ async function canAccessSatelliteFarm(userId: string, farmId: string): Promise<b
   if (!isAllowedSatelliteFarmId(farmId)) return false;
   if (farmId === "mauli-training") return true;
   const user = await clerkClient.users.getUser(userId);
-  const primaryEmail =
-    user.primaryEmailAddress?.emailAddress ??
-    user.emailAddresses.find((item) => item.id === user.primaryEmailAddressId)?.emailAddress ??
-    "";
-  return primaryEmail.toLowerCase() === LEGACY_MAULI_OWNER_EMAIL;
+  return user.emailAddresses.some((address) => {
+    const email = address.emailAddress.trim().toLowerCase();
+    return OWNER_EMAILS.has(email) && address.verification?.status === "verified";
+  });
 }
 
 function readBoundaryMap(value: unknown): BoundaryMap {
