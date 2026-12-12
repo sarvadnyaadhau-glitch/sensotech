@@ -319,7 +319,7 @@ export default function AIAdvisor({
                 <div key={index} className="rounded-xl border border-white/10 bg-black/25 p-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="font-bold text-white">{index + 1}. {item.title}</p>
-                    <span className={`rounded-full px-2 py-1 text-[10px] font-semibold uppercase ${item.status === "do" ? "bg-green-500/15 text-green-200" : item.status === "hold" ? "bg-amber-500/15 text-amber-200" : "bg-sky-500/15 text-sky-200"}`}>{item.status === "do" ? "Do" : item.status === "hold" ? "Wait" : "Check"}</span>
+                    <span className={`rounded-full px-2 py-1 text-[10px] font-semibold uppercase ${item.status === "do" ? "bg-green-500/15 text-green-200" : item.status === "hold" ? "bg-amber-500/15 text-amber-200" : "bg-sky-500/15 text-sky-200"}`}>{item.status === "do" ? (lang === "hi" ? "करें" : lang === "mr" ? "करा" : "Do") : item.status === "hold" ? (lang === "hi" ? "रुकें" : lang === "mr" ? "थांबा" : "Wait") : (lang === "hi" ? "जांचें" : lang === "mr" ? "तपासा" : "Check")}</span>
                   </div>
                   <p className="mt-1 text-xs text-green-200/70">{item.timing}</p>
                   <p className="mt-2 text-sm leading-6 text-white/85">{item.action}</p>
