@@ -212,63 +212,56 @@ function formatSchedule(
   const l = langMap[lang] || "English";
 
   if (l === "Hindi") {
-    return `\u{1F4C5} **${crop} की खेती योजना** (शुरू: ${startDate})
+    return `📅 **${crop} की सामान्य खेती रूपरेखा** (शुरू: ${startDate})
 
-**\u2705 भूमि तैयारी:** ${schedule.landPrep}
-**\u2705 बीज उपचार:** ${schedule.seedTreatment}
-**\u2705 बोवाई:** ${schedule.sowing}
+**भूमि तैयारी:** ${schedule.landPrep}
+**बीज उपचार:** ${schedule.seedTreatment}
+**बोवाई का अनुमान:** ${schedule.sowing}
 
-**\u{1F4E6} उर्वरक तिथियां:**
-${schedule.fertilizerDates.map((d) => `\u2022 ${d}`).join("\n")}
+**कीट जांच के याद दिलाने वाले दिन:**
+${schedule.pestInspectionDates.map((d) => `• ${d}`).join("\n")}
 
-**\u{1F4A7} सिंचाई तिथियां:**
-${schedule.irrigationDates.map((d) => `\u2022 ${d}`).join("\n")}
+**कटाई का अनुमान:** ${schedule.harvestDate}
+**अनुमानित कुल अवधि:** ${schedule.totalDays} दिन
 
-**\u{1F41E} कीट जांच:**
-${schedule.pestInspectionDates.map((d) => `\u2022 ${d}`).join("\n")}
-
-**\u{1F33E} फसल कटाई:** ${schedule.harvestDate}
-**\u23F1\uFE0F कुल अवधि:** ${schedule.totalDays} दिन\n\nयह सामान्य कैलेंडर है। पानी और खाद का फैसला फसल की अवस्था, मिट्टी और मौसम देखकर करें।`;
+**पानी:** कोई तय तारीख या मात्रा नहीं। जड़ के पास नमी, फसल की अवस्था और स्थानीय बारिश देखकर फैसला करें।
+**खाद:** कोई तय तारीख या मात्रा नहीं। मिट्टी की जांच और कृषि विभाग की फसल-विशेष सलाह के बिना खाद की मात्रा तय न करें।
+यह तारीखें सामान्य अनुमान हैं, खेत की लाइव योजना नहीं। अगले काम के लिए AI Farm Advisor में फसल की सही अवस्था और खेत की जानकारी दें।`;
   }
 
   if (l === "Marathi") {
-    return `\u{1F4C5} **${crop} ची शेती योजना** (सुरू: ${startDate})
+    return `📅 **${crop} ची सामान्य शेती रूपरेषा** (सुरू: ${startDate})
 
-**\u2705 जमीन तयारी:** ${schedule.landPrep}
-**\u2705 बीज उपचार:** ${schedule.seedTreatment}
-**\u2705 पेरणी:** ${schedule.sowing}
+**जमीन तयार करणे:** ${schedule.landPrep}
+**बियाणे प्रक्रिया:** ${schedule.seedTreatment}
+**पेरणीचा अंदाज:** ${schedule.sowing}
 
-**\u{1F4E6} खत तारखा:**
-${schedule.fertilizerDates.map((d) => `\u2022 ${d}`).join("\n")}
+**कीड तपासणीची आठवण:**
+${schedule.pestInspectionDates.map((d) => `• ${d}`).join("\n")}
 
-**\u{1F4A7} सिंचन तारखा:**
-${schedule.irrigationDates.map((d) => `\u2022 ${d}`).join("\n")}
+**कापणीचा अंदाज:** ${schedule.harvestDate}
+**अंदाजे कालावधी:** ${schedule.totalDays} दिवस
 
-**\u{1F41E} किटक तपासणी:**
-${schedule.pestInspectionDates.map((d) => `\u2022 ${d}`).join("\n")}
-
-**\u{1F33E} कापणी:** ${schedule.harvestDate}
-**\u23F1\uFE0F एकूण कालावधी:** ${schedule.totalDays} दिवस\n\nहे सामान्य वेळापत्रक आहे. पाणी आणि खताचा निर्णय पिकाची अवस्था, माती आणि हवामान पाहून घ्या.`;
+**पाणी:** ठरलेली तारीख किंवा मात्रा नाही. मुळाजवळील ओलावा, पिकाची अवस्था आणि स्थानिक पाऊस पाहून निर्णय घ्या.
+**खत:** ठरलेली तारीख किंवा मात्रा नाही. माती तपासणी आणि कृषी विभागाच्या पीक-विशिष्ट शिफारशीशिवाय खताचे प्रमाण ठरवू नका.
+या तारखा सामान्य अंदाज आहेत, शेताचे थेट वेळापत्रक नाही. पुढील कामासाठी AI Farm Advisor मध्ये पिकाची खरी अवस्था आणि शेताची माहिती द्या.`;
   }
 
-  // English
-  return `\u{1F4C5} **${crop} Cultivation Plan** (Start: ${startDate})
+  return `📅 **${crop} General Cultivation Outline** (Start: ${startDate})
 
-**\u2705 Land Preparation:** ${schedule.landPrep}
-**\u2705 Seed Treatment:** ${schedule.seedTreatment}
-**\u2705 Sowing:** ${schedule.sowing}
+**Land preparation:** ${schedule.landPrep}
+**Seed treatment:** ${schedule.seedTreatment}
+**Estimated sowing:** ${schedule.sowing}
 
-**\u{1F4E6} Fertilizer Dates:**
-${schedule.fertilizerDates.map((d) => `\u2022 ${d}`).join("\n")}
+**Pest inspection reminders:**
+${schedule.pestInspectionDates.map((d) => `• ${d}`).join("\n")}
 
-**\u{1F4A7} Irrigation Dates:**
-${schedule.irrigationDates.map((d) => `\u2022 ${d}`).join("\n")}
+**Estimated harvest:** ${schedule.harvestDate}
+**Estimated crop duration:** ${schedule.totalDays} days
 
-**\u{1F41E} Pest Inspections:**
-${schedule.pestInspectionDates.map((d) => `\u2022 ${d}`).join("\n")}
-
-**\u{1F33E} Harvest Date:** ${schedule.harvestDate}
-**\u23F1\uFE0F Total Duration:** ${schedule.totalDays} days\n\nThis is a general calendar. Decide irrigation and fertilizer from crop stage, soil and weather—not dates alone.`;
+**Water:** No fixed date or quantity. Check moisture near the roots, actual crop stage and local rainfall before deciding.
+**Fertilizer:** No fixed date or quantity. Do not set a dose without a soil test and a crop-specific local recommendation.
+These are broad reference estimates, not a live field schedule. For next-step advice, provide the actual crop stage and farm details in AI Farm Advisor.`;
 }
 
 /* ── Preliminary crop screening from fresh pH + moisture readings only ── */
