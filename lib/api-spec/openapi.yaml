@@ -233,6 +233,7 @@ components:
       required:
         - question
         - language
+        - farmId
         - sensorData
     FarmAIResponse:
       type: object
@@ -241,6 +242,15 @@ components:
           type: string
         confidence:
           type: string
+        dataSources:
+          type: object
+          properties:
+            sensorFresh:
+              type: boolean
+            weatherAvailable:
+              type: boolean
+            satelliteAvailable:
+              type: boolean
       required:
         - answer
         - confidence
