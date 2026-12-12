@@ -180,11 +180,14 @@ function AuthenticatedApp() {
       user?.primaryEmailAddress?.emailAddress ??
       "",
     mobile: storedProfile?.mobile ?? user?.primaryPhoneNumber?.phoneNumber ?? "",
-    address: storedProfile?.address ?? "Akola, Maharashtra",
+    address: storedProfile?.address ?? "",
   };
   const [step, setStep] = useState<Step>(storedProfile ? "home" : "language");
   const [lang, setLang] = useState<Language>("en");
   const [profile, setProfile] = useState<Profile>(initialProfile);
+  const isAdmin =
+    user?.primaryEmailAddress?.emailAddress.toLowerCase() === ADMIN_EMAIL;
+  const defaultFarmId = isAdmin ? "mauli" : "mauli-training";
   const [activeFarm, setActiveFarm] = useState<string>("");
   const [activeNav, setActiveNav] = useState<NavTab>("home");
   const [profileModalRequest, setProfileModalRequest] = useState(false);
@@ -193,10 +196,10 @@ function AuthenticatedApp() {
       ? "Sarvadnya Farm"
       : activeFarm === "kranti"
         ? "Kranti Farm"
-        : "Mauli Farm";
+        : activeFarm === "mauli-training"
+          ? "Mauli Training Farm"
+          : "Mauli Farm";
   const isNight = useNightMode();
-  const isAdmin =
-    user?.primaryEmailAddress?.emailAddress.toLowerCase() === ADMIN_EMAIL;
 
   useEffect(() => {
     if (isNight) {
@@ -224,7 +227,7 @@ function AuthenticatedApp() {
         break;
       case "soil":
       case "weather":
-        if (!activeFarm) setActiveFarm("mauli");
+        if (!activeFarm) setActiveFarm(defaultFarmId);
         setStep("dashboard");
         break;
       case "ai":
@@ -302,6 +305,7 @@ function AuthenticatedApp() {
         onVoiceAI={() => setStep("voiceai")}
         lang={lang}
         currentFarmName={currentFarmName}
+        allowLegacyMauliFeed={isAdmin}
         onMenuNavigate={handleMenuNavigate}
       />
     );
@@ -311,7 +315,7 @@ function AuthenticatedApp() {
     return (
       <SatelliteView
         currentFarmName={currentFarmName}
-        farmId={activeFarm || "mauli"}
+        farmId={activeFarm || defaultFarmId}
         lang={lang}
         onBack={() => setStep("home")}
         onMenuNavigate={handleMenuNavigate}
@@ -326,6 +330,7 @@ function AuthenticatedApp() {
         onBack={() => setStep("dashboard")}
         lang={lang}
         currentFarmName={currentFarmName}
+        allowLegacyMauliFeed={isAdmin}
         farmLocation={profile.address}
         onMenuNavigate={handleMenuNavigate}
       />
@@ -337,6 +342,7 @@ function AuthenticatedApp() {
       farmId={activeFarm || "mauli"}
       onBack={() => setStep("dashboard")}
       currentFarmName={currentFarmName}
+      allowLegacyMauliFeed={isAdmin}
       onMenuNavigate={handleMenuNavigate}
     />
   );
