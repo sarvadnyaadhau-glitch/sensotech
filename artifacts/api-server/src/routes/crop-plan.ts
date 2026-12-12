@@ -4,18 +4,20 @@ import { ai, isAIConfigured } from "@workspace/integrations-gemini-ai";
 
 const router = Router();
 
-const LEGACY_MAULI_OWNER_EMAIL = "vanshalmadhau@gmail.com";
+const OWNER_EMAILS = new Set([
+  "sarvadnyaadhau@gmail.com",
+  "vanshalmadhau@gmail.com",
+]);
 
 async function canUseLegacyMauliSensor(req: Request, farmId: unknown): Promise<boolean> {
   if (farmId !== "mauli") return false;
   const { userId } = getAuth(req);
   if (!userId) return false;
   const user = await clerkClient.users.getUser(userId);
-  const primaryEmail =
-    user.primaryEmailAddress?.emailAddress ??
-    user.emailAddresses.find((item) => item.id === user.primaryEmailAddressId)?.emailAddress ??
-    "";
-  return primaryEmail.toLowerCase() === LEGACY_MAULI_OWNER_EMAIL;
+  return user.emailAddresses.some((address) => {
+    const email = address.emailAddress.trim().toLowerCase();
+    return OWNER_EMAILS.has(email) && address.verification?.status === "verified";
+  });
 }
 
 function isServerVerifiedFresh(sensorStatus: unknown): boolean {
