@@ -346,24 +346,6 @@ router.get("/boundaries/:farmId", async (req, res) => {
     res.status(502).json({ error: "Could not verify farm access. Please retry." });
     return;
   }
-  try {
-    if (!(await canAccessSatelliteFarm(userId, farmId))) {
-      res.status(403).json({ error: "This farm is not assigned to your account." });
-      return;
-    }
-  } catch {
-    res.status(502).json({ error: "Could not verify farm access. Please retry." });
-    return;
-  }
-  try {
-    if (!(await canAccessSatelliteFarm(userId, farmId))) {
-      res.status(403).json({ error: "This farm is not assigned to your account." });
-      return;
-    }
-  } catch {
-    res.status(502).json({ error: "Could not verify farm access. Please retry." });
-    return;
-  }
 
   try {
     const { boundaries } = await getUserBoundaryMap(userId);
@@ -384,6 +366,15 @@ router.put("/boundaries/:farmId", async (req, res) => {
   }
   if (!validateFarmId(farmId)) {
     res.status(400).json({ error: "Unknown farm." });
+    return;
+  }
+  try {
+    if (!(await canAccessSatelliteFarm(userId, farmId))) {
+      res.status(403).json({ error: "This farm is not assigned to your account." });
+      return;
+    }
+  } catch {
+    res.status(502).json({ error: "Could not verify farm access. Please retry." });
     return;
   }
 
@@ -447,6 +438,15 @@ router.delete("/boundaries/:farmId", async (req, res) => {
     res.status(400).json({ error: "Unknown farm." });
     return;
   }
+  try {
+    if (!(await canAccessSatelliteFarm(userId, farmId))) {
+      res.status(403).json({ error: "This farm is not assigned to your account." });
+      return;
+    }
+  } catch {
+    res.status(502).json({ error: "Could not verify farm access. Please retry." });
+    return;
+  }
 
   try {
     await clerkClient.users.updateUserMetadata(userId, {
@@ -489,6 +489,15 @@ router.post("/ask", async (req, res) => {
 
   if (!validateFarmId(farmId)) {
     res.status(400).json({ error: "A valid farm is required." });
+    return;
+  }
+  try {
+    if (!(await canAccessSatelliteFarm(userId, farmId))) {
+      res.status(403).json({ error: "This farm is not assigned to your account." });
+      return;
+    }
+  } catch {
+    res.status(502).json({ error: "Could not verify farm access. Please retry." });
     return;
   }
   try {
