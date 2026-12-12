@@ -238,7 +238,7 @@ async function requestSatelliteImage(
             },
             mosaickingOrder: "leastCC",
           },
-          processing: { harmonizeValues: "true" },
+          processing: { harmonizeValues: true },
         },
       ],
     },
@@ -461,7 +461,9 @@ router.post("/preview", async (req, res) => {
         error:
           response.status === 429
             ? "Satellite provider rate limit reached. Please retry later."
-            : "No usable Sentinel-2 image was returned for this farm and date range. Try a wider date range with less cloud cover.",
+            : response.status === 400
+              ? "Copernicus rejected the satellite processing request. Check the field boundary and try again; if it repeats, contact SENSOTECH support."
+              : "No usable Sentinel-2 image was returned for this farm and date range. Try a wider date range with less cloud cover.",
       });
       return;
     }
