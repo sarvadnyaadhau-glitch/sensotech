@@ -541,6 +541,12 @@ router.post("/schedule", (req, res) => {
 router.post("/ask", async (req, res) => {
   const { question, language, sensorData, sensorStatus, farmName, cropType } = req.body ?? {};
   const l = language || "en";
+  if (typeof question !== "string" || !question.trim()) {
+    return res.status(400).json({ answer: "Please enter a farming question." });
+  }
+  if (!sensorData || typeof sensorData !== "object" || Array.isArray(sensorData)) {
+    return res.status(400).json({ answer: "Farm sensor information is missing." });
+  }
 
   // Quick intent detection for crop planning
   const q = (question || "").toLowerCase();
@@ -579,32 +585,30 @@ router.post("/ask", async (req, res) => {
 
   try {
     const langName = langMap[l] || "English";
-    const crop = cropType || sensorData.crop || "Unknown";
-    const fertilizer = sensorData.fertilizer || "Not specified";
+    const crop = cropType || sensorData.crop || "not confirmed";
+    const sensorIsFresh = sensorStatus?.isFresh === true && sensorStatus?.status === "live";
+    const read = (value: unknown) => {
+      if (value === null || value === undefined || value === "") return "not available";
+      const number = Number(value);
+      return Number.isFinite(number) ? String(number) : "not available";
+    };
 
-    const systemPrompt = `You are SENSOTECH AI, an expert smart farming assistant.
-Current live sensor readings for ${farmName || "the farm"} (Crop: ${crop}):
-- Soil Moisture: ${sensorData.moisture}%
-- pH Value: ${sensorData.ph}
-- Nitrogen (N): ${sensorData.nitrogen} mg/L
-- Phosphorus (P): ${sensorData.phosphorus} mg/L
-- Potassium (K): ${sensorData.potassium} mg/L
-- AI Recommended Crop: ${crop}
-- AI Recommended Fertilizer: ${fertilizer}
-
-IMPORTANT RULES:
-1. You MUST answer ONLY in ${langName} language.
-2. Keep answers concise — 2 to 4 sentences max.
-3. ALWAYS spell "SENSOTECH" exactly in ALL CAPS.
-4. The crop name is "${crop}". Do NOT translate it.
-5. Be warm, encouraging, and supportive.
-6. When talking about crops — refer to "${crop}".
-7. When talking about fertilizer — refer to "${fertilizer}".`;
+    const systemPrompt = `You are SENSOTECH, a practical farm helper.
+Reply only in ${langName}. Use very simple words and 2–4 short sentences.
+Selected farm: ${farmName || "selected farm"}. Crop: ${crop}.
+Sensor feed: ${sensorIsFresh ? "recent update received" : "not verified as recent; do not call readings live"}.
+Sensor moisture: ${read(sensorData.moisture)}.
+Sensor pH: ${read(sensorData.ph)}.
+Sensor N: ${read(sensorData.nitrogen)}; P: ${read(sensorData.phosphorus)}; K: ${read(sensorData.potassium)}.
+Do not fill missing readings with guesses. Device readings are not a laboratory soil test.
+Do not prescribe exact fertilizer or pesticide doses. Do not claim a plant, pest, disease or satellite image was inspected unless supplied.
+Answer only the question asked. Ask at most one short question when an essential detail is missing.
+Always spell the brand SENSOTECH in uppercase.`;
 
     const response = await ai.models.generateContent({
       model: "gemini-3-flash-preview",
-      contents: [{ role: "user", parts: [{ text: question }] }],
-      config: { systemInstruction: systemPrompt, maxOutputTokens: 8192 },
+      contents: [{ role: "user", parts: [{ text: question.trim() }] }],
+      config: { systemInstruction: systemPrompt, maxOutputTokens: 500 },
     });
 
     const answer: string =
@@ -613,18 +617,12 @@ IMPORTANT RULES:
       (response as any).candidates?.[0]?.content?.parts?.map((p: any) => p.text).filter(Boolean).join("") ||
       "";
 
-    // Sanitize
-    let sanitized = answer;
-    sanitized = sanitized.replace(/Sensotech/gi, "SENSOTECH");
-    const cottonVariants = ["Kapas", "kapas", "कपास", "कापूस", "कापस", "कापूस", "कापस"];
-    for (const v of cottonVariants) {
-      const re = new RegExp(v, "g");
-      sanitized = sanitized.replace(re, "Cotton");
+    if (!answer.trim()) {
+      return res.status(502).json({ answer: "SENSOTECH AI returned an empty answer. Please try again." });
     }
-
     return res.json({
-          answer: sanitized,
-          confidence: "high"
+      answer: answer.replace(/Sensotech/gi, "SENSOTECH").trim(),
+      confidence: sensorIsFresh ? "recent-device-readings-not-lab-verified" : "general-guidance-no-verified-current-sensor-data",
     });
   } catch (error) {
     req.log.error({ error }, "Crop plan fallback error");
