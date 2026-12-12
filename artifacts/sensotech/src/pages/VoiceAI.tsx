@@ -640,6 +640,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, allowLegacyMa
         sensorStatus: {
           status: sensor.status,
           isFresh: sensor.isFresh,
+          lastUpdatedAt: sensor.lastUpdatedAt?.toISOString() ?? null,
         },
       }),
     });
