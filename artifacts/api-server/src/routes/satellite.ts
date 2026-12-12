@@ -577,16 +577,16 @@ router.post("/ask", async (req, res) => {
       "- For pest/disease questions, say that the satellite image cannot confirm it and ask for a close-up plant photo or field inspection only when relevant.",
       "- If the selected layer is not suitable for the question, say so simply and name the better check (for example, soil sensor, close-up photo, or soil test).",
       "REPORT FORMAT — ONLY WHEN intent is report:",
-      "- Make a short, farmer-friendly report. Do not write an essay. Keep it to about 120–180 words maximum.",
-      "- Use exactly these short headings, translated into the selected language:",
-      "  1. Farm and image: farm name, satellite, layer, and date range.",
-      "  2. Main result: one simple sentence about what the image shows.",
-      "  3. What I noticed: no more than 3 short bullets about visible patterns.",
-      "  4. What it may mean: no more than 2 short sentences. Mark uncertain causes as possibilities, not facts.",
-      "  5. What to do now: no more than 3 numbered, practical checks/actions the farmer can do.",
-      "  6. Important: one short sentence saying what the satellite image cannot confirm.",
-      "- Do not add a long technical explanation, score, diagnosis, yield estimate, or chemical recommendation.",
-      "- If there is no clear visible concern, say that no clear concern is visible in this image; do not invent a problem.",
+      "- The app already prints the correct farm name, satellite name, exact selected layer, and date range outside your answer. Do NOT repeat those details in the report body.",
+      "- Never call the image true-colour unless the selected layer ID is exactly true-color. The selected layer ID given in the farmer context is authoritative; do not substitute another layer.",
+      "- Write a short report of about 60–100 simple words. Do not write an essay.",
+      "- Use exactly these four headings in the selected language:",
+      "  English: Main result; What I see; What to do now; Important.",
+      "  Hindi: मुख्य नतीजा; क्या दिख रहा है; अब क्या करें; ध्यान दें.",
+      "  Marathi: मुख्य निष्कर्ष; काय दिसत आहे; आता काय करावे; महत्त्वाचे.",
+      "- Main result: one short sentence. What I see: at most 2 short bullets describing only visible patterns. What to do now: at most 2 simple checks/actions. Important: one short sentence about what this image cannot confirm.",
+      "- Do not invent a problem. If no clear pattern can be identified, say the image is not clear enough to identify a concern.",
+      "- Do not include a date, farm name, source name, layer name, extra title, greeting, long explanation, diagnosis, score, yield estimate, or chemical recommendation in the report body.",
       "For chat, do not use report headings. For a report, follow the report format exactly.",
       "Always spell the brand name SENSOTECH in uppercase."
     ].join("\n");
@@ -613,22 +613,24 @@ router.post("/ask", async (req, res) => {
       : [];
 
     const userContext =
-      (intent === "report"
-        ? "Create a short farmer-friendly report. Follow the exact short report format in your instructions. "
-        : "") +
-      "Farmer's question: " +
-      question +
-      "\n\nUse this context in your answer: " +
-      farmName +
-      "; " +
-      sourceName +
-      "; layer " +
-      String(layer) +
-      "; date window " +
-      from +
-      " to " +
-      to +
-      ".";
+      intent === "report"
+        ? [
+            "REQUEST: Create the short report body only. The app will display the farm, satellite, selected layer, and date range separately.",
+            "Farmer's request: " + question,
+            "Farm: " + farmName,
+            "Satellite source: " + sourceName,
+            "AUTHORITATIVE selected layer ID: " + String(layer),
+            "Date range: " + from + " to " + to,
+            "Describe only what can actually be inferred from the attached image. Do not rename or replace the selected layer. Do not write metadata in the report body.",
+            "Use the exact four report headings required by the system instructions. Keep the report very short and easy for a farmer to understand."
+          ].join("\\n")
+        : [
+            "Farmer's question: " + question,
+            "Farm: " + farmName,
+            "Satellite source: " + sourceName,
+            "Selected layer ID: " + String(layer),
+            "Date range: " + from + " to " + to
+          ].join("\\n");
 
     const response = await ai.models.generateContent({
       model: "gemini-3-flash-preview",
@@ -649,7 +651,7 @@ router.post("/ask", async (req, res) => {
       ] as any,
       config: {
         systemInstruction: systemPrompt,
-        maxOutputTokens: intent === "report" ? 900 : 350,
+        maxOutputTokens: intent === "report" ? 650 : 350,
       },
     });
 
@@ -663,6 +665,14 @@ router.post("/ask", async (req, res) => {
 
     if (!answer.trim()) {
       res.status(502).json({ error: "Satellite AI returned an empty answer." });
+      return;
+    }
+
+    const finishReason = (response as any).candidates?.[0]?.finishReason;
+    if (intent === "report" && finishReason === "MAX_TOKENS") {
+      res.status(502).json({
+        error: "The field report was cut off before completion. Please create the report again.",
+      });
       return;
     }
 
