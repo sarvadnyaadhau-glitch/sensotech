@@ -36,8 +36,6 @@ interface CropSchedule {
   landPrep: string;
   seedTreatment: string;
   sowing: string;
-  fertilizerDates: string[];
-  irrigationDates: string[];
   pestInspectionDates: string[];
   harvestDate: string;
   totalDays: number;
@@ -55,8 +53,6 @@ const CROP_TIMELINES: Record<string, {
   landPrep: number;          // day offset
   seedTreatment: number;      // day offset
   sowing: number;             // day offset
-  fertilizers: number[];      // day offsets
-  irrigations: number[];      // day offsets
   pestInspections: number[];  // day offsets
   harvest: number;            // day offset
 }> = {
@@ -65,8 +61,6 @@ const CROP_TIMELINES: Record<string, {
     landPrep: 0,
     seedTreatment: 0,
     sowing: 3,
-    fertilizers: [20, 45, 70, 100],
-    irrigations: [3, 10, 20, 35, 50, 70, 90, 110, 130, 145],
     pestInspections: [15, 30, 45, 60, 75, 90, 105, 120, 135, 150],
     harvest: 155,
   },
@@ -75,8 +69,6 @@ const CROP_TIMELINES: Record<string, {
     landPrep: 0,
     seedTreatment: 0,
     sowing: 7,
-    fertilizers: [30, 60, 90, 120, 150],
-    irrigations: [7, 14, 28, 42, 56, 70, 84, 98, 112, 126, 140, 154, 168, 182],
     pestInspections: [30, 60, 90, 120, 150, 180],
     harvest: 190,
   },
@@ -85,8 +77,6 @@ const CROP_TIMELINES: Record<string, {
     landPrep: 0,
     seedTreatment: 0,
     sowing: 2,
-    fertilizers: [25, 50],
-    irrigations: [2, 10, 20, 35, 50, 65, 80],
     pestInspections: [15, 30, 45, 60, 75, 90],
     harvest: 95,
   },
@@ -95,8 +85,6 @@ const CROP_TIMELINES: Record<string, {
     landPrep: 0,
     seedTreatment: 0,
     sowing: 5,
-    fertilizers: [25, 55, 85],
-    irrigations: [5, 20, 40, 60, 80, 100],
     pestInspections: [20, 40, 60, 80, 100, 120],
     harvest: 125,
   },
@@ -105,8 +93,6 @@ const CROP_TIMELINES: Record<string, {
     landPrep: 0,
     seedTreatment: 0,
     sowing: 3,
-    fertilizers: [20, 50, 80],
-    irrigations: [3, 15, 30, 50, 70, 90],
     pestInspections: [15, 30, 45, 60, 75, 90, 105],
     harvest: 115,
   },
@@ -115,8 +101,6 @@ const CROP_TIMELINES: Record<string, {
     landPrep: 0,
     seedTreatment: 0,
     sowing: 5,
-    fertilizers: [20, 40, 60, 80],
-    irrigations: [5, 12, 20, 30, 40, 55, 70, 85, 100, 115],
     pestInspections: [20, 40, 60, 80, 100, 120],
     harvest: 135,
   },
@@ -125,8 +109,6 @@ const CROP_TIMELINES: Record<string, {
     landPrep: 0,
     seedTreatment: 0,
     sowing: 3,
-    fertilizers: [20, 40, 60],
-    irrigations: [3, 12, 25, 40, 55, 70, 85],
     pestInspections: [15, 30, 45, 60, 75, 90],
     harvest: 105,
   },
@@ -135,8 +117,6 @@ const CROP_TIMELINES: Record<string, {
     landPrep: 0,
     seedTreatment: 0,
     sowing: 7,
-    fertilizers: [30, 60, 90, 120, 150, 180],
-    irrigations: [7, 21, 35, 49, 63, 77, 91, 105, 119, 133, 147, 161, 175, 189, 203, 217, 231, 245],
     pestInspections: [30, 60, 90, 120, 150, 180, 210, 240],
     harvest: 260,
   },
@@ -145,8 +125,6 @@ const CROP_TIMELINES: Record<string, {
     landPrep: 0,
     seedTreatment: 0,
     sowing: 5,
-    fertilizers: [20, 45, 70, 95],
-    irrigations: [5, 15, 28, 42, 56, 70, 84, 98, 112],
     pestInspections: [20, 40, 60, 80, 100, 120],
     harvest: 125,
   },
@@ -155,8 +133,6 @@ const CROP_TIMELINES: Record<string, {
     landPrep: 0,
     seedTreatment: 0,
     sowing: 3,
-    fertilizers: [15, 30, 50, 70],
-    irrigations: [3, 10, 20, 30, 42, 55, 68, 80],
     pestInspections: [15, 30, 45, 60, 75, 90],
     harvest: 95,
   },
@@ -165,8 +141,6 @@ const CROP_TIMELINES: Record<string, {
     landPrep: 0,
     seedTreatment: 0,
     sowing: 10,
-    fertilizers: [30, 60, 90, 120],
-    irrigations: [10, 25, 45, 65, 85, 105, 125, 145, 165],
     pestInspections: [30, 60, 90, 120, 150],
     harvest: 170,
   },
@@ -175,8 +149,6 @@ const CROP_TIMELINES: Record<string, {
     landPrep: 0,
     seedTreatment: 0,
     sowing: 3,
-    fertilizers: [20, 45, 70],
-    irrigations: [3, 15, 30, 45, 60, 75, 90],
     pestInspections: [20, 40, 60, 80, 100],
     harvest: 105,
   },
@@ -185,8 +157,6 @@ const CROP_TIMELINES: Record<string, {
     landPrep: 0,
     seedTreatment: 0,
     sowing: 5,
-    fertilizers: [25, 50],
-    irrigations: [5, 20, 35, 50, 65, 80],
     pestInspections: [20, 40, 60, 80],
     harvest: 100,
   },
@@ -195,8 +165,6 @@ const CROP_TIMELINES: Record<string, {
     landPrep: 0,
     seedTreatment: 0,
     sowing: 3,
-    fertilizers: [20, 45],
-    irrigations: [3, 15, 30, 45, 60],
     pestInspections: [15, 30, 45, 60],
     harvest: 75,
   },
@@ -219,8 +187,6 @@ function generateSchedule(crop: string, startDate: string): CropSchedule | null 
     landPrep: addDays(startDate, tl.landPrep),
     seedTreatment: addDays(startDate, tl.seedTreatment),
     sowing: addDays(startDate, tl.sowing),
-    fertilizerDates: tl.fertilizers.map((d) => addDays(startDate, d)),
-    irrigationDates: tl.irrigations.map((d) => addDays(startDate, d)),
     pestInspectionDates: tl.pestInspections.map((d) => addDays(startDate, d)),
     harvestDate: addDays(startDate, tl.harvest),
     totalDays: tl.totalDays,
@@ -371,20 +337,20 @@ function formatRecommendation(crops: string[], sensorData: any, lang: string): s
     const cropResult = crops.length
       ? `**संभावित फसलें (सिर्फ शुरुआती जांच):**\n${cropList}`
       : "इन pH और नमी की रीडिंग से कोई फसल मेल नहीं खाई।";
-    return `**शुरुआती जांच — सिर्फ pH और नमी:**\npH: ${sensorData.ph} | नमी: ${sensorData.moisture}%\n\n${cropResult}\n\nयह अंतिम फसल सलाह नहीं है। मौसम, मिट्टी का प्रकार, पानी और स्थानीय कृषि सलाह भी जरूरी हैं।`;
+    return `**शुरुआती जांच — सिर्फ pH और नमी:**\npH: ${sensorData.ph} | नमी: ${sensorData.moisture}%\n\n${cropResult}\n\nयह अंतिम फसल सलाह नहीं है। मौसम, मिट्टी का प्रकार, पानी और स्थानीय कृषि सलाह भी जरूरी हैं।\n\nNPK सेंसर के नंबरों की इकाई और जांच पक्की नहीं है, इसलिए उन्हें इस जांच में इस्तेमाल नहीं किया गया।`;
   }
 
   if (l === "Marathi") {
     const cropResult = crops.length
       ? `**संभाव्य पिके (फक्त प्राथमिक तपासणी):**\n${cropList}`
       : "या pH आणि ओलाव्याच्या रीडिंगमध्ये कोणतेही पीक जुळले नाही.";
-    return `**प्राथमिक तपासणी — फक्त pH आणि ओलावा:**\npH: ${sensorData.ph} | ओलावा: ${sensorData.moisture}%\n\n${cropResult}\n\nहा अंतिम पीक सल्ला नाही. हवामान, मातीचा प्रकार, पाणी आणि स्थानिक कृषी सल्ला देखील आवश्यक आहे.`;
+    return `**प्राथमिक तपासणी — फक्त pH आणि ओलावा:**\npH: ${sensorData.ph} | ओलावा: ${sensorData.moisture}%\n\n${cropResult}\n\nहा अंतिम पीक सल्ला नाही. हवामान, मातीचा प्रकार, पाणी आणि स्थानिक कृषी सल्ला देखील आवश्यक आहे.\n\nNPK सेन्सरच्या आकड्यांची एकके आणि अचूकता तपासलेली नाही, म्हणून ते या तपासणीत वापरलेले नाहीत.`;
   }
 
   const cropResult = crops.length
     ? `**Possible crops (initial screening only):**\n${cropList}`
     : "No crop matched these broad pH and moisture checks.";
-  return `**Initial screening — pH and moisture only:**\npH: ${sensorData.ph} | Moisture: ${sensorData.moisture}%\n\n${cropResult}\n\nThis is not a final crop recommendation. Season, soil type, water availability and local agronomy must also be checked.`;
+  return `**Initial screening — pH and moisture only:**\npH: ${sensorData.ph} | Moisture: ${sensorData.moisture}%\n\n${cropResult}\n\nThis is not a final crop recommendation. Season, soil type, water availability and local agronomy must also be checked.\n\nNPK sensor units and calibration are not verified, so those values are not used in this screening.`;
 }
 
 /* ── Confirm plan prompt ── */
