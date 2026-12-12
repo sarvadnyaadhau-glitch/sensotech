@@ -358,6 +358,10 @@ export default function SatelliteView({
     let active = true;
     setIsLoadingBoundary(true);
     setBoundaryError(null);
+    setGeometry(null);
+    setCoordinateText("");
+    setFileName("");
+    setBoundarySaved(false);
 
     apiFetch("/api/satellite/boundaries/" + encodeURIComponent(farmId))
       .then(async (response) => {
@@ -504,6 +508,15 @@ export default function SatelliteView({
 
   const handleRemoveBoundary = async () => {
     if (isDeletingBoundary) return;
+    if (!boundarySaved) {
+      setGeometry(null);
+      setCoordinateText("");
+      setFileName("");
+      setImageryUrl(null);
+      setImageryError(null);
+      setBoundaryError(null);
+      return;
+    }
     setIsDeletingBoundary(true);
     setBoundaryError(null);
     try {
@@ -762,6 +775,7 @@ export default function SatelliteView({
                 <input
                   type="file"
                   accept=".kml,.geojson,.json,application/geo+json,application/json"
+                  disabled={isLoadingBoundary || isSavingBoundary}
                   className="sr-only"
                   onChange={(event) => {
                     void handleFileImport(event.target.files?.[0]);
