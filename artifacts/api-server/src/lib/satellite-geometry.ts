@@ -47,7 +47,13 @@ function normalizeRing(value: unknown): SatellitePosition[] | null {
   const distinct = new Set(
     points.slice(0, -1).map((point) => point[0] + "," + point[1]),
   );
-  return distinct.size >= 3 ? points : null;
+  let twiceArea = 0;
+  for (let index = 0; index < points.length - 1; index += 1) {
+    const current = points[index];
+    const next = points[index + 1];
+    twiceArea += current[0] * next[1] - next[0] * current[1];
+  }
+  return distinct.size >= 3 && Math.abs(twiceArea) > 1e-12 ? points : null;
 }
 
 function countVertices(geometry: SatelliteGeometry): number {
