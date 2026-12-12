@@ -1,7 +1,32 @@
-import { Router } from "express";
+import { clerkClient, getAuth } from "@clerk/express";
+import { Router, type Request } from "express";
 import { ai, isAIConfigured } from "@workspace/integrations-gemini-ai";
 
 const router = Router();
+
+const LEGACY_MAULI_OWNER_EMAIL = "vanshalmadhau@gmail.com";
+
+async function canUseLegacyMauliSensor(req: Request, farmId: unknown): Promise<boolean> {
+  if (farmId !== "mauli") return false;
+  const { userId } = getAuth(req);
+  if (!userId) return false;
+  const user = await clerkClient.users.getUser(userId);
+  const primaryEmail =
+    user.primaryEmailAddress?.emailAddress ??
+    user.emailAddresses.find((item) => item.id === user.primaryEmailAddressId)?.emailAddress ??
+    "";
+  return primaryEmail.toLowerCase() === LEGACY_MAULI_OWNER_EMAIL;
+}
+
+function isServerVerifiedFresh(sensorStatus: unknown): boolean {
+  if (!sensorStatus || typeof sensorStatus !== "object" || Array.isArray(sensorStatus)) return false;
+  const status = sensorStatus as Record<string, unknown>;
+  if (status.status !== "live" || status.isFresh !== true || typeof status.lastUpdatedAt !== "string") return false;
+  const timestamp = Date.parse(status.lastUpdatedAt);
+  if (!Number.isFinite(timestamp)) return false;
+  const age = Date.now() - timestamp;
+  return age >= -5 * 60_000 && age <= 15 * 60_000;
+}
 
 /* ════════════════════════════════════════════════════════════════════════
    CROP PLANNING ENGINE — Multi-step conversational flow
@@ -428,15 +453,24 @@ function parseDate(text: string): Date | null {
    ════════════════════════════════════════════════════════════════ */
 
 /* ── Step 1: Get crop recommendations ── */
-router.post("/recommend", (req, res) => {
-  const { sensorData, language, sensorStatus } = req.body ?? {};
-  if (sensorStatus?.isFresh !== true || sensorStatus?.status !== "live") {
+router.post("/recommend", async (req, res) => {
+  const { sensorData, language, sensorStatus, farmId } = req.body ?? {};
+  try {
+    if (!(await canUseLegacyMauliSensor(req, farmId))) {
+      res.status(403).json({ error: "Crop screening is only enabled for the assigned physical farm sensor." });
+      return;
+    }
+  } catch {
+    res.status(502).json({ error: "Could not verify farm access. Please retry." });
+    return;
+  }
+  if (!isServerVerifiedFresh(sensorStatus)) {
     res.status(409).json({
       error: language === "hi"
         ? "नई सेंसर रीडिंग नहीं मिली। फसल की शुरुआती जांच से पहले सेंसर अपडेट करें।"
         : language === "mr"
           ? "नवीन सेन्सर रीडिंग मिळाली नाही. पीक तपासणीपूर्वी सेन्सर अपडेट करा."
-          : "Fresh sensor readings are required before crop screening. Update the sensor first.",
+          : "Fresh timestamped Mauli sensor readings are required before crop screening. Update the sensor first.",
     });
     return;
   }
@@ -532,7 +566,7 @@ router.post("/schedule", (req, res) => {
 
 /* ── Fallback: parse any crop-related intent and route ── */
 router.post("/ask", async (req, res) => {
-  const { question, language, sensorData, sensorStatus, farmName, cropType } = req.body ?? {};
+  const { question, language, sensorData, sensorStatus, farmName, cropType, farmId } = req.body ?? {};
   const l = language || "en";
   if (typeof question !== "string" || !question.trim()) {
     return res.status(400).json({ answer: "Please enter a farming question." });
@@ -549,13 +583,20 @@ router.post("/ask", async (req, res) => {
 
   // If it's a recommendation request, return recommendations
   if (isRecommend) {
-    if (sensorStatus?.isFresh !== true || sensorStatus?.status !== "live") {
+    try {
+      if (!(await canUseLegacyMauliSensor(req, farmId))) {
+        return res.status(403).json({ answer: "Crop screening is only enabled for the assigned physical farm sensor." });
+      }
+    } catch {
+      return res.status(502).json({ answer: "Could not verify farm access. Please retry." });
+    }
+    if (!isServerVerifiedFresh(sensorStatus)) {
       return res.status(409).json({
         answer: l === "hi"
           ? "फसल की शुरुआती जांच के लिए ताज़ा सेंसर रीडिंग चाहिए। पहले सेंसर अपडेट करें।"
           : l === "mr"
             ? "पीक तपासणीसाठी नवीन सेन्सर रीडिंग आवश्यक आहेत. आधी सेन्सर अपडेट करा."
-            : "Fresh sensor readings are required for crop screening. Update the sensor first.",
+            : "Fresh timestamped Mauli sensor readings are required for crop screening. Update the sensor first.",
       });
     }
     const validationError = validateScreeningData(sensorData);
