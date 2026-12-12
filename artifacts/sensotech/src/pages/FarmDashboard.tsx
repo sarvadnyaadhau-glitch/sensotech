@@ -184,6 +184,7 @@ export default function FarmDashboard({
   onVoiceAI,
   lang,
   currentFarmName,
+  allowLegacyMauliFeed,
   onMenuNavigate,
 }: FarmDashboardProps) {
   const sensor = useSensorData(farmId, allowLegacyMauliFeed);
