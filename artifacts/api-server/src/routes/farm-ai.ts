@@ -41,9 +41,14 @@ function cleanText(value: unknown, maxLength = 180): string {
 }
 
 function hasUnverifiedDose(text: string): boolean {
-  const quantity = /\b\d+(?:\.\d+)?\s*(?:kg|kgs|kilograms?|g|grams?|mg|ml|millilit(?:er|re)s?|lit(?:er|re)s?|l|minutes?|mins?|hours?|hrs?|per\s+plant)\b/i;
-  const farmAction = /fertili[sz]|pesticid|spray|chemical|irrigat|water|paani|sinch|pump|dose|\u0916\u0924|\u092a\u093e\u0923\u0940|\u0926\u0935\u093e|\u0909\u0930\u094d\u0935\u0930\u0915/i;
+  const quantity = /\\b\\d+(?:\\.\\d+)?\\s*(?:kg|kgs|kilograms?|g|grams?|mg|ml|millilit(?:er|re)s?|lit(?:er|re)s?|l|minutes?|mins?|hours?|hrs?|per\\s+plant)\\b/i;
+  const farmAction = /fertili[sz]|pesticid|spray|chemical|irrigat|water|paani|sinch|pump|dose|\\u0916\\u0924|\\u092a\\u093e\\u0923\\u0940|\\u0926\\u0935\\u093e|\\u0909\\u0930\\u094d\\u0935\\u0930\\u0915/i;
   return quantity.test(text) && farmAction.test(text);
+}
+
+function hasPumpCommand(text: string): boolean {
+  return /\\b(?:pump|motor)\\b/i.test(text) &&
+    /\\b(?:start|switch\\s+on|turn\\s+on|run|switch\\s+off|turn\\s+off|stop)\\b/i.test(text);
 }
 
 function safeDoseMessage(language: unknown): string {
@@ -303,13 +308,15 @@ async function createActionPlan(context: ReturnType<typeof buildFarmContext>, la
   if (actions.length === 0) throw new Error("FARM_AI_INVALID_PLAN");
   return {
     plan: {
-      summary: hasUnverifiedDose(value.summary)
-        ? "The available readings do not support an exact input quantity. Verify the soil and crop details first."
+      summary: hasUnverifiedDose(value.summary) || hasPumpCommand(value.summary)
+        ? "The available evidence is not enough for an exact input quantity or equipment command. Verify the farm conditions first."
         : value.summary.slice(0, 350),
       actions,
       important: hasUnverifiedDose(value.important)
         ? safeDoseMessage(language)
-        : value.important.slice(0, 350),
+        : hasPumpCommand(value.important)
+          ? "Physical pump control is not connected. This plan cannot switch equipment."
+          : value.important.slice(0, 350),
     },
     weatherAvailable: weather.available,
     satelliteAvailable: satellite.startsWith("Latest saved satellite") ,
