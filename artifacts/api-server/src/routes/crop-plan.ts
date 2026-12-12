@@ -533,7 +533,7 @@ router.post("/schedule", (req, res) => {
 
 /* ── Fallback: parse any crop-related intent and route ── */
 router.post("/ask", async (req, res) => {
-  const { question, language, sensorData, farmName, cropType } = req.body;
+  const { question, language, sensorData, sensorStatus, farmName, cropType } = req.body ?? {};
   const l = language || "en";
 
   // Quick intent detection for crop planning
@@ -544,6 +544,17 @@ router.post("/ask", async (req, res) => {
 
   // If it's a recommendation request, return recommendations
   if (isRecommend) {
+    if (sensorStatus?.isFresh !== true || sensorStatus?.status !== "live") {
+      return res.status(409).json({
+        answer: l === "hi"
+          ? "फसल की शुरुआती जांच के लिए ताज़ा सेंसर रीडिंग चाहिए। पहले सेंसर अपडेट करें।"
+          : l === "mr"
+            ? "पीक तपासणीसाठी नवीन सेन्सर रीडिंग आवश्यक आहेत. आधी सेन्सर अपडेट करा."
+            : "Fresh sensor readings are required for crop screening. Update the sensor first.",
+      });
+    }
+    const validationError = validateScreeningData(sensorData);
+    if (validationError) return res.status(422).json({ answer: validationError });
     const crops = recommendCrops(sensorData);
     const response = formatRecommendation(crops, sensorData, l);
     return res.json({
