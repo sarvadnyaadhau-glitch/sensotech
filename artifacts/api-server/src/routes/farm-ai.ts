@@ -294,7 +294,7 @@ async function createActionPlan(context: ReturnType<typeof buildFarmContext>, la
       : item.action.slice(0, 240);
     return [{
       status,
-      title: item.title.slice(0, 90),
+      title: unsafe ? "Wait for a verified recommendation" : item.title.slice(0, 90),
       timing: unsafe ? "Wait for verified information" : item.timing.slice(0, 70),
       action: safeAction,
       reason: unsafe ? "The requested amount or equipment action is not verified by this system." : item.reason.slice(0, 180),
@@ -303,9 +303,13 @@ async function createActionPlan(context: ReturnType<typeof buildFarmContext>, la
   if (actions.length === 0) throw new Error("FARM_AI_INVALID_PLAN");
   return {
     plan: {
-      summary: value.summary.slice(0, 350),
+      summary: hasUnverifiedDose(value.summary)
+        ? "The available readings do not support an exact input quantity. Verify the soil and crop details first."
+        : value.summary.slice(0, 350),
       actions,
-      important: value.important.slice(0, 350),
+      important: hasUnverifiedDose(value.important)
+        ? safeDoseMessage(language)
+        : value.important.slice(0, 350),
     },
     weatherAvailable: weather.available,
     satelliteAvailable: satellite.startsWith("Latest saved satellite") ,
