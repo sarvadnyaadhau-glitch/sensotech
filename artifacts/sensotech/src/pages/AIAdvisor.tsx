@@ -170,11 +170,11 @@ export default function AIAdvisor({
 
   useEffect(() => {
     if (sensor.loading) return;
-    const key = `${farmId}:${lang}`;
+    const key = `${farmId}:${lang}:${sensor.isDemoFallback ? "demo" : sensor.status}:${sensor.lastUpdatedAt?.getTime() ?? "no-time"}`;
     if (autoPlanKey.current === key) return;
     autoPlanKey.current = key;
     void createActionPlan();
-  }, [farmId, lang, sensor.loading, createActionPlan]);
+  }, [farmId, lang, sensor.loading, sensor.isDemoFallback, sensor.status, sensor.lastUpdatedAt, createActionPlan]);
 
   const recommendationCards = actionPlan
     ? [
