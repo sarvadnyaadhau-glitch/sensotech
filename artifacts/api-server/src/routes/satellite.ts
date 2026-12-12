@@ -412,9 +412,7 @@ router.put("/boundaries/:farmId", async (req, res) => {
 
     await clerkClient.users.updateUserMetadata(userId, {
       privateMetadata: {
-        [BOUNDARIES_METADATA_KEY]: {
-          [farmId]: savedBoundary,
-        },
+        [BOUNDARIES_METADATA_KEY]: nextBoundaries,
       },
     });
     res.json({ farmId, boundary: savedBoundary, storage: "cloud-account" });
@@ -489,15 +487,6 @@ router.post("/ask", async (req, res) => {
 
   if (!validateFarmId(farmId)) {
     res.status(400).json({ error: "A valid farm is required." });
-    return;
-  }
-  try {
-    if (!(await canAccessSatelliteFarm(userId, farmId))) {
-      res.status(403).json({ error: "This farm is not assigned to your account." });
-      return;
-    }
-  } catch {
-    res.status(502).json({ error: "Could not verify farm access. Please retry." });
     return;
   }
   try {
