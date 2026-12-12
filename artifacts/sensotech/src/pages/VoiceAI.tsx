@@ -641,6 +641,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
         sensorStatus: {
           status: sensor.status,
           isFresh: sensor.isFresh,
+          isDemoFallback: sensor.isDemoFallback,
           lastUpdatedAt: sensor.lastUpdatedAt?.toISOString() ?? null,
         },
       }),
