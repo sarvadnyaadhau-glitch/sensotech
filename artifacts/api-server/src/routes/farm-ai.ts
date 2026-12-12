@@ -40,6 +40,22 @@ function cleanText(value: unknown, maxLength = 180): string {
   return typeof value === "string" ? value.trim().slice(0, maxLength) : "";
 }
 
+function hasUnverifiedDose(text: string): boolean {
+  const quantity = /\\b\\d+(?:\\.\\d+)?\\s*(?:kg|kgs|kilograms?|g|grams?|mg|ml|millilit(?:er|re)s?|lit(?:er|re)s?|l|minutes?|mins?|hours?|hrs?|per\\s+plant)\\b/i;
+  const farmAction = /fertili[sz]|pesticid|spray|chemical|irrigat|water|paani|sinch|pump|dose|\\u0916\\u0924|\\u092a\\u093e\\u0923\\u0940|\\u0926\\u0935\\u093e|\\u0909\\u0930\\u094d\\u0935\\u0930\\u0915/i;
+  return quantity.test(text) && farmAction.test(text);
+}
+
+function safeDoseMessage(language: unknown): string {
+  if (language === "hi") {
+    return "सेंसर की अभी पुष्टि नहीं हुई मात्रा से खाद, दवा या पानी की सही मात्रा तय नहीं की जा सकती। पहले मिट्टी की जांच और फसल की जानकारी दें।";
+  }
+  if (language === "mr") {
+    return "सेन्सरच्या अप्रमाणित रीडिंगवरून खत, औषध किंवा पाण्याचे अचूक प्रमाण ठरवता येत नाही. आधी माती तपासणी आणि पिकाची माहिती द्या.";
+  }
+  return "An exact fertilizer, spray or water amount cannot be set from uncalibrated readings. A soil test and the crop details are needed first.";
+}
+
 function languageName(value: unknown): string {
   const names: Record<LanguageCode, string> = {
     en: "simple English",
@@ -264,13 +280,24 @@ async function createActionPlan(context: ReturnType<typeof buildFarmContext>, la
       typeof item.action !== "string" ||
       typeof item.reason !== "string"
     ) return [];
-    const status = item.status === "do" || item.status === "hold" ? item.status : "check";
+    const combined = [item.title, item.timing, item.action, item.reason].join(" ");
+    const containsDose = hasUnverifiedDose(combined);
+    const containsPumpCommand =
+      /\\b(?:pump|motor)\\b/i.test(combined) &&
+      /\\b(?:start|switch\\s+on|turn\\s+on|run|switch\\s+off|turn\\s+off|stop)\\b/i.test(combined);
+    const unsafe = containsDose || containsPumpCommand;
+    const status = unsafe ? "hold" : item.status === "do" || item.status === "hold" ? item.status : "check";
+    const safeAction = unsafe
+      ? containsPumpCommand
+        ? "Physical pump control is not connected. Do not treat this plan as a pump command."
+        : safeDoseMessage(language)
+      : item.action.slice(0, 240);
     return [{
       status,
       title: item.title.slice(0, 90),
-      timing: item.timing.slice(0, 70),
-      action: item.action.slice(0, 240),
-      reason: item.reason.slice(0, 180),
+      timing: unsafe ? "Wait for verified information" : item.timing.slice(0, 70),
+      action: safeAction,
+      reason: unsafe ? "The requested amount or equipment action is not verified by this system." : item.reason.slice(0, 180),
     }];
   });
   if (actions.length === 0) throw new Error("FARM_AI_INVALID_PLAN");
@@ -360,8 +387,9 @@ router.post("/ask", async (req, res) => {
       res.status(502).json({ error: "The answer was cut off. Please ask the question again in fewer words." });
       return;
     }
+    const normalizedAnswer = answer.replace(/Sensotech/gi, "SENSOTECH").trim();
     res.json({
-      answer: answer.replace(/Sensotech/gi, "SENSOTECH").trim(),
+      answer: hasUnverifiedDose(normalizedAnswer) ? safeDoseMessage(input.language) : normalizedAnswer,
       confidence: context.fresh
         ? "recent-device-readings-not-lab-verified"
         : "general-guidance-no-verified-current-sensor-data",
