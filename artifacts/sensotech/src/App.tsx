@@ -326,6 +326,7 @@ function AuthenticatedApp() {
         onBack={() => setStep("dashboard")}
         lang={lang}
         currentFarmName={currentFarmName}
+        farmLocation={profile.address}
         onMenuNavigate={handleMenuNavigate}
       />
     );
