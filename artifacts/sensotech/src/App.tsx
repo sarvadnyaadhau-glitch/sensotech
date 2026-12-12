@@ -51,6 +51,7 @@ const clerkPubKey = publishableKeyFromHost(
 const clerkProxyUrl = import.meta.env.VITE_CLERK_PROXY_URL;
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
 const ADMIN_EMAIL = "vanshalmadhau@gmail.com";
+const AKOLA_WEATHER_LOCATION = "Akola, Maharashtra, India";
 
 if (!clerkPubKey) {
   throw new Error("Missing VITE_CLERK_PUBLISHABLE_KEY.");
@@ -332,7 +333,7 @@ function AuthenticatedApp() {
         lang={lang}
         currentFarmName={currentFarmName}
         allowLegacyMauliFeed={isAdmin}
-        farmLocation={profile.address}
+        farmLocation={AKOLA_WEATHER_LOCATION}
         onMenuNavigate={handleMenuNavigate}
       />
     );
@@ -343,7 +344,7 @@ function AuthenticatedApp() {
       farmId={activeFarm || defaultFarmId}
       onBack={() => setStep("dashboard")}
       currentFarmName={currentFarmName}
-      farmLocation={profile.address}
+      farmLocation={AKOLA_WEATHER_LOCATION}
       allowLegacyMauliFeed={isAdmin}
       onMenuNavigate={handleMenuNavigate}
     />

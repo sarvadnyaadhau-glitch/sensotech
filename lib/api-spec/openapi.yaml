@@ -186,6 +186,8 @@ components:
               type: string
             isFresh:
               type: boolean
+            isDemoFallback:
+              type: boolean
             lastUpdatedAt:
               type:
                 - string
@@ -286,6 +288,8 @@ components:
           type: string
         isFresh:
           type: boolean
+        isDemoFallback:
+          type: boolean
         lastUpdatedAt:
           type:
             - string
@@ -327,11 +331,38 @@ components:
         reason:
           type: string
       required: [status, title, timing, action, reason]
+    FarmRecommendationCard:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [ready, check, hold]
+        title:
+          type: string
+        recommendation:
+          type: string
+        reason:
+          type: string
+        nextStep:
+          type: string
+      required: [status, title, recommendation, reason, nextStep]
+    FarmRecommendations:
+      type: object
+      properties:
+        crop:
+          $ref: "#/components/schemas/FarmRecommendationCard"
+        fertilizer:
+          $ref: "#/components/schemas/FarmRecommendationCard"
+        watering:
+          $ref: "#/components/schemas/FarmRecommendationCard"
+      required: [crop, fertilizer, watering]
     FarmActionPlan:
       type: object
       properties:
         summary:
           type: string
+        recommendations:
+          $ref: "#/components/schemas/FarmRecommendations"
         actions:
           type: array
           maxItems: 4
@@ -339,7 +370,7 @@ components:
             $ref: "#/components/schemas/FarmAction"
         important:
           type: string
-      required: [summary, actions, important]
+      required: [summary, recommendations, actions, important]
     FarmActionPlanResponse:
       type: object
       properties:

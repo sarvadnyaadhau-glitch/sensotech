@@ -105,6 +105,7 @@ function wmoToWeather(code: number): { icon: string; cond: string } {
 }
 
 const WEATHER_CACHE_PREFIX = "sensotech_weather_v1:";
+const AKOLA_WEATHER_LOCATION = "Akola, Maharashtra";
 
 function getCachedWeather(cacheKey: string): { date: string; days: WeatherDay[] } | null {
   try {
@@ -128,7 +129,7 @@ async function fetchFarmWeather(address: string): Promise<WeatherDay[]> {
   const geocodeUrl =
     "https://geocoding-api.open-meteo.com/v1/search?name=" +
     encodeURIComponent(query) +
-    "&count=1&language=en&format=json";
+    "&count=1&language=en&format=json&countryCode=IN";
   const geocodeResponse = await fetch(geocodeUrl);
   if (!geocodeResponse.ok) throw new Error("Could not find the farm location.");
   const geocode = await geocodeResponse.json();
@@ -196,7 +197,7 @@ export default function FarmDashboard({
     let cancelled = false;
     async function load() {
       try {
-        const days = await fetchFarmWeather(profile.address);
+        const days = await fetchFarmWeather(AKOLA_WEATHER_LOCATION);
         if (!cancelled) {
           setWeatherDays(days);
           setWeatherLoading(false);
@@ -220,7 +221,7 @@ export default function FarmDashboard({
       cancelled = true;
       clearTimeout(midnightTimer);
     };
-  }, [profile.address]);
+  }, []);
   const speak = (text: string) => {
     const utter = new SpeechSynthesisUtterance(text);
     utter.lang = lang === "hi" ? "hi-IN" : lang === "mr" ? "mr-IN" : "en-IN";
@@ -278,9 +279,11 @@ export default function FarmDashboard({
             language: callLanguage || lang,
             farmId,
             farmName: currentFarmName,
+            farmLocation: AKOLA_WEATHER_LOCATION,
             sensorStatus: {
               status: sensor.status,
               isFresh: sensor.isFresh,
+              isDemoFallback: sensor.isDemoFallback,
               lastUpdatedAt: sensor.lastUpdatedAt?.toISOString() ?? null,
             },
             sensorData,
@@ -375,7 +378,13 @@ export default function FarmDashboard({
           <div className="flex max-w-[42%] items-center gap-1.5">
             <div className={`h-2 w-2 rounded-full ${sensor.isFresh ? "bg-green-400 animate-pulse" : "bg-amber-400"}`} />
             <span className="text-right text-xs text-white/70">
-              {sensor.isFresh ? t(lang, "liveSensors") : sensor.status === "loading" ? "Checking sensor…" : sensor.message}
+              {sensor.isFresh
+                ? t(lang, "liveSensors")
+                : sensor.isDemoFallback
+                  ? (lang === "hi" ? "डेमो वैल्यू — असली नहीं" : lang === "mr" ? "डेमो मूल्य — खरे नाही" : "Demo values — not real")
+                  : sensor.status === "loading"
+                    ? "Checking sensor…"
+                    : sensor.message}
             </span>
           </div>
         </div>
@@ -390,7 +399,7 @@ export default function FarmDashboard({
               </h2>
               <div className="flex items-center gap-1.5">
                 <div className="w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse" />
-                <span className="text-white/40 text-xs">{profile.address}</span>
+                <span className="text-white/40 text-xs">Akola, Maharashtra</span>
               </div>
             </div>
             <div className="flex gap-2 overflow-x-auto pb-1">
@@ -460,6 +469,11 @@ export default function FarmDashboard({
               {t(lang, "sensorReadings")}
             </h2>
             <p className="mb-3 text-xs text-white/55">{sensor.message}</p>
+            {sensor.isDemoFallback && (
+              <p className="mb-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs leading-5 text-amber-100">
+                {lang === "hi" ? "ये केवल अस्थायी डेमो नंबर हैं। असली सेंसर डेटा आते ही ये अपने-आप हट जाएंगे।" : lang === "mr" ? "हे फक्त तात्पुरते डेमो आकडे आहेत. खरा सेन्सर डेटा आला की ते आपोआप हटतील." : "Temporary demo values only. They will disappear automatically when real sensor readings arrive."}
+              </p>
+            )}
             <div
               className="rounded-2xl p-4"
               style={{
