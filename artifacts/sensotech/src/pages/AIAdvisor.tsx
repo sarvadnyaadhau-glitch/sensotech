@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Leaf, Send } from "lucide-react";
 import { apiFetch } from "@/lib/api-url";
 import { t, type Language } from "@/lib/translations";
@@ -44,7 +44,6 @@ export default function AIAdvisor({
 }: AIAdvisorProps) {
   const sensor = useSensorData(farmId, allowLegacyMauliFeed);
   const [cropTypeInput, setCropTypeInput] = useState("");
-  const [farmLocationInput, setFarmLocationInput] = useState(farmLocation);
   const [cropStage, setCropStage] = useState("not-sure");
   const [soilType, setSoilType] = useState("");
   const [irrigationMethod, setIrrigationMethod] = useState("not-sure");
@@ -65,6 +64,7 @@ export default function AIAdvisor({
   const [answer, setAnswer] = useState("");
   const [error, setError] = useState("");
   const [asking, setAsking] = useState(false);
+  const autoPlanKey = useRef("");
 
   const statusText = {
     live: lang === "hi" ? "ताज़ा सेंसर डेटा" : lang === "mr" ? "नवीन सेन्सर डेटा" : "Recent sensor data",
@@ -100,7 +100,7 @@ export default function AIAdvisor({
           cropStage,
           soilType,
           irrigationMethod,
-          farmLocation: farmLocationInput.trim(),
+          farmLocation,
           sensorData: sensor.data,
           sensorStatus: {
             status: sensor.status,
@@ -127,7 +127,7 @@ export default function AIAdvisor({
     }
   };
 
-  const createActionPlan = async () => {
+  const createActionPlan = useCallback(async () => {
     if (planning) return;
     setPlanning(true);
     setPlanError("");
@@ -166,7 +166,14 @@ export default function AIAdvisor({
     } finally {
       setPlanning(false);
     }
-  };
+  }, [planning, farmId, currentFarmName, lang, cropTypeInput, cropStage, soilType, irrigationMethod, farmLocation, sensor.data, sensor.status, sensor.isFresh, sensor.isDemoFallback, sensor.lastUpdatedAt]);
+
+  useEffect(() => {
+    const key = `${farmId}:${lang}`;
+    if (autoPlanKey.current === key) return;
+    autoPlanKey.current = key;
+    void createActionPlan();
+  }, [farmId, lang, createActionPlan]);
 
   const recommendationCards = actionPlan
     ? [
@@ -328,7 +335,7 @@ export default function AIAdvisor({
         <section className="rounded-2xl border border-green-800/50 bg-[#09170c] p-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className="text-lg font-bold">{lang === "hi" ? "मेरे खेत का काम प्लान" : lang === "mr" ? "माझ्या शेताचा कृती आराखडा" : "Create farm action plan"}</h2>
+              <h2 className="text-lg font-bold">{lang === "hi" ? "फसल, खाद और पानी की सलाह" : lang === "mr" ? "पीक, खत आणि पाण्याचा सल्ला" : "Crop, fertilizer & watering advice"}</h2>
               <p className="mt-1 text-sm text-white/55">{lang === "hi" ? "फसल और उसकी अवस्था बताएं। AI सेंसर, मौसम और उपलब्ध सैटेलाइट रिपोर्ट देखेगा।" : lang === "mr" ? "पीक आणि त्याची अवस्था सांगा. AI सेन्सर, हवामान आणि उपलब्ध सॅटेलाइट अहवाल पाहील." : "Add crop and field details. AI creates separate crop, fertilizer and watering cards using the available evidence."}</p>
             </div>
             <span className="rounded-full border border-white/10 px-3 py-1 text-[10px] text-white/45">{currentFarmName}</span>
@@ -351,10 +358,10 @@ export default function AIAdvisor({
                 <option value="maturity">Maturity / पकना</option>
               </select>
             </label>
-            <label className="text-xs text-white/65 sm:col-span-2">
-              {lang === "hi" ? "खेत का स्थान (मौसम के लिए)" : lang === "mr" ? "शेताचे ठिकाण (हवामानासाठी)" : "Farm location for local weather"}
-              <input value={farmLocationInput} onChange={(event) => setFarmLocationInput(event.target.value)} placeholder="Village, taluka, district, state" maxLength={180} className="mt-1 w-full rounded-xl border border-white/15 bg-black/30 px-3 py-2.5 text-sm text-white outline-none focus:border-green-500" />
-            </label>
+            <div className="rounded-xl border border-white/10 bg-black/20 px-3 py-2.5 sm:col-span-2">
+              <p className="text-xs text-white/45">{lang === "hi" ? "मौसम का स्थान" : lang === "mr" ? "हवामानाचे ठिकाण" : "Weather location"}</p>
+              <p className="mt-1 text-sm font-semibold text-white">📍 Akola, Maharashtra</p>
+            </div>
             <label className="text-xs text-white/65">
               {lang === "hi" ? "मिट्टी का प्रकार (पता हो तो)" : lang === "mr" ? "मातीचा प्रकार (माहित असल्यास)" : "Soil type (optional)"}
               <input value={soilType} onChange={(event) => setSoilType(event.target.value)} placeholder="e.g. Black cotton soil" maxLength={80} className="mt-1 w-full rounded-xl border border-white/15 bg-black/30 px-3 py-2.5 text-sm text-white outline-none focus:border-green-500" />
@@ -372,7 +379,7 @@ export default function AIAdvisor({
           </div>
 
           <button type="button" onClick={() => void createActionPlan()} disabled={planning} className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-green-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-50">
-            {planning ? (lang === "hi" ? "प्लान बन रहा है…" : lang === "mr" ? "आराखडा तयार होत आहे…" : "Creating action plan…") : (lang === "hi" ? "एक्शन प्लान बनाएं" : lang === "mr" ? "कृती आराखडा तयार करा" : "Create action plan")}
+            {planning ? (lang === "hi" ? "प्लान बन रहा है…" : lang === "mr" ? "आराखडा तयार होत आहे…" : "Creating action plan…") : (lang === "hi" ? "सुझाव अपडेट करें" : lang === "mr" ? "सूचना अपडेट करा" : "Refresh recommendations")}
           </button>
           {planError && <p role="alert" className="mt-3 rounded-xl border border-red-500/30 bg-red-950/30 p-3 text-sm text-red-200">{planError}</p>}
           {actionPlan && (
