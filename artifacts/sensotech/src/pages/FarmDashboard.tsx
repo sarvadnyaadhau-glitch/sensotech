@@ -129,7 +129,7 @@ async function fetchFarmWeather(address: string): Promise<WeatherDay[]> {
   const geocodeUrl =
     "https://geocoding-api.open-meteo.com/v1/search?name=" +
     encodeURIComponent(query) +
-    "&count=1&language=en&format=json";
+    "&count=1&language=en&format=json&countryCode=IN";
   const geocodeResponse = await fetch(geocodeUrl);
   if (!geocodeResponse.ok) throw new Error("Could not find the farm location.");
   const geocode = await geocodeResponse.json();
