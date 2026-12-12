@@ -100,7 +100,7 @@ function wmoToWeather(code: number): { icon: string; cond: string } {
   if (code === 85 || code === 86) return { icon: "🌨️", cond: "Snow" };
   if (code === 95) return { icon: "⛈️", cond: "Storm" };
   if (code === 96 || code === 99) return { icon: "⛈️", cond: "Storm" };
-  return { icon: "🌤️", cond: "Clear" };
+  return { icon: "❔", cond: "Unknown" };
 }
 
 const WEATHER_CACHE_PREFIX = "sensotech_weather_v1:";
@@ -115,7 +115,8 @@ function getCachedWeather(cacheKey: string): { date: string; days: WeatherDay[] 
 }
 
 async function fetchFarmWeather(address: string): Promise<WeatherDay[]> {
-  const query = address.trim();
+  const addressParts = address.split(",").map((part) => part.trim()).filter(Boolean);
+  const query = addressParts.length >= 2 ? addressParts.slice(-2).join(", ") : address.trim();
   if (!query) throw new Error("Add your farm location to view local weather.");
 
   const today = new Date().toISOString().slice(0, 10);
