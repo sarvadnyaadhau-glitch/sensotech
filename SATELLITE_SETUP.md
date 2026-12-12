@@ -7,7 +7,7 @@ This guide covers the first production integration for farm satellite imagery.
 - Farm boundary upload from KML or GeoJSON (Polygon, MultiPolygon, and GeoJSON FeatureCollection).
 - Manual GPS boundary entry using one latitude, longitude pair per line.
 - Boundary validation, preview, and account-level persistence.
-- Sentinel-2 Level-2A true-colour and NDVI images through the Copernicus Data Space Ecosystem (CDSE) Sentinel Hub Process API.
+- 34 Sentinel-2 Level-2A layers through the Copernicus Data Space Ecosystem (CDSE) Sentinel Hub Process API: four visual composites and 30 spectral indices.
 - A least-cloud-cover mosaicking preference over a selected date window of up to 60 days.
 
 ## Configure the satellite provider
@@ -49,22 +49,52 @@ For large farm catalogs, detailed parcel geometry, history, or high-frequency ed
 
 ## Generate imagery
 
-1. Select **True colour** or **NDVI**.
+1. Select a layer from **Visual composites**, **Crop & vegetation**, **Moisture & water**, or **Surface & environment**.
 2. Choose a date window no longer than 60 days.
 3. Select **Generate satellite view**.
 4. The API requests Sentinel-2 L2A data, preferring the least-cloudy overlapping tile. Scene availability and local cloud cover vary; the date range is not a guarantee that a cloud-free capture exists.
 
-The app displays the source and requested date window with each result. The output is a processed image preview, not a live video feed.
+The app displays the layer name, source and requested date window with each result. The output is a processed image preview, not a live video feed. A layer may return an error or low-quality image if the required bands are unavailable for the selected acquisition window.
 
-## Interpreting NDVI
+## Available layer catalogue
 
-NDVI is calculated from Sentinel-2 red (B04) and near-infrared (B08) reflectance:
+### Visual composites
+- **True colour** — natural-looking red/green/blue image (B04/B03/B02).
+- **False colour** — near-infrared/red/green composite (B08/B04/B03) that makes vegetation stand out.
+- **SWIR composite** — SWIR2/NIR narrow/red composite (B12/B8A/B04) for broad surface and vegetation-moisture patterns.
+- **Red-edge composite** — red-edge band composite (B07/B06/B05) for canopy pattern inspection.
 
-    NDVI = (B08 - B04) / (B08 + B04)
+### Crop and vegetation indices
+- **NDVI, GNDVI** — broad vegetation greenness signals using red or green with NIR.
+- **NDRE, NDRE-2, NDRE-3** — red-edge variants for complementary canopy/chlorophyll-sensitive signals.
+- **EVI, EVI-2** — enhanced vegetation indices; EVI uses blue/red/NIR and EVI-2 uses red/NIR.
+- **SAVI, OSAVI, MSAVI-2** — soil-adjusted vegetation indices, useful where soil is visible between plants.
+- **RECI, CI Green, MTCI, MCARI, TCARI** — spectral chlorophyll/pigment-sensitive proxies that need crop- and stage-specific interpretation.
+- **NIRv, ARVI, VARI, SIPI, DVI, RVI** — additional canopy, visible reflectance, pigment and ratio indicators.
 
-The colour ramp is a vegetation-greenness visualisation. NDVI is not a direct reading of soil NPK, nutrient deficiency, plant disease, irrigation requirement, or expected yield. Cloud, shadow, water, and non-vegetated pixels are masked where the scene classification layer identifies them.
+### Moisture and water
+- **NDMI** — NIR/SWIR vegetation-water-content proxy. It is not soil moisture.
+- **MSI** — SWIR/NIR moisture-stress ratio; higher values can be consistent with lower canopy water content.
+- **NDWI** — green/NIR water index, commonly used to highlight open water.
+- **MNDWI** — green/SWIR water index, commonly used to emphasize open water.
 
-Use the satellite layer together with SENSOTECH's soil sensor readings and on-farm observations. Do not make fertilizer or pesticide decisions from NDVI alone.
+### Surface and environmental context
+- **BSI** — highlights bare-soil exposure; it does not measure soil fertility or nutrients.
+- **NDBI** — built-up surface context, not a crop-health measure.
+- **NBR, NBR-2** — burn/disturbance and surface-change indicators, best interpreted across dates.
+- **NDSI** — snow index; included for catalogue completeness and has limited routine relevance to farms in Maharashtra.
+
+## Interpretation and limitations
+
+The layers are spectral indicators calculated from Sentinel-2 surface reflectance, not direct field measurements. In particular:
+- Satellite indices do **not** directly measure soil N, P, K, pH, EC, salinity, organic carbon, soil moisture, fertilizer requirement, disease, or yield.
+- NDMI/MSI indicate vegetation/canopy moisture-related signals, not water content measured in the soil profile.
+- Chlorophyll-sensitive indices (including NDRE, RECI, CI Green, MTCI, MCARI and TCARI) are proxies. They are affected by crop type, growth stage, canopy structure, soil background, atmosphere and illumination; they need local crop-specific validation before being used for recommendations.
+- BSI estimates exposed/bare surface patterns and must not be reported as a soil fertility or nutrient score.
+- B02/B03/B04/B08 are 10 m native bands; red-edge, narrow-NIR and SWIR bands (including B05/B06/B07/B8A/B11/B12) are 20 m native bands. A mixed-band index inherits the coarser input band's spatial detail; the image display size does not create finer ground resolution.
+- Cloud, cirrus, cloud shadow, snow and invalid pixels are masked according to the Sentinel-2 Scene Classification Layer. Some haze, thin cloud, mixed pixels, topography and land-cover effects may remain.
+
+Use satellite indicators together with SENSOTECH's calibrated physical soil-sensor readings, crop stage, field scouting and laboratory tests where needed. Do not make fertilizer, pesticide or irrigation decisions from one index alone.
 
 ## Troubleshooting
 
