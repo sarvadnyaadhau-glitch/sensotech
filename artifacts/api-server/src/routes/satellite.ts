@@ -1,5 +1,5 @@
 import { clerkClient, getAuth } from "@clerk/express";
-import { Router } from "express";
+import { Router, type Request } from "express";
 import {
   MAX_PRIVATE_METADATA_BYTES,
   isAllowedSatelliteFarmId,
@@ -87,7 +87,7 @@ const NDVI_EVALSCRIPT = [
   "}",
 ].join("\n");
 
-function getAuthUserId(req: Parameters<typeof getAuth>[0]): string | null {
+function getAuthUserId(req: Request): string | null {
   const { userId } = getAuth(req);
   return userId ?? null;
 }
@@ -361,7 +361,9 @@ router.put("/boundaries/:farmId", async (req, res) => {
 
     await clerkClient.users.updateUserMetadata(userId, {
       privateMetadata: {
-        [BOUNDARIES_METADATA_KEY]: nextBoundaries,
+        [BOUNDARIES_METADATA_KEY]: {
+          [farmId]: savedBoundary,
+        },
       },
     });
     res.json({ farmId, boundary: savedBoundary, storage: "cloud-account" });
@@ -387,13 +389,11 @@ router.delete("/boundaries/:farmId", async (req, res) => {
   }
 
   try {
-    const { boundaries } = await getUserBoundaryMap(userId);
-    const nextBoundaries: BoundaryMap = { ...boundaries };
-    delete nextBoundaries[farmId];
-
     await clerkClient.users.updateUserMetadata(userId, {
       privateMetadata: {
-        [BOUNDARIES_METADATA_KEY]: nextBoundaries,
+        [BOUNDARIES_METADATA_KEY]: {
+          [farmId]: null,
+        },
       },
     });
     res.json({ farmId, deleted: true });
