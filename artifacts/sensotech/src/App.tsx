@@ -343,6 +343,7 @@ function AuthenticatedApp() {
       farmId={activeFarm || defaultFarmId}
       onBack={() => setStep("dashboard")}
       currentFarmName={currentFarmName}
+      farmLocation={profile.address}
       allowLegacyMauliFeed={isAdmin}
       onMenuNavigate={handleMenuNavigate}
     />
