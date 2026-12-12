@@ -141,8 +141,9 @@ components:
         farmName:
           type: string
         cropType:
-          type: string
-          nullable: true
+          type:
+            - string
+            - "null"
         sensorStatus:
           type: object
           properties:
@@ -151,39 +152,49 @@ components:
             isFresh:
               type: boolean
             lastUpdatedAt:
-              type: string
+              type:
+                - string
+                - "null"
               format: date-time
-              nullable: true
         sensorData:
           type: object
           properties:
             moisture:
-              type: number
-              nullable: true
+              type:
+                - number
+                - "null"
             ph:
-              type: number
-              nullable: true
+              type:
+                - number
+                - "null"
             ec:
-              type: number
-              nullable: true
+              type:
+                - number
+                - "null"
             nitrogen:
-              type: number
-              nullable: true
+              type:
+                - number
+                - "null"
             phosphorus:
-              type: number
-              nullable: true
+              type:
+                - number
+                - "null"
             potassium:
-              type: number
-              nullable: true
+              type:
+                - number
+                - "null"
             temperature:
-              type: number
-              nullable: true
+              type:
+                - number
+                - "null"
             crop:
-              type: string
-              nullable: true
+              type:
+                - string
+                - "null"
             fertilizer:
-              type: string
-              nullable: true
+              type:
+                - string
+                - "null"
       required:
         - question
         - language
