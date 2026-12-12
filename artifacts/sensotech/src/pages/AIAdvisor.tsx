@@ -10,6 +10,7 @@ interface AIAdvisorProps {
   onBack: () => void;
   lang: Language;
   currentFarmName: string;
+  farmLocation: string;
   onMenuNavigate: (destination: SidebarDestination) => void;
 }
 
@@ -28,9 +29,21 @@ export default function AIAdvisor({
   onBack,
   lang,
   currentFarmName,
+  farmLocation,
   onMenuNavigate,
 }: AIAdvisorProps) {
   const sensor = useSensorData(farmId);
+  const [cropTypeInput, setCropTypeInput] = useState("");
+  const [cropStage, setCropStage] = useState("not-sure");
+  const [soilType, setSoilType] = useState("");
+  const [irrigationMethod, setIrrigationMethod] = useState("not-sure");
+  const [actionPlan, setActionPlan] = useState<{
+    summary: string;
+    actions: Array<{ status: "do" | "check" | "hold"; title: string; timing: string; action: string; reason: string }>;
+    important: string;
+  } | null>(null);
+  const [planning, setPlanning] = useState(false);
+  const [planError, setPlanError] = useState("");
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState("");
   const [error, setError] = useState("");
@@ -65,7 +78,11 @@ export default function AIAdvisor({
           language: lang,
           farmId,
           farmName: currentFarmName,
-          cropType: sensor.data.crop,
+          cropType: cropTypeInput.trim() || sensor.data.crop,
+          cropStage,
+          soilType,
+          irrigationMethod,
+          farmLocation,
           sensorData: sensor.data,
           sensorStatus: {
             status: sensor.status,
@@ -88,6 +105,44 @@ export default function AIAdvisor({
       setError(cause instanceof Error ? cause.message : "AI service is temporarily unavailable.");
     } finally {
       setAsking(false);
+    }
+  };
+
+  const createActionPlan = async () => {
+    if (planning) return;
+    setPlanning(true);
+    setPlanError("");
+    setActionPlan(null);
+    try {
+      const response = await apiFetch("/api/farm-ai/action-plan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          farmId,
+          farmName: currentFarmName,
+          language: lang,
+          cropType: cropTypeInput.trim() || sensor.data.crop,
+          cropStage,
+          soilType,
+          irrigationMethod,
+          farmLocation,
+          sensorData: sensor.data,
+          sensorStatus: {
+            status: sensor.status,
+            isFresh: sensor.isFresh,
+            lastUpdatedAt: sensor.lastUpdatedAt?.toISOString() ?? null,
+          },
+        }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || !payload.plan) {
+        throw new Error(payload.error || "Could not create the farm action plan.");
+      }
+      setActionPlan(payload.plan);
+    } catch (cause) {
+      setPlanError(cause instanceof Error ? cause.message : "Farm action plan is temporarily unavailable.");
+    } finally {
+      setPlanning(false);
     }
   };
 
@@ -194,6 +249,72 @@ export default function AIAdvisor({
           {asking && <p className="mt-4 text-sm text-green-200/70">{lang === "hi" ? "AI जवाब तैयार कर रहा है…" : lang === "mr" ? "AI उत्तर तयार करत आहे…" : "SENSOTECH AI is preparing an answer…"}</p>}
           {error && <p role="alert" className="mt-4 rounded-xl border border-red-500/30 bg-red-950/30 p-3 text-sm text-red-200">{error}</p>}
           {answer && <div className="mt-4 rounded-xl border border-green-700/40 bg-green-900/20 p-4"><p className="mb-2 text-xs font-bold uppercase tracking-wide text-green-300">SENSOTECH AI</p><p className="whitespace-pre-wrap text-sm leading-7 text-white/90">{answer}</p></div>}
+        </section>
+
+        <section className="rounded-2xl border border-green-800/50 bg-[#09170c] p-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-bold">{lang === "hi" ? "मेरे खेत का काम प्लान" : lang === "mr" ? "माझ्या शेताचा कृती आराखडा" : "Create farm action plan"}</h2>
+              <p className="mt-1 text-sm text-white/55">{lang === "hi" ? "फसल और उसकी अवस्था बताएं। AI सेंसर, मौसम और उपलब्ध सैटेलाइट रिपोर्ट देखेगा।" : lang === "mr" ? "पीक आणि त्याची अवस्था सांगा. AI सेन्सर, हवामान आणि उपलब्ध सॅटेलाइट अहवाल पाहील." : "Add your crop details. AI checks available sensor readings, the 3-day forecast and this farm's saved satellite report."}</p>
+            </div>
+            <span className="rounded-full border border-white/10 px-3 py-1 text-[10px] text-white/45">{currentFarmName}</span>
+          </div>
+
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <label className="text-xs text-white/65">
+              {lang === "hi" ? "फसल" : lang === "mr" ? "पीक" : "Crop"}
+              <input value={cropTypeInput} onChange={(event) => setCropTypeInput(event.target.value)} placeholder={sensor.data.crop || "e.g. Cotton"} maxLength={80} className="mt-1 w-full rounded-xl border border-white/15 bg-black/30 px-3 py-2.5 text-sm text-white outline-none focus:border-green-500" />
+            </label>
+            <label className="text-xs text-white/65">
+              {lang === "hi" ? "फसल की अवस्था" : lang === "mr" ? "पिकाची अवस्था" : "Crop stage"}
+              <select value={cropStage} onChange={(event) => setCropStage(event.target.value)} className="mt-1 w-full rounded-xl border border-white/15 bg-[#102014] px-3 py-2.5 text-sm text-white outline-none focus:border-green-500">
+                <option value="not-sure">Not sure</option>
+                <option value="sowing">Sowing / रोपणी</option>
+                <option value="seedling">Seedling / छोटी पौध</option>
+                <option value="vegetative">Vegetative / बढ़वार</option>
+                <option value="flowering">Flowering / फूल</option>
+                <option value="fruiting">Fruiting / फल बनना</option>
+                <option value="maturity">Maturity / पकना</option>
+              </select>
+            </label>
+            <label className="text-xs text-white/65">
+              {lang === "hi" ? "मिट्टी का प्रकार (पता हो तो)" : lang === "mr" ? "मातीचा प्रकार (माहित असल्यास)" : "Soil type (optional)"}
+              <input value={soilType} onChange={(event) => setSoilType(event.target.value)} placeholder="e.g. Black cotton soil" maxLength={80} className="mt-1 w-full rounded-xl border border-white/15 bg-black/30 px-3 py-2.5 text-sm text-white outline-none focus:border-green-500" />
+            </label>
+            <label className="text-xs text-white/65">
+              {lang === "hi" ? "सिंचाई का तरीका" : lang === "mr" ? "सिंचन पद्धत" : "Irrigation method"}
+              <select value={irrigationMethod} onChange={(event) => setIrrigationMethod(event.target.value)} className="mt-1 w-full rounded-xl border border-white/15 bg-[#102014] px-3 py-2.5 text-sm text-white outline-none focus:border-green-500">
+                <option value="not-sure">Not sure</option>
+                <option value="drip">Drip</option>
+                <option value="sprinkler">Sprinkler</option>
+                <option value="flood">Flood / furrow</option>
+                <option value="rainfed">Rain-fed</option>
+              </select>
+            </label>
+          </div>
+
+          <button type="button" onClick={() => void createActionPlan()} disabled={planning} className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-green-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-50">
+            {planning ? (lang === "hi" ? "प्लान बन रहा है…" : lang === "mr" ? "आराखडा तयार होत आहे…" : "Creating action plan…") : (lang === "hi" ? "एक्शन प्लान बनाएं" : lang === "mr" ? "कृती आराखडा तयार करा" : "Create action plan")}
+          </button>
+          {planError && <p role="alert" className="mt-3 rounded-xl border border-red-500/30 bg-red-950/30 p-3 text-sm text-red-200">{planError}</p>}
+          {actionPlan && (
+            <div className="mt-4 space-y-3">
+              <p className="text-sm font-semibold leading-6 text-green-100">{actionPlan.summary}</p>
+              {actionPlan.actions.map((item, index) => (
+                <div key={index} className="rounded-xl border border-white/10 bg-black/25 p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-bold text-white">{index + 1}. {item.title}</p>
+                    <span className={`rounded-full px-2 py-1 text-[10px] font-semibold uppercase ${item.status === "do" ? "bg-green-500/15 text-green-200" : item.status === "hold" ? "bg-amber-500/15 text-amber-200" : "bg-sky-500/15 text-sky-200"}`}>{item.status === "do" ? "Do" : item.status === "hold" ? "Wait" : "Check"}</span>
+                  </div>
+                  <p className="mt-1 text-xs text-green-200/70">{item.timing}</p>
+                  <p className="mt-2 text-sm leading-6 text-white/85">{item.action}</p>
+                  <p className="mt-1 text-xs leading-5 text-white/45">{item.reason}</p>
+                </div>
+              ))}
+              <p className="rounded-lg border border-amber-500/20 bg-amber-500/5 p-3 text-xs leading-5 text-amber-100/80">{actionPlan.important}</p>
+              <p className="text-[10px] text-white/35">AI advice is based only on the available inputs. Device readings are not a lab test; verify important actions locally.</p>
+            </div>
+          )}
         </section>
       </main>
     </div>
