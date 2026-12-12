@@ -36,6 +36,7 @@ export default function AIAdvisor({
 }: AIAdvisorProps) {
   const sensor = useSensorData(farmId, allowLegacyMauliFeed);
   const [cropTypeInput, setCropTypeInput] = useState("");
+  const [farmLocationInput, setFarmLocationInput] = useState(farmLocation);
   const [cropStage, setCropStage] = useState("not-sure");
   const [soilType, setSoilType] = useState("");
   const [irrigationMethod, setIrrigationMethod] = useState("not-sure");
@@ -46,6 +47,7 @@ export default function AIAdvisor({
   } | null>(null);
   const [planning, setPlanning] = useState(false);
   const [planError, setPlanError] = useState("");
+  const [planSources, setPlanSources] = useState<{ sensorFresh: boolean; weatherAvailable: boolean; satelliteAvailable: boolean } | null>(null);
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState("");
   const [error, setError] = useState("");
@@ -84,7 +86,7 @@ export default function AIAdvisor({
           cropStage,
           soilType,
           irrigationMethod,
-          farmLocation,
+          farmLocation: farmLocationInput.trim(),
           sensorData: sensor.data,
           sensorStatus: {
             status: sensor.status,
@@ -115,6 +117,7 @@ export default function AIAdvisor({
     setPlanning(true);
     setPlanError("");
     setActionPlan(null);
+    setPlanSources(null);
     try {
       const response = await apiFetch("/api/farm-ai/action-plan", {
         method: "POST",
@@ -127,7 +130,7 @@ export default function AIAdvisor({
           cropStage,
           soilType,
           irrigationMethod,
-          farmLocation,
+          farmLocation: farmLocationInput.trim(),
           sensorData: sensor.data,
           sensorStatus: {
             status: sensor.status,
@@ -141,6 +144,7 @@ export default function AIAdvisor({
         throw new Error(payload.error || "Could not create the farm action plan.");
       }
       setActionPlan(payload.plan);
+      setPlanSources(payload.sources ?? null);
     } catch (cause) {
       setPlanError(cause instanceof Error ? cause.message : "Farm action plan is temporarily unavailable.");
     } finally {
@@ -279,6 +283,10 @@ export default function AIAdvisor({
                 <option value="maturity">Maturity / पकना</option>
               </select>
             </label>
+            <label className="text-xs text-white/65 sm:col-span-2">
+              {lang === "hi" ? "खेत का स्थान (मौसम के लिए)" : lang === "mr" ? "शेताचे ठिकाण (हवामानासाठी)" : "Farm location for local weather"}
+              <input value={farmLocationInput} onChange={(event) => setFarmLocationInput(event.target.value)} placeholder="Village, taluka, district, state" maxLength={180} className="mt-1 w-full rounded-xl border border-white/15 bg-black/30 px-3 py-2.5 text-sm text-white outline-none focus:border-green-500" />
+            </label>
             <label className="text-xs text-white/65">
               {lang === "hi" ? "मिट्टी का प्रकार (पता हो तो)" : lang === "mr" ? "मातीचा प्रकार (माहित असल्यास)" : "Soil type (optional)"}
               <input value={soilType} onChange={(event) => setSoilType(event.target.value)} placeholder="e.g. Black cotton soil" maxLength={80} className="mt-1 w-full rounded-xl border border-white/15 bg-black/30 px-3 py-2.5 text-sm text-white outline-none focus:border-green-500" />
@@ -302,6 +310,11 @@ export default function AIAdvisor({
           {actionPlan && (
             <div className="mt-4 space-y-3">
               <p className="text-sm font-semibold leading-6 text-green-100">{actionPlan.summary}</p>
+              {planSources && <div className="flex flex-wrap gap-2 text-[10px] text-white/55">
+                <span className="rounded-full border border-white/10 px-2.5 py-1">Sensor: {planSources.sensorFresh ? "recent" : "not verified"}</span>
+                <span className="rounded-full border border-white/10 px-2.5 py-1">Weather: {planSources.weatherAvailable ? "available" : "unavailable"}</span>
+                <span className="rounded-full border border-white/10 px-2.5 py-1">Satellite: {planSources.satelliteAvailable ? "saved analysis used" : "not available"}</span>
+              </div>}
               {actionPlan.actions.map((item, index) => (
                 <div key={index} className="rounded-xl border border-white/10 bg-black/25 p-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
