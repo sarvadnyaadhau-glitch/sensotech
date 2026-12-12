@@ -17,6 +17,7 @@ import { apiFetch } from "@/lib/api-url";
 import AppSidebar, { type SidebarDestination } from "@/components/AppSidebar";
 
 interface VoiceAIProps {
+  farmId: string;
   onBack: () => void;
   currentFarmName: string;
   onMenuNavigate: (destination: SidebarDestination) => void;
@@ -437,11 +438,12 @@ function looksLikeDate(q: string): boolean {
 /*  VOICEAI COMPONENT                                                           */
 /* ═══════════════════════════════════════════════════════════════════════════════════════════════════ */
 
-export default function VoiceAI({ onBack, currentFarmName, onMenuNavigate }: VoiceAIProps) {
+export default function VoiceAI({ farmId, onBack, currentFarmName, onMenuNavigate }: VoiceAIProps) {
   const [lang, setLang] = useState<Language>(() => getSavedLang() ?? "en");
   const [showPicker, setShowPicker] = useState(() => !getSavedLang());
   const [showLangDropdown, setShowLangDropdown] = useState(false);
-  const { data: sensorData } = useSensorData();
+  const sensor = useSensorData(farmId);
+  const { data: sensorData } = sensor;
   const [phase, setPhase] = useState<Phase>("idle");
   const [messages, setMessages] = useState<ChatMessage[]>(() => {
     const saved = getSavedLang();
@@ -619,12 +621,21 @@ export default function VoiceAI({ onBack, currentFarmName, onMenuNavigate }: Voi
 
   // ── API helpers ────────────────────────────────────────────────────
   const callRecommend = async () => {
+    if (!sensor.isFresh || !sensor.hasCompleteReadings) {
+      return lang === "hi"
+        ? "फसल की सिफारिश के लिए ताज़ा और पूरी सेंसर रीडिंग चाहिए। पहले सेंसर जांचें।"
+        : lang === "mr"
+          ? "पीक शिफारशीसाठी नवीन आणि पूर्ण सेन्सर रीडिंग आवश्यक आहेत. आधी सेन्सर तपासा."
+          : "Fresh, complete sensor readings are required for a crop screening. Check the sensor first.";
+    }
+
     const resp = await apiFetch("/api/crop-plan/recommend", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ sensorData, language: lang }),
     });
     const json = await resp.json();
+    if (!resp.ok) throw new Error(json.error || json.answer || ui.errAI);
     setRecommendedCrops(json.crops || []);
     return json.answer || ui.errAI;
   };
@@ -677,8 +688,14 @@ export default function VoiceAI({ onBack, currentFarmName, onMenuNavigate }: Voi
           crop: sensorData.crop,
           fertilizer: sensorData.fertilizer,
         },
-        farmName: "Mauli Farm",
+        farmId,
+        farmName: currentFarmName,
         cropType: sensorData.crop,
+        sensorStatus: {
+          status: sensor.status,
+          isFresh: sensor.isFresh,
+          lastUpdatedAt: sensor.lastUpdatedAt?.toISOString() ?? null,
+        },
       }),
     });
 
