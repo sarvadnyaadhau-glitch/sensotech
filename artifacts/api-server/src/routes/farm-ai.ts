@@ -82,6 +82,88 @@ function safeDoseMessage(language: unknown): string {
   return "An exact fertilizer, spray or water amount cannot be set from uncalibrated readings. A soil test and the crop details are needed first.";
 }
 
+function createSafeFallbackPlan(language: unknown): FarmActionPlan {
+  const copy = language === "hi"
+    ? {
+        summary: "AI ka poora jawab verify nahi hua. Abhi sirf surakshit basic jaanch dikhai ja rahi hai.",
+        cropTitle: "Fasal ki jankari chahiye",
+        cropRecommendation: "Kaunsi fasal lagayi hai aur abhi kis stage par hai, ye batayein.",
+        cropReason: "Fasal ki jankari ke bina sahi fasal-salah dena mumkin nahi hai.",
+        cropNext: "Fasal ka naam aur uski stage select karein.",
+        fertilizerTitle: "Abhi khaad na chunein",
+        fertilizerRecommendation: "Sirf sensor ke numbers dekhkar khaad na daalein.",
+        fertilizerReason: "Lab soil test aur fasal ki pakki jankari zaroori hai.",
+        fertilizerNext: "Soil test report se khaad ki salah verify karein.",
+        waterTitle: "Jad ke paas mitti jaanchein",
+        waterRecommendation: "Paani dene se pehle jad ki gehrai par mitti ki nami jaanchein.",
+        waterReason: "Purani ya demo reading ko abhi ki asli nami na samjhein.",
+        waterNext: "Khet ki mitti khud jaanchkar hi faisla karein.",
+        important: "Ye AI ka final plan nahi hai. Ye sirf basic safety checks hain. Thodi der baad suggestions dobara refresh karein.",
+      }
+    : language === "mr"
+      ? {
+          summary: "AI चे पूर्ण उत्तर तपासता आले नाही. सध्या फक्त सुरक्षित प्राथमिक तपासण्या दाखवत आहोत.",
+          cropTitle: "पिकाची माहिती हवी",
+          cropRecommendation: "कोणते पीक लावले आहे आणि ते कोणत्या अवस्थेत आहे ते सांगा.",
+          cropReason: "पिकाची माहिती नसताना योग्य पीक सल्ला देता येत नाही.",
+          cropNext: "पिकाचे नाव आणि अवस्था निवडा.",
+          fertilizerTitle: "आत्ता खत निवडू नका",
+          fertilizerRecommendation: "फक्त सेन्सरच्या आकड्यांवरून खत टाकू नका.",
+          fertilizerReason: "मातीची प्रयोगशाळेतील तपासणी आणि पिकाची माहिती आवश्यक आहे.",
+          fertilizerNext: "माती परीक्षण अहवालावरून खताचा सल्ला तपासा.",
+          waterTitle: "मुळांजवळील माती तपासा",
+          waterRecommendation: "पाणी देण्यापूर्वी मुळांच्या खोलीवरील मातीतील ओलावा तपासा.",
+          waterReason: "जुनी किंवा डेमो रीडिंग ही सध्याची खरी ओलावा माहिती नाही.",
+          waterNext: "शेतातील माती तपासूनच निर्णय घ्या.",
+          important: "हा AI चा अंतिम आराखडा नाही. या फक्त प्राथमिक सुरक्षित तपासण्या आहेत. थोड्या वेळाने सूचना पुन्हा अपडेट करा.",
+        }
+      : {
+          summary: "The AI response could not be verified. Showing safe basic checks only.",
+          cropTitle: "Crop details needed",
+          cropRecommendation: "Tell us which crop is planted and its current growth stage.",
+          cropReason: "A crop-specific recommendation needs confirmed crop details.",
+          cropNext: "Enter the crop name and select its stage.",
+          fertilizerTitle: "Wait before choosing fertilizer",
+          fertilizerRecommendation: "Do not apply fertilizer based only on these sensor numbers.",
+          fertilizerReason: "A lab soil test and confirmed crop details are needed.",
+          fertilizerNext: "Verify fertilizer choice with a soil-test report and local crop guidance.",
+          waterTitle: "Check soil near the roots",
+          waterRecommendation: "Check soil moisture at root depth before deciding to water.",
+          waterReason: "Old or demo readings are not proof of current soil moisture.",
+          waterNext: "Check the field soil directly before irrigating.",
+          important: "This is not a completed AI plan. These are basic safety checks only. Refresh recommendations to try the AI plan again.",
+        };
+
+  return {
+    summary: copy.summary,
+    recommendations: {
+      crop: {
+        status: "check",
+        title: copy.cropTitle,
+        recommendation: copy.cropRecommendation,
+        reason: copy.cropReason,
+        nextStep: copy.cropNext,
+      },
+      fertilizer: {
+        status: "hold",
+        title: copy.fertilizerTitle,
+        recommendation: copy.fertilizerRecommendation,
+        reason: copy.fertilizerReason,
+        nextStep: copy.fertilizerNext,
+      },
+      watering: {
+        status: "check",
+        title: copy.waterTitle,
+        recommendation: copy.waterRecommendation,
+        reason: copy.waterReason,
+        nextStep: copy.waterNext,
+      },
+    },
+    actions: [],
+    important: copy.important,
+  };
+}
+
 function languageName(value: unknown): string {
   const names: Record<LanguageCode, string> = {
     en: "simple English",
@@ -265,6 +347,7 @@ async function createActionPlan(context: ReturnType<typeof buildFarmContext>, la
     "Use the actual 3-day forecast only as a planning clue. A forecast is not proof that rain will fall on the farm. If unavailable, say weather cannot be used.",
     "Satellite information is an earlier AI interpretation for the selected farm. It is not a current image or confirmed diagnosis. Mention the observation date. Never infer plant-level pests, diseases, NPK, or root-zone moisture from it.",
     "If crop or crop stage is missing, ask for it in the important field and keep actions limited to checks rather than prescriptions.",
+    "The actions array may be empty. Never invent extra actions just to fill the list; the three recommendation cards are the required output.",
     "Do not give a made-up 0-100 health score. Never say a pump was switched or automation ran.",
     "Use status do only for a low-risk action clearly supported by supplied evidence; use check for field verification; use hold when a risky action should wait for better evidence.",
     "If evidence is insufficient, return 1-2 useful checks and clearly say what is missing. Do not fill the plan with generic tasks.",
@@ -289,7 +372,7 @@ async function createActionPlan(context: ReturnType<typeof buildFarmContext>, la
   const response = await ai.models.generateContent({
     model: "gemini-3-flash-preview",
     contents: [{ role: "user", parts: [{ text: userContext }] }],
-    config: { systemInstruction: systemPrompt, responseMimeType: "application/json", maxOutputTokens: 1200 },
+    config: { systemInstruction: systemPrompt, responseMimeType: "application/json", maxOutputTokens: 1800 },
   });
   const raw = response.text || "";
   let parsed: unknown;
@@ -305,7 +388,7 @@ async function createActionPlan(context: ReturnType<typeof buildFarmContext>, la
   if (
     typeof value.summary !== "string" ||
     typeof value.important !== "string" ||
-    !Array.isArray(value.actions) ||
+    (value.actions !== undefined && !Array.isArray(value.actions)) ||
     !value.recommendations ||
     typeof value.recommendations !== "object" ||
     Array.isArray(value.recommendations)
@@ -344,7 +427,8 @@ async function createActionPlan(context: ReturnType<typeof buildFarmContext>, la
     fertilizer: buildRecommendationCard(rawRecommendations.fertilizer),
     watering: buildRecommendationCard(rawRecommendations.watering),
   };
-  const actions: FarmAction[] = value.actions.slice(0, 4).flatMap((rawAction) => {
+  const rawActions = Array.isArray(value.actions) ? value.actions : [];
+  const actions: FarmAction[] = rawActions.slice(0, 4).flatMap((rawAction) => {
     if (!rawAction || typeof rawAction !== "object" || Array.isArray(rawAction)) return [];
     const item = rawAction as Record<string, unknown>;
     if (
@@ -371,7 +455,6 @@ async function createActionPlan(context: ReturnType<typeof buildFarmContext>, la
       reason: unsafe ? "The requested amount or equipment action is not verified by this system." : item.reason.slice(0, 180),
     }];
   });
-  if (actions.length === 0) throw new Error("FARM_AI_INVALID_PLAN");
   return {
     plan: {
       summary: hasUnverifiedDose(value.summary) || hasPumpCommand(value.summary)
@@ -528,7 +611,12 @@ router.post("/action-plan", async (req, res) => {
     if (message === "FARM_AI_NOT_CONFIGURED") {
       res.status(503).json({ error: "Farm AI is not configured on the API server." });
     } else if (message === "FARM_AI_INVALID_PLAN") {
-      res.status(502).json({ error: "SENSOTECH AI could not create a reliable action plan. Please retry." });
+      req.log.warn("Farm AI returned an incomplete structured plan; sending clearly labelled safe checks.");
+      res.json({
+        plan: createSafeFallbackPlan(input.language),
+        sources: { sensorFresh: false, weatherAvailable: false, satelliteAvailable: false, fallback: true },
+        generatedAt: new Date().toISOString(),
+      });
     } else {
       res.status(502).json({ error: "Farm action plan is temporarily unavailable. Please try again." });
     }
