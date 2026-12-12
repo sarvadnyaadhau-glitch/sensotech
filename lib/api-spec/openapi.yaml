@@ -288,6 +288,8 @@ components:
           type: string
         isFresh:
           type: boolean
+        isDemoFallback:
+          type: boolean
         lastUpdatedAt:
           type:
             - string
