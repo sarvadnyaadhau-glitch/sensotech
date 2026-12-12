@@ -325,41 +325,40 @@ export default function AIAdvisor({
           )}
         </section>
 
-          <section className="space-y-3">
-            <div className="flex items-center justify-between gap-3 px-1">
-              <div>
-                <h2 className="text-lg font-black">{lang === "hi" ? "आपके खेत के लिए AI सुझाव" : lang === "mr" ? "तुमच्या शेतासाठी AI सूचना" : "AI recommendations for your farm"}</h2>
-                <p className="mt-1 text-xs text-white/50">{actionPlan.summary}</p>
-              </div>
-              <span className="shrink-0 rounded-full border border-green-700/40 bg-green-900/20 px-2.5 py-1 text-[10px] text-green-200">{actionPlan ? "SENSOTECH AI" : planning ? (lang === "hi" ? "तैयार हो रहा है" : lang === "mr" ? "तयार होत आहे" : "Preparing") : (lang === "hi" ? "प्राथमिक जांच" : lang === "mr" ? "प्राथमिक तपासणी" : "Basic checks")}</span>
+        <section className="space-y-3">
+          <div className="flex items-center justify-between gap-3 px-1">
+            <div>
+              <h2 className="text-lg font-black">{lang === "hi" ? "आपके खेत के लिए AI सुझाव" : lang === "mr" ? "तुमच्या शेतासाठी AI सूचना" : "AI recommendations for your farm"}</h2>
+              <p className="mt-1 text-xs text-white/50">{recommendationSummary}</p>
             </div>
-            <div className="grid gap-3">
-              {recommendationCards.map(({ id, icon, color, label, card }) => (
-                <article key={id} className="rounded-2xl border border-white/10 bg-[#09170c] p-4" style={{ borderLeft: `3px solid ${color}` }}>
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex min-w-0 items-center gap-3">
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/5 text-xl">{icon}</span>
-                      <div className="min-w-0">
-                        <p className="text-xs text-white/45">{label}</p>
-                        <h3 className="font-bold text-white">{card.title}</h3>
-                      </div>
+            <span className="shrink-0 rounded-full border border-green-700/40 bg-green-900/20 px-2.5 py-1 text-[10px] text-green-200">{actionPlan ? "SENSOTECH AI" : planning ? (lang === "hi" ? "तैयार हो रहा है" : lang === "mr" ? "तयार होत आहे" : "Preparing") : (lang === "hi" ? "प्राथमिक जांच" : lang === "mr" ? "प्राथमिक तपासणी" : "Basic checks")}</span>
+          </div>
+          <div className="grid gap-3">
+            {recommendationCards.map(({ id, icon, color, label, card }) => (
+              <article key={id} className="rounded-2xl border border-white/10 bg-[#09170c] p-4" style={{ borderLeft: `3px solid ${color}` }}>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/5 text-xl">{icon}</span>
+                    <div className="min-w-0">
+                      <p className="text-xs text-white/45">{label}</p>
+                      <h3 className="font-bold text-white">{card.title}</h3>
                     </div>
-                    <span className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold uppercase ${card.status === "ready" ? "bg-green-500/15 text-green-200" : card.status === "hold" ? "bg-amber-500/15 text-amber-200" : "bg-sky-500/15 text-sky-200"}`}>
-                      {card.status === "ready" ? (lang === "hi" ? "तैयार" : lang === "mr" ? "तयार" : "Ready") : card.status === "hold" ? (lang === "hi" ? "रुकें" : lang === "mr" ? "थांबा" : "Wait") : (lang === "hi" ? "जांचें" : lang === "mr" ? "तपासा" : "Check")}
-                    </span>
                   </div>
-                  <p className="mt-3 text-sm font-semibold leading-6 text-green-100">{card.recommendation}</p>
-                  <div className="mt-3 rounded-xl border border-white/5 bg-black/20 p-3">
-                    <p className="text-xs leading-5 text-white/65">{card.reason}</p>
-                    <p className="mt-2 text-xs font-medium leading-5" style={{ color }}>{card.nextStep}</p>
-                  </div>
-                </article>
-              ))}
-            </div>
-          </section>
-        )}
+                  <span className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold uppercase ${card.status === "ready" ? "bg-green-500/15 text-green-200" : card.status === "hold" ? "bg-amber-500/15 text-amber-200" : "bg-sky-500/15 text-sky-200"}`}>
+                    {card.status === "ready" ? (lang === "hi" ? "तैयार" : lang === "mr" ? "तयार" : "Ready") : card.status === "hold" ? (lang === "hi" ? "रुकें" : lang === "mr" ? "थांबा" : "Wait") : (lang === "hi" ? "जांचें" : lang === "mr" ? "तपासा" : "Check")}
+                  </span>
+                </div>
+                <p className="mt-3 text-sm font-semibold leading-6 text-green-100">{card.recommendation}</p>
+                <div className="mt-3 rounded-xl border border-white/5 bg-black/20 p-3">
+                  <p className="text-xs leading-5 text-white/65">{card.reason}</p>
+                  <p className="mt-2 text-xs font-medium leading-5" style={{ color }}>{card.nextStep}</p>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
 
-        assName="rounded-2xl border border-green-800/50 bg-[#09170c] p-4">
+        <section className="rounded-2xl border border-green-800/50 bg-[#09170c] p-4">
           <h2 className="text-lg font-bold">{lang === "hi" ? "अपने खेत के बारे में पूछें" : lang === "mr" ? "तुमच्या शेताबद्दल विचारा" : "Ask about your farm"}</h2>
           <p className="mt-1 text-sm text-white/55">
             {lang === "hi"
