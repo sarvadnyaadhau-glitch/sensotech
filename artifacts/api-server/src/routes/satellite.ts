@@ -19,6 +19,7 @@ const PROCESS_URL = "https://sh.dataspace.copernicus.eu/process/v1";
 const CRS84 = "http://www.opengis.net/def/crs/OGC/1.3/CRS84";
 const BOUNDARIES_METADATA_KEY = "sensotechSatelliteBoundariesV1";
 const SATELLITE_ADVISOR_CONTEXT_KEY = "sensotechSatelliteAdvisorContextV1";
+const LEGACY_MAULI_OWNER_EMAIL = "vanshalmadhau@gmail.com";
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 const MAX_DATE_RANGE_DAYS = 60;
 
@@ -37,6 +38,17 @@ let cachedTokenExpiresAt = 0;
 function getAuthUserId(req: Request): string | null {
   const { userId } = getAuth(req);
   return userId ?? null;
+}
+
+async function canAccessSatelliteFarm(userId: string, farmId: string): Promise<boolean> {
+  if (!isAllowedSatelliteFarmId(farmId)) return false;
+  if (farmId === "mauli-training") return true;
+  const user = await clerkClient.users.getUser(userId);
+  const primaryEmail =
+    user.primaryEmailAddress?.emailAddress ??
+    user.emailAddresses.find((item) => item.id === user.primaryEmailAddressId)?.emailAddress ??
+    "";
+  return primaryEmail.toLowerCase() === LEGACY_MAULI_OWNER_EMAIL;
 }
 
 function readBoundaryMap(value: unknown): BoundaryMap {
@@ -325,6 +337,33 @@ router.get("/boundaries/:farmId", async (req, res) => {
     res.status(400).json({ error: "Unknown farm." });
     return;
   }
+  try {
+    if (!(await canAccessSatelliteFarm(userId, farmId))) {
+      res.status(403).json({ error: "This farm is not assigned to your account." });
+      return;
+    }
+  } catch {
+    res.status(502).json({ error: "Could not verify farm access. Please retry." });
+    return;
+  }
+  try {
+    if (!(await canAccessSatelliteFarm(userId, farmId))) {
+      res.status(403).json({ error: "This farm is not assigned to your account." });
+      return;
+    }
+  } catch {
+    res.status(502).json({ error: "Could not verify farm access. Please retry." });
+    return;
+  }
+  try {
+    if (!(await canAccessSatelliteFarm(userId, farmId))) {
+      res.status(403).json({ error: "This farm is not assigned to your account." });
+      return;
+    }
+  } catch {
+    res.status(502).json({ error: "Could not verify farm access. Please retry." });
+    return;
+  }
 
   try {
     const { boundaries } = await getUserBoundaryMap(userId);
@@ -450,6 +489,15 @@ router.post("/ask", async (req, res) => {
 
   if (!validateFarmId(farmId)) {
     res.status(400).json({ error: "A valid farm is required." });
+    return;
+  }
+  try {
+    if (!(await canAccessSatelliteFarm(userId, farmId))) {
+      res.status(403).json({ error: "This farm is not assigned to your account." });
+      return;
+    }
+  } catch {
+    res.status(502).json({ error: "Could not verify farm access. Please retry." });
     return;
   }
   if (!question || question.length > 1500) {
