@@ -231,11 +231,11 @@ function AuthenticatedApp() {
         setStep("dashboard");
         break;
       case "ai":
-        if (!activeFarm) setActiveFarm("mauli");
+        if (!activeFarm) setActiveFarm(defaultFarmId);
         setStep("ai");
         break;
       case "voice":
-        if (!activeFarm) setActiveFarm("mauli");
+        if (!activeFarm) setActiveFarm(defaultFarmId);
         setStep("voiceai");
         break;
       case "news":
@@ -298,7 +298,7 @@ function AuthenticatedApp() {
   if (step === "dashboard") {
     return (
       <FarmDashboard
-        farmId={activeFarm}
+        farmId={activeFarm || defaultFarmId}
         profile={profile}
         onBack={() => setStep("home")}
         onAIAdvisor={() => setStep("ai")}
@@ -326,7 +326,7 @@ function AuthenticatedApp() {
   if (step === "ai") {
     return (
       <AIAdvisor
-        farmId={activeFarm || "mauli"}
+        farmId={activeFarm || defaultFarmId}
         onBack={() => setStep("dashboard")}
         lang={lang}
         currentFarmName={currentFarmName}
@@ -339,7 +339,7 @@ function AuthenticatedApp() {
 
   return (
     <VoiceAI
-      farmId={activeFarm || "mauli"}
+      farmId={activeFarm || defaultFarmId}
       onBack={() => setStep("dashboard")}
       currentFarmName={currentFarmName}
       allowLegacyMauliFeed={isAdmin}
