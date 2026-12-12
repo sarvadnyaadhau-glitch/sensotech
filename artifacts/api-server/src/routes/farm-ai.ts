@@ -21,7 +21,7 @@ type FarmActionPlan = { summary: string; actions: FarmAction[]; important: strin
 
 async function canAccessFarm(userId: string, farmId: string): Promise<boolean> {
   if (!KNOWN_FARM_IDS.has(farmId)) return false;
-  if (farmId !== "mauli") return true;
+  if (farmId === "mauli-training") return true;
   const user = await clerkClient.users.getUser(userId);
   const primaryEmail =
     user.primaryEmailAddress?.emailAddress ??
