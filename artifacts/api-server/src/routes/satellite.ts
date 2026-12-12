@@ -1,5 +1,6 @@
 import { clerkClient, getAuth } from "@clerk/express";
 import { Router, type Request } from "express";
+import { ai, isAIConfigured } from "@workspace/integrations-gemini-ai";
 import { getSatelliteEvalscript, isSatelliteLayer, type SatelliteLayer } from "../lib/satellite-indices";
 import { getSentinel1Evalscript, isSentinel1Layer, type Sentinel1Layer } from "../lib/satellite-sar";
 import {
@@ -421,6 +422,269 @@ router.delete("/boundaries/:farmId", async (req, res) => {
     res.status(502).json({
       error: "Could not remove the saved boundary from your account. Please retry.",
     });
+  }
+});
+
+
+router.post("/ask", async (req, res) => {
+  const userId = getAuthUserId(req);
+  if (!userId) {
+    res.status(401).json({ error: "Authentication required." });
+    return;
+  }
+
+  const farmId = req.body?.farmId;
+  const question =
+    typeof req.body?.question === "string" ? req.body.question.trim() : "";
+  const satelliteMode = req.body?.satelliteMode;
+  const layer = req.body?.layer;
+  const from = req.body?.from;
+  const to = req.body?.to;
+  const language = req.body?.language;
+  const intent = req.body?.intent === "report" ? "report" : "chat";
+  const farmName =
+    typeof req.body?.farmName === "string"
+      ? req.body.farmName.trim().slice(0, 120)
+      : "Selected farm";
+
+  if (!validateFarmId(farmId)) {
+    res.status(400).json({ error: "A valid farm is required." });
+    return;
+  }
+  if (!question || question.length > 1500) {
+    res.status(400).json({
+      error: "Enter a farming question (up to 1,500 characters).",
+    });
+    return;
+  }
+  if (
+    (satelliteMode !== "sentinel-1" && satelliteMode !== "sentinel-2") ||
+    (satelliteMode === "sentinel-1" && !isSentinel1Layer(layer)) ||
+    (satelliteMode === "sentinel-2" && !isSatelliteLayer(layer))
+  ) {
+    res.status(400).json({ error: "Choose a valid Sentinel-1 or Sentinel-2 layer." });
+    return;
+  }
+  if (!validDate(from) || !validDate(to) || from > to) {
+    res.status(400).json({ error: "Choose a valid satellite date range." });
+    return;
+  }
+
+  const today = new Date().toISOString().slice(0, 10);
+  if (to > today) {
+    res.status(400).json({ error: "The end date cannot be in the future." });
+    return;
+  }
+  const rangeDays =
+    (Date.parse(to + "T00:00:00Z") - Date.parse(from + "T00:00:00Z")) /
+    86_400_000;
+  if (rangeDays > MAX_DATE_RANGE_DAYS) {
+    res.status(400).json({ error: "Choose a date range of 60 days or less." });
+    return;
+  }
+  if (!isAIConfigured()) {
+    res.status(503).json({ error: "Satellite AI is not configured on the API server." });
+    return;
+  }
+
+  try {
+    const { boundaries } = await getUserBoundaryMap(userId);
+    const savedBoundary = boundaries[farmId];
+    if (!savedBoundary) {
+      res.status(409).json({
+        error: "Save this farm's boundary before using Satellite AI.",
+      });
+      return;
+    }
+
+    const imageResponse =
+      satelliteMode === "sentinel-1"
+        ? await requestSentinel1Image(savedBoundary.geometry, layer as Sentinel1Layer, from, to)
+        : await requestSatelliteImage(savedBoundary.geometry, layer as SatelliteLayer, from, to);
+
+    if (!imageResponse.ok) {
+      const providerMessage = await imageResponse.text().catch(() => "");
+      req.log.warn(
+        {
+          providerStatus: imageResponse.status,
+          providerMessage: providerMessage.slice(0, 350),
+          farmId,
+          satelliteMode,
+          layer,
+          from,
+          to,
+        },
+        "Satellite AI imagery request failed",
+      );
+      res.status(imageResponse.status === 429 ? 429 : 502).json({
+        error:
+          imageResponse.status === 429
+            ? "Copernicus rate limit reached. Please retry in a moment."
+            : "A usable satellite image was not available for this date range. Try a wider range or another layer.",
+      });
+      return;
+    }
+
+    const contentType = imageResponse.headers.get("content-type") || "";
+    if (!contentType.toLowerCase().includes("image/png")) {
+      res.status(502).json({ error: "Satellite provider returned an unexpected image format." });
+      return;
+    }
+    const imageBytes = Buffer.from(await imageResponse.arrayBuffer());
+    if (!imageBytes.length || imageBytes.length > MAX_IMAGE_BYTES) {
+      res.status(502).json({ error: "Satellite image was empty or exceeded the processing limit." });
+      return;
+    }
+
+    const languageNames: Record<string, string> = {
+      en: "English",
+      hi: "Hindi",
+      mr: "Marathi",
+    };
+    const answerLanguage = languageNames[language] || "English";
+    const sourceName =
+      satelliteMode === "sentinel-1"
+        ? "Copernicus Sentinel-1 GRD radar"
+        : "Copernicus Sentinel-2 L2A optical";
+    const layerContext =
+      satelliteMode === "sentinel-1"
+        ? "Layer: " + String(layer) + ". The rendered pixels represent a radar backscatter visualisation (VV/VH), not a photograph."
+        : "Layer/index: " + String(layer) + ". The rendered pixels represent the selected optical composite or spectral-index visualisation.";
+    const systemPrompt = [
+      "You are SENSOTECH Satellite AI, an evidence-led agricultural remote-sensing assistant for Indian farms.",
+      "Answer only in " + answerLanguage + ".",
+      "Farm: " + farmName + ". Data source: " + sourceName + ". Date window: " + from + " to " + to + ".",
+      layerContext,
+      "Analyse the supplied satellite PNG together with the question. Describe visible field-scale patterns only; do not invent exact coordinates, plant counts, crop varieties, field measurements, or observations that cannot be read from the image.",
+      "Important limitations:",
+      "- Sentinel imagery is field-scale, not a close-up camera. At its native scale it cannot identify an individual plant, leaf symptom, insect, or specific pest species.",
+      "- Satellite colour differences are not proof of disease, pest attack, nutrient deficiency, or a need to apply pesticide/fertiliser.",
+      "- Sentinel-2 NDVI/NDMI/MSI and related indices are proxies. NDMI/MSI reflect canopy or surface responses, not a direct measurement of root-zone soil water.",
+      "- Sentinel-1 VV/VH backscatter is affected by surface roughness, crop structure, moisture, incidence angle and acquisition geometry. It is not a direct NPK, pH, EC, or soil-moisture reading.",
+      "- If the selected layer cannot answer the question, say so clearly and recommend the correct field check (soil-moisture probe, sensor reading, close-up leaf photo, pest scouting, or laboratory test).",
+      "For crop stress questions: explain which broad zones look relatively different, state confidence as low/medium/high with a reason, and suggest a practical ground check before action.",
+      "For water questions: do not prescribe irrigation from satellite colour alone. Recommend checking root-zone moisture at representative points and crop stage before watering.",
+      "For pest/disease questions: explicitly say whether imagery can or cannot confirm it, then suggest scouting and a close-up leaf/stem photo for diagnosis.",
+      "For chat answers, be practical and concise, with: Observation, What it may mean, What to check/do next.",
+      "For a report request, create a professional field report with headings: Farm & data summary; Satellite observations; Possible concerns (clearly labelled as unconfirmed where applicable); Recommended field checks; Action plan for the next 24–72 hours; Limitations.",
+      "Never claim a pest, disease, water shortage, or nutrient deficiency is confirmed solely from a satellite image. Never prescribe a chemical dose.",
+      "Always spell the brand name SENSOTECH in uppercase."
+    ].join("\n");
+
+    const history = Array.isArray(req.body?.history)
+      ? req.body.history
+          .slice(-8)
+          .filter(
+            (item: unknown) =>
+              !!item &&
+              typeof item === "object" &&
+              ((item as Record<string, unknown>).role === "user" ||
+                (item as Record<string, unknown>).role === "assistant") &&
+              typeof (item as Record<string, unknown>).content === "string",
+          )
+          .map((item: Record<string, unknown>) => ({
+            role: item.role === "assistant" ? "model" : "user",
+            parts: [
+              {
+                text: String(item.content).slice(0, 3000),
+              },
+            ],
+          }))
+      : [];
+
+    const userContext =
+      (intent === "report"
+        ? "Create a complete satellite field report for this farm. "
+        : "") +
+      "Farmer's question: " +
+      question +
+      "\n\nUse this context in your answer: " +
+      farmName +
+      "; " +
+      sourceName +
+      "; layer " +
+      String(layer) +
+      "; date window " +
+      from +
+      " to " +
+      to +
+      ".";
+
+    const response = await ai.models.generateContent({
+      model: "gemini-3-flash-preview",
+      contents: [
+        ...history,
+        {
+          role: "user",
+          parts: [
+            { text: userContext },
+            {
+              inlineData: {
+                mimeType: "image/png",
+                data: imageBytes.toString("base64"),
+              },
+            },
+          ],
+        },
+      ] as any,
+      config: {
+        systemInstruction: systemPrompt,
+        maxOutputTokens: intent === "report" ? 2600 : 1400,
+      },
+    });
+
+    const answer: string =
+      response.text ||
+      (response as any).candidates?.[0]?.content?.parts
+        ?.map((part: any) => part.text)
+        .filter(Boolean)
+        .join("") ||
+      "";
+
+    if (!answer.trim()) {
+      res.status(502).json({ error: "Satellite AI returned an empty answer." });
+      return;
+    }
+
+    const sanitized = answer.replace(/Sensotech/gi, "SENSOTECH");
+    req.log.info(
+      {
+        farmId,
+        satelliteMode,
+        layer,
+        intent,
+        answerLength: sanitized.length,
+      },
+      "Satellite AI response",
+    );
+    res.json({
+      answer: sanitized,
+      farmName,
+      source: sourceName,
+      satelliteMode,
+      layer,
+      from,
+      to,
+      generatedAt: new Date().toISOString(),
+      intent,
+    });
+  } catch (error: unknown) {
+    req.log.error(
+      {
+        err: error instanceof Error ? error.message : String(error),
+        farmId,
+        satelliteMode,
+        layer,
+      },
+      "Satellite AI request failed",
+    );
+    const message =
+      error instanceof Error && error.message === "SATELLITE_PROVIDER_NOT_CONFIGURED"
+        ? "Copernicus satellite credentials are not configured."
+        : error instanceof Error && error.message === "SATELLITE_AUTH_FAILED"
+          ? "Copernicus authentication failed. Check the server-side connection."
+          : "Satellite AI is temporarily unavailable. Please retry.";
+    res.status(502).json({ error: message });
   }
 });
 
