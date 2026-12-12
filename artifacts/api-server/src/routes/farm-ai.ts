@@ -1,7 +1,21 @@
+import { clerkClient, getAuth } from "@clerk/express";
 import { Router } from "express";
 import { ai, isAIConfigured } from "@workspace/integrations-gemini-ai";
 
 const router = Router();
+const SATELLITE_CONTEXT_KEY = "sensotechSatelliteAdvisorContextV1";
+const MAX_CONTEXT_AGE_DAYS = 30;
+
+type LanguageCode = "en" | "hi" | "mr";
+type SensorStatus = { status?: string; isFresh?: boolean; lastUpdatedAt?: string | null };
+type FarmAction = {
+  status: "do" | "check" | "hold";
+  title: string;
+  timing: string;
+  action: string;
+  reason: string;
+};
+type FarmActionPlan = { summary: string; actions: FarmAction[]; important: string };
 
 function displayReading(value: unknown): string {
   if (value === null || value === undefined || value === "") return "not available";
@@ -9,26 +23,259 @@ function displayReading(value: unknown): string {
   return Number.isFinite(number) ? String(number) : "not available";
 }
 
-router.post("/ask", async (req, res) => {
-  const {
-    question,
-    language,
+function cleanText(value: unknown, maxLength = 180): string {
+  return typeof value === "string" ? value.trim().slice(0, maxLength) : "";
+}
+
+function languageName(value: unknown): string {
+  const names: Record<LanguageCode, string> = {
+    en: "simple English",
+    hi: "simple Hindi",
+    mr: "simple Marathi",
+  };
+  return names[value as LanguageCode] || "simple English";
+}
+
+function isFresh(status: SensorStatus | undefined): boolean {
+  if (!status || status.status !== "live" || status.isFresh !== true) return false;
+  if (!status.lastUpdatedAt) return false;
+  const time = Date.parse(status.lastUpdatedAt);
+  if (!Number.isFinite(time)) return false;
+  const age = Date.now() - time;
+  return age >= -5 * 60_000 && age <= 15 * 60_000;
+}
+
+function readSensorContext(sensorData: Record<string, unknown>, fresh: boolean): string {
+  const readings = [
+    "Moisture: " + displayReading(sensorData.moisture) + (sensorData.moisture == null ? "" : "%; raw device value"),
+    "pH: " + displayReading(sensorData.ph) + "; raw device value",
+    "Nitrogen: " + displayReading(sensorData.nitrogen) + "; raw device value, unit/calibration not verified",
+    "Phosphorus: " + displayReading(sensorData.phosphorus) + "; raw device value, unit/calibration not verified",
+    "Potassium: " + displayReading(sensorData.potassium) + "; raw device value, unit/calibration not verified",
+    "EC: " + displayReading(sensorData.ec) + "; raw device value",
+    "Temperature: " + displayReading(sensorData.temperature) + (sensorData.temperature == null ? "" : "°C"),
+  ];
+  return "Sensor freshness: " + (fresh ? "timestamp checked and within 15 minutes" : "not verified as recent; do not use as current evidence") + ".\n" + readings.join("\n");
+}
+
+async function getSatelliteContext(userId: string, farmId: string): Promise<string> {
+  try {
+    const user = await clerkClient.users.getUser(userId);
+    const metadata = (user.privateMetadata ?? {}) as Record<string, unknown>;
+    const farmContexts = metadata[SATELLITE_CONTEXT_KEY];
+    if (!farmContexts || typeof farmContexts !== "object" || Array.isArray(farmContexts)) {
+      return "No saved satellite analysis is available for this farm.";
+    }
+    const raw = (farmContexts as Record<string, unknown>)[farmId];
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+      return "No saved satellite analysis is available for this farm.";
+    }
+    const item = raw as Record<string, unknown>;
+    const generatedAt = typeof item.generatedAt === "string" ? item.generatedAt : "";
+    const age = generatedAt ? Date.now() - Date.parse(generatedAt) : Number.POSITIVE_INFINITY;
+    if (!Number.isFinite(age) || age < -5 * 60_000 || age > MAX_CONTEXT_AGE_DAYS * 86_400_000) {
+      return "No recent saved satellite analysis is available for this farm.";
+    }
+    return [
+      "Latest saved satellite AI analysis for this same farm (not a fresh image in this request):",
+      "Source: " + cleanText(item.source, 100),
+      "Layer: " + cleanText(item.layer, 80),
+      "Observation window: " + cleanText(item.from, 20) + " to " + cleanText(item.to, 20),
+      "Analysis time: " + generatedAt,
+      "Earlier satellite AI answer: " + cleanText(item.answer, 1800),
+      "Treat this as an earlier AI interpretation, not a confirmed field diagnosis. Re-check the image date and verify concerns in the field.",
+    ].join("\n");
+  } catch {
+    return "Saved satellite context could not be loaded.";
+  }
+}
+
+async function getWeatherContext(location: string): Promise<{ summary: string; available: boolean }> {
+  if (!location) return { summary: "Weather forecast unavailable: farm location was not supplied.", available: false };
+  try {
+    const geocodeUrl =
+      "https://geocoding-api.open-meteo.com/v1/search?name=" +
+      encodeURIComponent(location) +
+      "&count=1&language=en&format=json&countryCode=IN";
+    const geocodeResponse = await fetch(geocodeUrl, { signal: AbortSignal.timeout(10_000) });
+    if (!geocodeResponse.ok) throw new Error("geocoding failed");
+    const geocode = (await geocodeResponse.json()) as {
+      results?: Array<{ name?: string; admin1?: string; latitude?: number; longitude?: number; country?: string }>;
+    };
+    const place = geocode.results?.[0];
+    if (!place || !Number.isFinite(place.latitude) || !Number.isFinite(place.longitude)) {
+      return { summary: "Weather forecast unavailable: the supplied location could not be matched.", available: false };
+    }
+    const url =
+      "https://api.open-meteo.com/v1/forecast?latitude=" +
+      encodeURIComponent(String(place.latitude)) +
+      "&longitude=" +
+      encodeURIComponent(String(place.longitude)) +
+      "&daily=precipitation_sum,precipitation_probability_max,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=3";
+    const response = await fetch(url, { signal: AbortSignal.timeout(12_000) });
+    if (!response.ok) throw new Error("forecast failed");
+    const forecast = (await response.json()) as {
+      daily?: {
+        time?: string[];
+        precipitation_sum?: number[];
+        precipitation_probability_max?: number[];
+        temperature_2m_max?: number[];
+        temperature_2m_min?: number[];
+      };
+    };
+    const daily = forecast.daily;
+    if (!daily?.time?.length) throw new Error("forecast empty");
+    const rows = daily.time.slice(0, 3).map((date, index) => {
+      const rain = daily.precipitation_sum?.[index];
+      const probability = daily.precipitation_probability_max?.[index];
+      const high = daily.temperature_2m_max?.[index];
+      const low = daily.temperature_2m_min?.[index];
+      return [
+        date,
+        "rain " + (Number.isFinite(rain) ? String(rain) + " mm" : "unknown"),
+        "rain chance " + (Number.isFinite(probability) ? String(probability) + "%" : "unknown"),
+        "temperature " + (Number.isFinite(low) ? String(low) + "°C" : "unknown") + " to " + (Number.isFinite(high) ? String(high) + "°C" : "unknown"),
+      ].join("; ");
+    });
+    const placeName = [place.name, place.admin1, place.country].filter(Boolean).join(", ");
+    return {
+      summary: "Open-Meteo forecast for matched location " + placeName + ":\n" + rows.join("\n") + "\nForecast fetched at " + new Date().toISOString() + ". This is a forecast, not a guarantee of rainfall at the field.",
+      available: true,
+    };
+  } catch {
+    return { summary: "Weather forecast unavailable right now. Do not make a weather-based irrigation claim.", available: false };
+  }
+}
+
+function buildFarmContext(input: Record<string, unknown>) {
+  const sensorData =
+    input.sensorData && typeof input.sensorData === "object" && !Array.isArray(input.sensorData)
+      ? (input.sensorData as Record<string, unknown>)
+      : {};
+  const sensorStatus = (input.sensorStatus && typeof input.sensorStatus === "object"
+    ? input.sensorStatus
+    : {}) as SensorStatus;
+  const fresh = isFresh(sensorStatus);
+  const farmId = cleanText(input.farmId, 80);
+  return {
+    farmId,
+    farmName: cleanText(input.farmName, 120) || "Selected farm",
+    crop: cleanText(input.cropType, 100) || cleanText(sensorData.crop, 100) || "not confirmed",
+    cropStage: cleanText(input.cropStage, 80) || "not supplied",
+    soilType: cleanText(input.soilType, 100) || "not supplied",
+    irrigationMethod: cleanText(input.irrigationMethod, 100) || "not supplied",
+    location: cleanText(input.farmLocation, 180),
     sensorData,
     sensorStatus,
-    farmName,
-    farmId,
-    cropType,
-  } = req.body ?? {};
+    fresh,
+  };
+}
 
-  if (typeof question !== "string" || !question.trim()) {
+async function createActionPlan(context: ReturnType<typeof buildFarmContext>, language: unknown, userId: string): Promise<{
+  plan: FarmActionPlan;
+  weatherAvailable: boolean;
+  satelliteAvailable: boolean;
+}> {
+  if (!isAIConfigured()) throw new Error("FARM_AI_NOT_CONFIGURED");
+  const [weather, satellite] = await Promise.all([
+    getWeatherContext(context.location),
+    getSatelliteContext(userId, context.farmId),
+  ]);
+
+  const systemPrompt = [
+    "You are SENSOTECH Farm Intelligence, helping Indian farmers make safe, practical decisions.",
+    "Write every field in " + languageName(language) + ". Use very simple words, short sentences, and a farmer-friendly tone.",
+    "Return ONLY valid JSON with exactly this shape: {\"summary\":string,\"actions\":[{\"status\":\"do\"|\"check\"|\"hold\",\"title\":string,\"timing\":string,\"action\":string,\"reason\":string}],\"important\":string}.",
+    "Create at most 4 short actions. Each action field must be one short sentence. No markdown and no extra keys.",
+    "Never invent sensor values, dates, crop stages, rainfall, field observations, or completed work.",
+    "Fresh sensor data means only timestamped data verified by the server request and marked recent. If not fresh, do not use readings as current evidence.",
+    "The device NPK, pH, EC and moisture readings are uncalibrated field-sensor readings unless a lab comparison/calibration is explicitly supplied. Units and thresholds are not verified.",
+    "Never claim an NPK deficiency from raw device numbers. Do not calculate or prescribe fertilizer/chemical/pesticide doses, concentrations, litres per plant, irrigation duration, or pump schedules from uncalibrated data.",
+    "If the farmer asks for fertilizer amount, explain that a lab soil test, crop, area, crop stage and locally approved recommendation are required before an exact dose.",
+    "Use the actual 3-day forecast only as a planning clue. A forecast is not proof that rain will fall on the farm. If unavailable, say weather cannot be used.",
+    "Satellite information is an earlier AI interpretation for the selected farm. It is not a current image or confirmed diagnosis. Mention the observation date. Never infer plant-level pests, diseases, NPK, or root-zone moisture from it.",
+    "If crop or crop stage is missing, ask for it in the important field and keep actions limited to checks rather than prescriptions.",
+    "Do not give a made-up 0-100 health score. Never say a pump was switched or automation ran.",
+    "Use status do only for a low-risk action clearly supported by supplied evidence; use check for field verification; use hold when a risky action should wait for better evidence.",
+    "If evidence is insufficient, return 1-2 useful checks and clearly say what is missing. Do not fill the plan with generic tasks.",
+    "Always spell the brand SENSOTECH in uppercase.",
+  ].join("\n");
+
+  const userContext = [
+    "Farm: " + context.farmName + " (ID: " + context.farmId + ")",
+    "Crop: " + context.crop,
+    "Crop growth stage: " + context.cropStage,
+    "Soil type: " + context.soilType,
+    "Irrigation method: " + context.irrigationMethod,
+    "Farm location provided by profile: " + (context.location || "not supplied; this may be profile location, not exact field GPS"),
+    readSensorContext(context.sensorData, context.fresh),
+    weather.summary,
+    satellite,
+    "Task: Create a simple action plan for the next 3 days. Do not invent exact fertilizer amounts or irrigation timings.",
+  ].join("\n\n");
+
+  const response = await ai.models.generateContent({
+    model: "gemini-3-flash-preview",
+    contents: [{ role: "user", parts: [{ text: userContext }] }],
+    config: { systemInstruction: systemPrompt, responseMimeType: "application/json", maxOutputTokens: 650 },
+  });
+  const raw = response.text || "";
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    throw new Error("FARM_AI_INVALID_PLAN");
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new Error("FARM_AI_INVALID_PLAN");
+  }
+  const value = parsed as Record<string, unknown>;
+  if (typeof value.summary !== "string" || typeof value.important !== "string" || !Array.isArray(value.actions)) {
+    throw new Error("FARM_AI_INVALID_PLAN");
+  }
+  const actions: FarmAction[] = value.actions.slice(0, 4).flatMap((rawAction) => {
+    if (!rawAction || typeof rawAction !== "object" || Array.isArray(rawAction)) return [];
+    const item = rawAction as Record<string, unknown>;
+    if (
+      typeof item.title !== "string" ||
+      typeof item.timing !== "string" ||
+      typeof item.action !== "string" ||
+      typeof item.reason !== "string"
+    ) return [];
+    const status = item.status === "do" || item.status === "hold" ? item.status : "check";
+    return [{
+      status,
+      title: item.title.slice(0, 90),
+      timing: item.timing.slice(0, 70),
+      action: item.action.slice(0, 240),
+      reason: item.reason.slice(0, 180),
+    }];
+  });
+  if (actions.length === 0) throw new Error("FARM_AI_INVALID_PLAN");
+  return {
+    plan: {
+      summary: value.summary.slice(0, 350),
+      actions,
+      important: value.important.slice(0, 350),
+    },
+    weatherAvailable: weather.available,
+    satelliteAvailable: satellite.startsWith("Latest saved satellite") ,
+  };
+}
+
+router.post("/ask", async (req, res) => {
+  const { userId } = getAuth(req);
+  if (!userId) {
+    res.status(401).json({ error: "Authentication required." });
+    return;
+  }
+  const input = (req.body ?? {}) as Record<string, unknown>;
+  const question = cleanText(input.question, 1000);
+  if (!question) {
     res.status(400).json({ error: "Please enter a farming question." });
     return;
   }
-  if (question.length > 1000) {
-    res.status(400).json({ error: "Question is too long. Keep it under 1,000 characters." });
-    return;
-  }
-  if (!sensorData || typeof sensorData !== "object" || Array.isArray(sensorData)) {
+  if (!input.sensorData || typeof input.sensorData !== "object" || Array.isArray(input.sensorData)) {
     res.status(400).json({ error: "Farm sensor information is missing." });
     return;
   }
@@ -37,68 +284,40 @@ router.post("/ask", async (req, res) => {
     return;
   }
 
-  const languageNames: Record<string, string> = {
-    en: "English",
-    hi: "simple Hindi",
-    mr: "simple Marathi",
-  };
-  const answerLanguage = languageNames[language] || "English";
-  const selectedFarm = typeof farmName === "string" && farmName.trim() ? farmName.trim() : "selected farm";
-  const selectedCrop =
-    typeof cropType === "string" && cropType.trim()
-      ? cropType.trim()
-      : typeof sensorData.crop === "string" && sensorData.crop.trim()
-        ? sensorData.crop.trim()
-        : "not confirmed";
-  const sensorIsFresh = sensorStatus?.isFresh === true && sensorStatus?.status === "live";
-
-  const readings = [
-    "Soil moisture sensor reading: " + displayReading(sensorData.moisture) + (sensorData.moisture == null ? "" : "% (device-reported)"),
-    "Soil pH sensor reading: " + displayReading(sensorData.ph),
-    "Nitrogen sensor reading: " + displayReading(sensorData.nitrogen),
-    "Phosphorus sensor reading: " + displayReading(sensorData.phosphorus),
-    "Potassium sensor reading: " + displayReading(sensorData.potassium),
-    "Temperature sensor reading: " + displayReading(sensorData.temperature),
-    "EC sensor reading: " + displayReading(sensorData.ec),
-  ].join("\n");
-
-  const systemPrompt = [
-    "You are SENSOTECH, a practical farm helper for Indian farmers.",
-    "LANGUAGE: Reply only in " + answerLanguage + ". Use everyday words a young child can understand.",
-    "LENGTH: Answer only the question asked. Use 2–4 short sentences or at most 3 very short bullets. Do not add a long introduction or unrelated advice.",
-    "SELECTED FARM: " + selectedFarm + " (farm ID: " + String(farmId || "not supplied") + ").",
-    "CURRENT CROP: " + selectedCrop + ". Treat this as unconfirmed unless the farmer or reliable farm record confirms it.",
-    "SENSOR FEED STATUS: " + (sensorIsFresh ? "recent update received" : "not verified as recent; do not call these readings live or current") + ".",
-    readings,
-    "DATA QUALITY AND SAFETY:",
-    "- A missing reading is unknown. Never fill it with a guessed value or a typical value.",
-    "- If the sensor feed is not recent, say so before using any reading for a decision.",
-    "- Device NPK, pH, EC and moisture values are field-sensor readings, not a laboratory soil test. Do not treat their units or accuracy as laboratory-certified.",
-    "- Do not prescribe an exact fertilizer, pesticide, chemical dose, irrigation duration, or pump schedule from these values alone.",
-    "- For irrigation, use the sensor reading only as one clue. Ask the farmer to check moisture near the crop roots and consider crop stage and rainfall.",
-    "- Satellite imagery is not supplied in this request. Do not claim to have inspected satellite imagery, field photos, pests or individual plants.",
-    "- Do not diagnose a pest or disease without a clear plant photo or field inspection.",
-    "- If important information is missing, say exactly what is missing and ask only one useful follow-up question.",
-    "- Never invent yield, crop health score, field zones, dates, rainfall, or actions taken.",
-    "BRAND: Always write SENSOTECH in uppercase.",
-  ].join("\n");
-
   try {
+    const context = buildFarmContext(input);
+    const [weather, satellite] = await Promise.all([
+      getWeatherContext(context.location),
+      getSatelliteContext(userId, context.farmId),
+    ]);
+    const systemPrompt = [
+      "You are SENSOTECH, a practical farm helper for Indian farmers.",
+      "Reply only in " + languageName(input.language) + ". Use everyday words a young child can understand.",
+      "Answer only the question asked. Use 2-4 short sentences or at most 3 very short bullets. Do not add a long introduction or unrelated advice.",
+      "Selected farm: " + context.farmName + ". Crop: " + context.crop + ". Growth stage: " + context.cropStage + ". Soil type: " + context.soilType + ". Irrigation method: " + context.irrigationMethod + ".",
+      readSensorContext(context.sensorData, context.fresh),
+      weather.summary,
+      satellite,
+      "A missing reading is unknown. Never fill it with a guessed or typical value.",
+      "The field-device NPK, pH, EC and moisture readings are not laboratory-certified. NPK units and calibration are not verified.",
+      "Never diagnose a nutrient deficiency or prescribe exact fertilizer/pesticide/chemical doses, water litres per plant, irrigation duration, or pump schedule from uncalibrated readings.",
+      "For watering, consider verified recent moisture, crop stage, root-zone field check and the actual forecast. Do not make a fixed 40%/60% threshold rule.",
+      "For fertilizer advice, explain the missing evidence and request a soil-test report before giving an exact quantity.",
+      "Satellite text is an earlier AI interpretation, not a live image or confirmed diagnosis. Mention its observation date if used.",
+      "Never claim pest/disease diagnosis, exact yield, crop-health score, automated pump action, or an inspection that was not supplied.",
+      "If a key fact is missing, ask only one short follow-up question.",
+      "Always spell the brand SENSOTECH in uppercase.",
+    ].join("\n");
     const response = await ai.models.generateContent({
       model: "gemini-3-flash-preview",
-      contents: [{ role: "user", parts: [{ text: question.trim() }] }],
-      config: {
-        systemInstruction: systemPrompt,
-        maxOutputTokens: 500,
-      },
+      contents: [{ role: "user", parts: [{ text: question }] }],
+      config: { systemInstruction: systemPrompt, maxOutputTokens: 420 },
     });
-
     const candidate = (response as any).candidates?.[0];
     const answer: string =
       response.text ||
       candidate?.content?.parts?.map((part: any) => part.text).filter(Boolean).join("") ||
       "";
-
     if (!answer.trim()) {
       res.status(502).json({ error: "SENSOTECH AI returned an empty answer. Please try again." });
       return;
@@ -107,24 +326,61 @@ router.post("/ask", async (req, res) => {
       res.status(502).json({ error: "The answer was cut off. Please ask the question again in fewer words." });
       return;
     }
-
     res.json({
       answer: answer.replace(/Sensotech/gi, "SENSOTECH").trim(),
-      confidence: sensorIsFresh
-        ? "recent-device-readings-not-lab-verified"
-        : "general-guidance-no-verified-current-sensor-data",
+      dataSources: {
+        sensorFresh: context.fresh,
+        weatherAvailable: weather.available,
+        satelliteAvailable: satellite.startsWith("Latest saved satellite"),
+      },
     });
   } catch (error: unknown) {
-    req.log.error(
-      { err: error instanceof Error ? { message: error.message, stack: error.stack } : String(error) },
-      "Farm AI error",
-    );
+    req.log.error({ err: error instanceof Error ? error.message : String(error) }, "Farm AI error");
+    const isConfigError = error instanceof Error && error.message === "FARM_AI_NOT_CONFIGURED";
+    res.status(isConfigError ? 503 : 502).json({
+      error: isConfigError
+        ? "Farm AI is not configured on the API server."
+        : "SENSOTECH AI is temporarily unavailable. Please try again.",
+    });
+  }
+});
 
-    const isConfigError = error instanceof Error && /not configured/i.test(error.message);
-    if (isConfigError) {
+router.post("/action-plan", async (req, res) => {
+  const { userId } = getAuth(req);
+  if (!userId) {
+    res.status(401).json({ error: "Authentication required." });
+    return;
+  }
+  const input = (req.body ?? {}) as Record<string, unknown>;
+  if (!cleanText(input.farmId, 80)) {
+    res.status(400).json({ error: "Select a farm before creating its action plan." });
+    return;
+  }
+  if (!input.sensorData || typeof input.sensorData !== "object" || Array.isArray(input.sensorData)) {
+    res.status(400).json({ error: "Farm sensor information is missing." });
+    return;
+  }
+  try {
+    const context = buildFarmContext(input);
+    const result = await createActionPlan(context, input.language, userId);
+    res.json({
+      ...result,
+      sources: {
+        sensorFresh: context.fresh,
+        weatherAvailable: result.weatherAvailable,
+        satelliteAvailable: result.satelliteAvailable,
+      },
+      generatedAt: new Date().toISOString(),
+    });
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : String(error);
+    req.log.error({ err: message }, "Farm action plan failed");
+    if (message === "FARM_AI_NOT_CONFIGURED") {
       res.status(503).json({ error: "Farm AI is not configured on the API server." });
+    } else if (message === "FARM_AI_INVALID_PLAN") {
+      res.status(502).json({ error: "SENSOTECH AI could not create a reliable action plan. Please retry." });
     } else {
-      res.status(502).json({ error: "SENSOTECH AI is temporarily unavailable. Please try again." });
+      res.status(502).json({ error: "Farm action plan is temporarily unavailable. Please try again." });
     }
   }
 });
