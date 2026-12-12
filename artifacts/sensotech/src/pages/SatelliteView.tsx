@@ -26,12 +26,18 @@ type ProviderStatus = "checking" | "connected" | "needs-credentials" | "unavaila
 interface SatelliteViewProps {
   currentFarmName: string;
   farmId: string;
-  userId: string;
   onBack: () => void;
   onMenuNavigate: (destination: SidebarDestination) => void;
 }
 
-const STORAGE_PREFIX = "sensotech:satellite-boundary:v1:";
+interface SavedBoundaryResponse {
+  boundary?: {
+    geometry?: unknown;
+    updatedAt?: string;
+  } | null;
+}
+
+const MAX_BOUNDARY_POINTS = 200;
 
 function localDateValue(date: Date): string {
   const year = date.getFullYear();
@@ -40,15 +46,7 @@ function localDateValue(date: Date): string {
   return year + "-" + month + "-" + day;
 }
 
-function closeRing(points: Position[]): Position[] {
-  if (points.length < 3) return points;
-  const first = points[0];
-  const last = points[points.length - 1];
-  if (first[0] === last[0] && first[1] === last[1]) return points;
-  return [...points, [first[0], first[1]]];
-}
-
-function isValidPosition(value: unknown): value is Position {
+function isValidPosition(value: unknown): value is number[] {
   if (!Array.isArray(value) || value.length < 2) return false;
   const longitude = value[0];
   const latitude = value[1];
@@ -64,60 +62,116 @@ function isValidPosition(value: unknown): value is Position {
   );
 }
 
+function normalizeRing(value: unknown): Position[] | null {
+  if (!Array.isArray(value) || value.length < 3 || !value.every(isValidPosition)) {
+    return null;
+  }
+
+  const points: Position[] = value.map((point) => [
+    Math.round(point[0] * 1_000_000) / 1_000_000,
+    Math.round(point[1] * 1_000_000) / 1_000_000,
+  ]);
+  const first = points[0];
+  const last = points[points.length - 1];
+
+  if (first[0] !== last[0] || first[1] !== last[1]) {
+    points.push([first[0], first[1]]);
+  }
+
+  const unique = new Set(points.slice(0, -1).map((point) => point.join(",")));
+  return unique.size >= 3 ? points : null;
+}
+
+function geometryPointCount(geometry: SatelliteGeometry): number {
+  const polygons =
+    geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates;
+  return polygons.reduce(
+    (total, polygon) =>
+      total + polygon.reduce((ringTotal, ring) => ringTotal + Math.max(0, ring.length - 1), 0),
+    0,
+  );
+}
+
+function hasLocalFarmExtent(geometry: SatelliteGeometry): boolean {
+  const polygons =
+    geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates;
+  const points = polygons.flat(2);
+  const longitudes = points.map((point) => point[0]);
+  const latitudes = points.map((point) => point[1]);
+  return (
+    Math.max(...longitudes) - Math.min(...longitudes) <= 0.25 &&
+    Math.max(...latitudes) - Math.min(...latitudes) <= 0.25
+  );
+}
+
 function normalizeGeometry(value: unknown): SatelliteGeometry | null {
   if (!value || typeof value !== "object") return null;
   const root = value as Record<string, unknown>;
-  let candidate: Record<string, unknown> | null = root;
 
   if (root.type === "Feature") {
-    candidate =
-      root.geometry && typeof root.geometry === "object"
-        ? (root.geometry as Record<string, unknown>)
-        : null;
-  } else if (root.type === "FeatureCollection" && Array.isArray(root.features)) {
-    const feature = root.features.find((item) => {
-      if (!item || typeof item !== "object") return false;
-      const geometry = (item as Record<string, unknown>).geometry;
-      if (!geometry || typeof geometry !== "object") return false;
-      const type = (geometry as Record<string, unknown>).type;
-      return type === "Polygon" || type === "MultiPolygon";
-    });
-    candidate =
-      feature && typeof feature === "object"
-        ? ((feature as Record<string, unknown>).geometry as Record<string, unknown>)
-        : null;
+    return normalizeGeometry(root.geometry);
   }
 
-  if (!candidate || !Array.isArray(candidate.coordinates)) return null;
+  if (root.type === "FeatureCollection" && Array.isArray(root.features)) {
+    const geometries = root.features
+      .filter((item) => item && typeof item === "object")
+      .map((item) => normalizeGeometry((item as Record<string, unknown>).geometry))
+      .filter((item): item is SatelliteGeometry => item !== null);
+    if (geometries.length === 0) return null;
 
-  const normalizeRing = (ring: unknown): Position[] | null => {
-    if (!Array.isArray(ring) || ring.length < 3 || !ring.every(isValidPosition)) {
-      return null;
-    }
-    const closed = closeRing(ring.map((point) => [point[0], point[1]]));
-    return closed.length >= 4 ? closed : null;
+    const polygons = geometries.flatMap((item) =>
+      item.type === "Polygon" ? [item.coordinates] : item.coordinates,
+    );
+    const merged: SatelliteGeometry =
+      polygons.length === 1
+        ? { type: "Polygon", coordinates: polygons[0] }
+        : { type: "MultiPolygon", coordinates: polygons };
+    return geometryPointCount(merged) <= MAX_BOUNDARY_POINTS && hasLocalFarmExtent(merged)
+      ? merged
+      : null;
+  }
+
+  const normalizePolygonRings = (coordinates: unknown): Position[][] | null => {
+    if (!Array.isArray(coordinates)) return null;
+    const rings = coordinates.map(normalizeRing);
+    if (rings.length === 0 || rings.some((ring) => ring === null)) return null;
+    return rings as Position[][];
   };
 
-  if (candidate.type === "Polygon") {
-    const rings = candidate.coordinates.map(normalizeRing);
-    if (rings.length === 0 || rings.some((ring) => ring === null)) return null;
-    return { type: "Polygon", coordinates: rings as Position[][] };
-  }
-
-  if (candidate.type === "MultiPolygon") {
-    const polygons = candidate.coordinates.map((polygon) => {
-      if (!Array.isArray(polygon)) return null;
-      const rings = polygon.map(normalizeRing);
-      if (rings.length === 0 || rings.some((ring) => ring === null)) return null;
-      return rings as Position[][];
-    });
-    if (polygons.length === 0 || polygons.some((polygon) => polygon === null)) {
-      return null;
+  let geometry: SatelliteGeometry | null = null;
+  if (root.type === "Polygon") {
+    const rings = normalizePolygonRings(root.coordinates);
+    if (rings) geometry = { type: "Polygon", coordinates: rings };
+  } else if (root.type === "MultiPolygon" && Array.isArray(root.coordinates)) {
+    const polygons = root.coordinates.map(normalizePolygonRings);
+    if (polygons.length > 0 && polygons.every((polygon) => polygon !== null)) {
+      geometry = {
+        type: "MultiPolygon",
+        coordinates: polygons as Position[][][],
+      };
     }
-    return { type: "MultiPolygon", coordinates: polygons as Position[][][] };
   }
 
-  return null;
+  if (
+    !geometry ||
+    geometryPointCount(geometry) > MAX_BOUNDARY_POINTS ||
+    !hasLocalFarmExtent(geometry)
+  ) {
+    return null;
+  }
+
+  return geometry;
+}
+
+function parseKmlCoordinates(text: string): Position[] {
+  return text
+    .trim()
+    .split(/\s+/)
+    .map((entry) => {
+      const values = entry.split(",");
+      return [Number(values[0]), Number(values[1])] as Position;
+    })
+    .filter(isValidPosition);
 }
 
 function parseBoundaryFile(text: string, filename: string): SatelliteGeometry {
@@ -128,24 +182,61 @@ function parseBoundaryFile(text: string, filename: string): SatelliteGeometry {
     if (document.getElementsByTagName("parsererror").length > 0) {
       throw new Error("This KML file could not be read. Check that the file is valid.");
     }
-    const coordinateNodes = Array.from(document.getElementsByTagName("coordinates"));
-    if (coordinateNodes.length === 0) {
-      throw new Error("No KML boundary coordinates were found in this file.");
-    }
-    const rawPoints = (coordinateNodes[0].textContent || "").trim().split(/\s+/);
-    const points = rawPoints
-      .map((entry) => {
-        const values = entry.split(",");
-        return [Number(values[0]), Number(values[1])] as Position;
-      })
-      .filter((point) => isValidPosition(point));
 
-    const geometry = normalizeGeometry({
-      type: "Polygon",
-      coordinates: [points],
-    });
-    if (!geometry || geometry.type !== "Polygon") {
-      throw new Error("The KML file must contain at least three valid boundary points.");
+    const polygonElements = Array.from(document.getElementsByTagName("*")).filter(
+      (element) => element.localName === "Polygon",
+    );
+    const polygonCoordinates: Position[][][] = [];
+
+    const getChildByLocalName = (parent: Element, name: string): Element | null =>
+      Array.from(parent.getElementsByTagName("*")).find(
+        (element) => element.localName === name,
+      ) ?? null;
+
+    for (const polygonElement of polygonElements) {
+      const outerBoundary = getChildByLocalName(polygonElement, "outerBoundaryIs");
+      const outerCoordinates = outerBoundary
+        ? getChildByLocalName(outerBoundary, "coordinates")
+        : null;
+      const outerRing = outerCoordinates
+        ? parseKmlCoordinates(outerCoordinates.textContent || "")
+        : [];
+
+      if (outerRing.length < 3) continue;
+      const rings: Position[][] = [outerRing];
+
+      const innerBoundaries = Array.from(polygonElement.getElementsByTagName("*")).filter(
+        (element) => element.localName === "innerBoundaryIs",
+      );
+      for (const innerBoundary of innerBoundaries) {
+        const innerCoordinates = getChildByLocalName(innerBoundary, "coordinates");
+        if (!innerCoordinates) continue;
+        const innerRing = parseKmlCoordinates(innerCoordinates.textContent || "");
+        if (innerRing.length >= 3) rings.push(innerRing);
+      }
+
+      polygonCoordinates.push(rings);
+    }
+
+    if (polygonCoordinates.length === 0) {
+      const coordinates = Array.from(document.getElementsByTagName("*")).find(
+        (element) => element.localName === "coordinates",
+      );
+      const ring = coordinates
+        ? parseKmlCoordinates(coordinates.textContent || "")
+        : [];
+      if (ring.length >= 3) polygonCoordinates.push([ring]);
+    }
+
+    const rawGeometry: unknown =
+      polygonCoordinates.length === 1
+        ? { type: "Polygon", coordinates: polygonCoordinates[0] }
+        : { type: "MultiPolygon", coordinates: polygonCoordinates };
+    const geometry = normalizeGeometry(rawGeometry);
+    if (!geometry) {
+      throw new Error(
+        "KML must contain valid farm boundary polygons, with no more than 200 points in total.",
+      );
     }
     return geometry;
   }
@@ -159,7 +250,9 @@ function parseBoundaryFile(text: string, filename: string): SatelliteGeometry {
 
   const geometry = normalizeGeometry(parsed);
   if (!geometry) {
-    throw new Error("GeoJSON must contain a Polygon or MultiPolygon with valid longitude/latitude coordinates.");
+    throw new Error(
+      "GeoJSON must contain a farm-sized Polygon or MultiPolygon with valid longitude/latitude coordinates and no more than 200 points.",
+    );
   }
   return geometry;
 }
@@ -187,7 +280,7 @@ function parseCoordinateText(text: string): SatelliteGeometry {
     coordinates: [points],
   });
   if (!geometry || geometry.type !== "Polygon") {
-    throw new Error("Enter at least three valid boundary points.");
+    throw new Error("Enter at least three valid corner points for a small farm boundary.");
   }
   return geometry;
 }
@@ -221,14 +314,10 @@ function getOutlinePoints(geometry: SatelliteGeometry): string[] {
   );
 }
 
-function countBoundaryPoints(geometry: SatelliteGeometry): number {
-  return getRings(geometry).reduce((total, ring) => total + Math.max(0, ring.length - 1), 0);
-}
-
 function geometryToCoordinateText(geometry: SatelliteGeometry): string {
   const firstRing = getRings(geometry)[0] || [];
-  const points = firstRing.slice(0, -1);
-  return points
+  return firstRing
+    .slice(0, -1)
     .map((point) => point[1] + ", " + point[0])
     .join("\n");
 }
@@ -236,11 +325,9 @@ function geometryToCoordinateText(geometry: SatelliteGeometry): string {
 export default function SatelliteView({
   currentFarmName,
   farmId,
-  userId,
   onBack,
   onMenuNavigate,
 }: SatelliteViewProps) {
-  const storageKey = STORAGE_PREFIX + encodeURIComponent(userId) + ":" + farmId;
   const today = useMemo(() => new Date(), []);
   const thirtyDaysAgo = useMemo(() => {
     const date = new Date(today);
@@ -253,6 +340,9 @@ export default function SatelliteView({
   const [fileName, setFileName] = useState("");
   const [boundaryError, setBoundaryError] = useState<string | null>(null);
   const [boundarySaved, setBoundarySaved] = useState(false);
+  const [isLoadingBoundary, setIsLoadingBoundary] = useState(true);
+  const [isSavingBoundary, setIsSavingBoundary] = useState(false);
+  const [isDeletingBoundary, setIsDeletingBoundary] = useState(false);
   const [providerStatus, setProviderStatus] = useState<ProviderStatus>("checking");
   const [providerMessage, setProviderMessage] = useState("");
   const [layer, setLayer] = useState<SatelliteLayer>("true-color");
@@ -265,44 +355,69 @@ export default function SatelliteView({
   const [imageryError, setImageryError] = useState<string | null>(null);
 
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem(storageKey);
-      if (saved) {
-        const parsed = JSON.parse(saved) as { geometry?: unknown; filename?: string };
-        const restored = normalizeGeometry(parsed.geometry);
+    let active = true;
+    setIsLoadingBoundary(true);
+    setBoundaryError(null);
+
+    apiFetch("/api/satellite/boundaries/" + encodeURIComponent(farmId))
+      .then(async (response) => {
+        if (!response.ok) {
+          const payload = (await response.json().catch(() => ({}))) as { error?: string };
+          throw new Error(payload.error || "Could not load this farm's saved boundary.");
+        }
+        return (await response.json()) as SavedBoundaryResponse;
+      })
+      .then((result) => {
+        if (!active) return;
+        const restored = normalizeGeometry(result.boundary?.geometry);
         if (restored) {
           setGeometry(restored);
           setCoordinateText(geometryToCoordinateText(restored));
-          setFileName(parsed.filename || "Saved farm boundary");
+          setFileName("Saved to your SENSOTECH account");
           setBoundarySaved(true);
+        } else {
+          setGeometry(null);
+          setBoundarySaved(false);
         }
-      }
-    } catch {
-      setBoundaryError("The saved boundary could not be loaded. Import it again to continue.");
-    }
-  }, [storageKey]);
+      })
+      .catch((error) => {
+        if (!active) return;
+        setBoundaryError(
+          error instanceof Error ? error.message : "Could not load the saved farm boundary.",
+        );
+      })
+      .finally(() => {
+        if (active) setIsLoadingBoundary(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [farmId]);
 
   useEffect(() => {
     let active = true;
     setProviderStatus("checking");
-    apiFetch("/satellite/status")
+    apiFetch("/api/satellite/status")
       .then(async (response) => {
         if (!response.ok) throw new Error("Satellite API status is unavailable.");
         return (await response.json()) as {
           configured?: boolean;
           provider?: string;
           collection?: string;
+          boundaryStorage?: string;
         };
       })
       .then((status) => {
         if (!active) return;
         setProviderStatus(status.configured ? "connected" : "needs-credentials");
         setProviderMessage(
-          status.configured
+          (status.configured
             ? (status.provider || "Copernicus Data Space Ecosystem") +
-                " · " +
-                (status.collection || "Sentinel-2 L2A")
-            : "Copernicus credentials are not configured on the API server yet.",
+              " · " +
+              (status.collection || "Sentinel-2 L2A")
+            : "Copernicus credentials are not configured on the API server yet.") +
+            (status.boundaryStorage ? " · Boundary sync: " + status.boundaryStorage : ""),
         );
       })
       .catch(() => {
@@ -328,9 +443,6 @@ export default function SatelliteView({
     try {
       const text = await file.text();
       const imported = parseBoundaryFile(text, file.name);
-      if (countBoundaryPoints(imported) > 5000) {
-        throw new Error("This boundary has more than 5,000 points. Simplify it before importing.");
-      }
       setGeometry(imported);
       setCoordinateText(geometryToCoordinateText(imported));
       setFileName(file.name);
@@ -338,7 +450,9 @@ export default function SatelliteView({
       setImageryUrl(null);
       setImageryError(null);
     } catch (error) {
-      setBoundaryError(error instanceof Error ? error.message : "The boundary file could not be imported.");
+      setBoundaryError(
+        error instanceof Error ? error.message : "The boundary file could not be imported.",
+      );
     }
   };
 
@@ -352,45 +466,77 @@ export default function SatelliteView({
       setImageryUrl(null);
       setImageryError(null);
     } catch (error) {
-      setBoundaryError(error instanceof Error ? error.message : "Coordinates could not be used.");
-    }
-  };
-
-  const handleSaveBoundary = () => {
-    if (!geometry) return;
-    try {
-      localStorage.setItem(
-        storageKey,
-        JSON.stringify({ geometry, filename: fileName || "Farm boundary" }),
+      setBoundaryError(
+        error instanceof Error ? error.message : "Coordinates could not be used.",
       );
-      setBoundarySaved(true);
-      setBoundaryError(null);
-    } catch {
-      setBoundaryError("Could not save this boundary in the browser. Try a smaller GeoJSON/KML file.");
     }
   };
 
-  const handleRemoveBoundary = () => {
+  const handleSaveBoundary = async () => {
+    if (!geometry || isSavingBoundary) return;
+    setIsSavingBoundary(true);
+    setBoundaryError(null);
+
     try {
-      localStorage.removeItem(storageKey);
-    } catch {
-      // The boundary is still cleared from the current screen.
+      const response = await apiFetch(
+        "/api/satellite/boundaries/" + encodeURIComponent(farmId),
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ geometry }),
+        },
+      );
+      if (!response.ok) {
+        const payload = (await response.json().catch(() => ({}))) as { error?: string };
+        throw new Error(payload.error || "Could not save the farm boundary.");
+      }
+      setBoundarySaved(true);
+      setFileName("Saved to your SENSOTECH account");
+    } catch (error) {
+      setBoundarySaved(false);
+      setBoundaryError(
+        error instanceof Error ? error.message : "Could not save the farm boundary.",
+      );
+    } finally {
+      setIsSavingBoundary(false);
     }
-    setGeometry(null);
-    setCoordinateText("");
-    setFileName("");
-    setBoundarySaved(false);
-    setImageryUrl(null);
-    setImageryError(null);
+  };
+
+  const handleRemoveBoundary = async () => {
+    if (isDeletingBoundary) return;
+    setIsDeletingBoundary(true);
+    setBoundaryError(null);
+    try {
+      const response = await apiFetch(
+        "/api/satellite/boundaries/" + encodeURIComponent(farmId),
+        { method: "DELETE" },
+      );
+      if (!response.ok) {
+        const payload = (await response.json().catch(() => ({}))) as { error?: string };
+        throw new Error(payload.error || "Could not remove the saved farm boundary.");
+      }
+      setGeometry(null);
+      setCoordinateText("");
+      setFileName("");
+      setBoundarySaved(false);
+      setImageryUrl(null);
+      setImageryError(null);
+    } catch (error) {
+      setBoundaryError(
+        error instanceof Error ? error.message : "Could not remove the saved farm boundary.",
+      );
+    } finally {
+      setIsDeletingBoundary(false);
+    }
   };
 
   const handleGenerateImagery = async () => {
-    if (!geometry) return;
+    if (!geometry || !boundarySaved) return;
     setIsLoadingImage(true);
     setImageryError(null);
 
     try {
-      const response = await apiFetch("/satellite/preview", {
+      const response = await apiFetch("/api/satellite/preview", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -407,26 +553,35 @@ export default function SatelliteView({
       }
 
       const contentType = response.headers.get("content-type") || "";
-      if (!contentType.includes("image/")) {
-        throw new Error("Satellite service returned an unexpected file type.");
+      if (!contentType.toLowerCase().includes("image/png")) {
+        throw new Error("Satellite service returned an unexpected image format.");
       }
 
       const blob = await response.blob();
       if (!blob.size) throw new Error("Satellite service returned an empty image.");
 
-      const nextUrl = URL.createObjectURL(blob);
-      setImageryUrl(nextUrl);
+      setImageryUrl(URL.createObjectURL(blob));
       setImageryRange(dateFrom + " to " + dateTo);
-      setImagerySource(response.headers.get("x-satellite-source") || "Copernicus Sentinel-2 L2A");
+      setImagerySource(
+        response.headers.get("x-satellite-source") || "Copernicus Sentinel-2 L2A",
+      );
     } catch (error) {
-      setImageryError(error instanceof Error ? error.message : "Satellite imagery is unavailable.");
+      setImageryError(
+        error instanceof Error ? error.message : "Satellite imagery is unavailable.",
+      );
     } finally {
       setIsLoadingImage(false);
     }
   };
 
   const outlinePoints = geometry ? getOutlinePoints(geometry) : [];
-  const boundaryPointCount = geometry ? countBoundaryPoints(geometry) : 0;
+  const boundaryPointCount = geometry ? geometryPointCount(geometry) : 0;
+  const imageryCanBeGenerated =
+    Boolean(geometry && boundarySaved) &&
+    providerStatus === "connected" &&
+    !isLoadingBoundary &&
+    !isLoadingImage &&
+    Boolean(dateFrom && dateTo);
 
   return (
     <main
@@ -587,10 +742,11 @@ export default function SatelliteView({
                 {geometry && (
                   <button
                     type="button"
-                    onClick={handleRemoveBoundary}
-                    className="flex items-center gap-1 rounded-lg px-2 py-2 text-xs text-red-200/70 hover:bg-red-400/10"
+                    onClick={() => void handleRemoveBoundary()}
+                    disabled={isDeletingBoundary || isLoadingBoundary}
+                    className="flex items-center gap-1 rounded-lg px-2 py-2 text-xs text-red-200/70 hover:bg-red-400/10 disabled:opacity-40"
                   >
-                    <Trash2 size={14} />
+                    {isDeletingBoundary ? <RefreshCw size={14} className="animate-spin" /> : <Trash2 size={14} />}
                     Clear
                   </button>
                 )}
@@ -602,7 +758,7 @@ export default function SatelliteView({
               >
                 <Upload size={22} className="mb-2 text-green-300" />
                 <span className="text-sm font-semibold text-white">Upload KML or GeoJSON boundary</span>
-                <span className="mt-1 text-xs text-white/45">.kml, .geojson or .json · Polygon / MultiPolygon</span>
+                <span className="mt-1 text-xs text-white/45">.kml, .geojson or .json · Polygon / MultiPolygon · up to 200 points</span>
                 <input
                   type="file"
                   accept=".kml,.geojson,.json,application/geo+json,application/json"
@@ -630,7 +786,7 @@ export default function SatelliteView({
                   setCoordinateText(event.target.value);
                   setBoundarySaved(false);
                 }}
-                placeholder={"Latitude, longitude — one corner per line\n19.0760, 72.8777\n19.0765, 72.8782\n19.0758, 72.8788"}
+                placeholder={"Latitude, longitude — one corner per line\n20.7050, 77.0010\n20.7055, 77.0016\n20.7048, 77.0020"}
                 rows={5}
                 className="w-full resize-y rounded-xl border px-3 py-3 font-mono text-xs text-white outline-none placeholder:text-white/25 focus:border-green-400/60"
                 style={{
@@ -651,6 +807,12 @@ export default function SatelliteView({
                 <p className="mt-3 flex items-start gap-2 text-xs text-red-200">
                   <AlertCircle size={14} className="mt-0.5 shrink-0" />
                   {boundaryError}
+                </p>
+              )}
+
+              {isLoadingBoundary && (
+                <p className="mt-3 flex items-center gap-2 text-xs text-white/50">
+                  <RefreshCw size={13} className="animate-spin" /> Loading your account's saved boundary…
                 </p>
               )}
 
@@ -690,19 +852,20 @@ export default function SatelliteView({
                   <p className="mt-2 break-all text-[10px] text-white/45">{fileName || "GPS boundary"}</p>
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs text-white/50">
-                      {boundarySaved ? "Saved in this browser" : "Not saved yet"}
+                      {boundarySaved ? "Saved securely to your account" : "Not saved yet"}
                     </span>
                     <button
                       type="button"
-                      onClick={handleSaveBoundary}
-                      className="rounded-lg px-3 py-2 text-xs font-bold text-[#041208]"
+                      onClick={() => void handleSaveBoundary()}
+                      disabled={isSavingBoundary || isLoadingBoundary}
+                      className="rounded-lg px-3 py-2 text-xs font-bold text-[#041208] disabled:opacity-50"
                       style={{ background: "linear-gradient(135deg,#4ade80,#86efac)" }}
                     >
-                      {boundarySaved ? "Save again" : "Save boundary"}
+                      {isSavingBoundary ? "Saving…" : boundarySaved ? "Save again" : "Save to account"}
                     </button>
                   </div>
                   <p className="mt-2 text-[10px] leading-relaxed text-white/35">
-                    The boundary is currently stored on this device only. Cloud sync across devices is not connected yet.
+                    Boundary syncs with your SENSOTECH account across signed-in devices. Clerk account metadata has a small storage quota; keep farm outlines simplified.
                   </p>
                 </div>
               )}
@@ -727,7 +890,11 @@ export default function SatelliteView({
               <div className="mt-4 grid grid-cols-2 gap-2">
                 <button
                   type="button"
-                  onClick={() => setLayer("true-color")}
+                  onClick={() => {
+                    setLayer("true-color");
+                    setImageryUrl(null);
+                    setImageryError(null);
+                  }}
                   className="rounded-xl border p-3 text-left transition"
                   style={{
                     borderColor: layer === "true-color" ? "rgba(74,222,128,0.55)" : "rgba(255,255,255,0.1)",
@@ -740,7 +907,11 @@ export default function SatelliteView({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setLayer("ndvi")}
+                  onClick={() => {
+                    setLayer("ndvi");
+                    setImageryUrl(null);
+                    setImageryError(null);
+                  }}
                   className="rounded-xl border p-3 text-left transition"
                   style={{
                     borderColor: layer === "ndvi" ? "rgba(74,222,128,0.55)" : "rgba(255,255,255,0.1)",
@@ -760,7 +931,11 @@ export default function SatelliteView({
                     type="date"
                     value={dateFrom}
                     max={dateTo}
-                    onChange={(event) => setDateFrom(event.target.value)}
+                    onChange={(event) => {
+                      setDateFrom(event.target.value);
+                      setImageryUrl(null);
+                      setImageryError(null);
+                    }}
                     className="mt-1 w-full rounded-lg border px-2 py-2 text-xs text-white"
                     style={{ colorScheme: "dark", background: "rgba(0,0,0,0.24)", borderColor: "rgba(255,255,255,0.12)" }}
                   />
@@ -772,7 +947,11 @@ export default function SatelliteView({
                     value={dateTo}
                     min={dateFrom}
                     max={localDateValue(today)}
-                    onChange={(event) => setDateTo(event.target.value)}
+                    onChange={(event) => {
+                      setDateTo(event.target.value);
+                      setImageryUrl(null);
+                      setImageryError(null);
+                    }}
                     className="mt-1 w-full rounded-lg border px-2 py-2 text-xs text-white"
                     style={{ colorScheme: "dark", background: "rgba(0,0,0,0.24)", borderColor: "rgba(255,255,255,0.12)" }}
                   />
@@ -782,7 +961,7 @@ export default function SatelliteView({
               <button
                 type="button"
                 onClick={() => void handleGenerateImagery()}
-                disabled={!geometry || providerStatus !== "connected" || isLoadingImage || !dateFrom || !dateTo}
+                disabled={!imageryCanBeGenerated}
                 className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-black transition disabled:cursor-not-allowed disabled:opacity-35"
                 style={{ background: "linear-gradient(135deg,#16a34a,#4ade80)", color: "#031207" }}
               >
@@ -792,6 +971,9 @@ export default function SatelliteView({
 
               {!geometry && (
                 <p className="mt-2 text-xs text-amber-100/60">Add and save this farm's boundary to enable satellite processing.</p>
+              )}
+              {geometry && !boundarySaved && (
+                <p className="mt-2 text-xs text-amber-100/60">Save this boundary to your SENSOTECH account before generating imagery.</p>
               )}
               {providerStatus === "unavailable" && (
                 <p className="mt-2 text-xs text-amber-100/60">The satellite API status could not be checked. Verify the Render API service is online.</p>
@@ -824,8 +1006,19 @@ export default function SatelliteView({
               {layer === "ndvi" && (
                 <div className="mt-3 rounded-lg p-3" style={{ background: "rgba(74,222,128,0.05)" }}>
                   <p className="text-xs font-semibold text-green-100">How to read NDVI</p>
-                  <p className="mt-1 text-[10px] leading-relaxed text-white/50">
-                    NDVI indicates vegetation greenness, not a direct measurement of nutrients, disease, or yield. Cloud and shadow masking can leave transparent areas.
+                  <div className="mt-2 flex h-2 overflow-hidden rounded-full">
+                    <div className="flex-1 bg-red-500" />
+                    <div className="flex-1 bg-orange-400" />
+                    <div className="flex-1 bg-yellow-300" />
+                    <div className="flex-1 bg-lime-400" />
+                    <div className="flex-1 bg-green-500" />
+                  </div>
+                  <div className="mt-1 flex justify-between text-[9px] text-white/45">
+                    <span>Low greenness</span>
+                    <span>High greenness</span>
+                  </div>
+                  <p className="mt-2 text-[10px] leading-relaxed text-white/50">
+                    NDVI indicates vegetation greenness, not a direct measurement of nutrients, disease, or yield. Clouds and shadows are masked.
                   </p>
                 </div>
               )}
@@ -833,7 +1026,7 @@ export default function SatelliteView({
           </div>
 
           <p className="text-center text-[10px] text-white/30">
-            Satellite observations depend on acquisition availability and cloud cover. Do not treat an image date range as a guaranteed capture date.
+            Contains modified Copernicus Sentinel data. Image availability depends on acquisition dates and cloud cover; the selected period is not a guaranteed capture date.
           </p>
         </div>
       </div>
