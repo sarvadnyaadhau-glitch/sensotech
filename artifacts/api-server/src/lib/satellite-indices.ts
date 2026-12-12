@@ -5,7 +5,8 @@ export type SatelliteLayerPalette =
   | "water"
   | "soil"
   | "surface"
-  | "burn";
+  | "burn"
+  | "snow";
 
 interface SatelliteIndexConfig {
   bands: string[];
@@ -23,10 +24,20 @@ const PALETTES: Record<SatelliteLayerPalette, number[][]> = {
   water: [[150, 92, 54], [226, 211, 156], [124, 188, 190], [48, 132, 190], [8, 54, 140]],
   soil: [[28, 94, 148], [122, 174, 174], [230, 218, 172], [178, 120, 62], [100, 55, 28]],
   surface: [[25, 78, 145], [98, 154, 188], [220, 220, 205], [206, 122, 108], [132, 44, 58]],
-  burn: [[25, 95, 148], [105, 174, 180], [238, 217, 150], [190, 103, 48], [94, 35, 32]],
+  burn: [[156, 34, 42], [225, 112, 54], [247, 218, 82], [132, 190, 80], [20, 112, 58]],
+  snow: [[92, 64, 48], [174, 128, 82], [220, 218, 198], [185, 220, 235], [68, 132, 205]],
 };
 
-const INDEX_CONFIGS: Record<string, SatelliteIndexConfig> = {
+const INDEX_LAYER_IDS = [
+  "ndvi", "gndvi", "ndre", "ndre2", "ndre3", "evi", "evi2", "savi",
+  "osavi", "msavi", "reci", "ci-green", "mtci", "mcari", "tcari", "nirv",
+  "arvi", "vari", "sipi", "dvi", "rvi", "ndmi", "msi", "ndwi", "mndwi",
+  "bsi", "ndbi", "nbr", "nbr2", "ndsi",
+] as const;
+
+type SatelliteIndexId = (typeof INDEX_LAYER_IDS)[number];
+
+const INDEX_CONFIGS: Record<SatelliteIndexId, SatelliteIndexConfig> = {
   ndvi: { bands: ["B04", "B08"], expression: "safeRatio(sample.B08 - sample.B04, sample.B08 + sample.B04)", min: -0.2, max: 0.9, palette: "vegetation" },
   gndvi: { bands: ["B03", "B08"], expression: "safeRatio(sample.B08 - sample.B03, sample.B08 + sample.B03)", min: -0.2, max: 0.9, palette: "vegetation" },
   ndre: { bands: ["B05", "B08"], expression: "safeRatio(sample.B08 - sample.B05, sample.B08 + sample.B05)", min: -0.2, max: 0.7, palette: "vegetation" },
@@ -56,12 +67,15 @@ const INDEX_CONFIGS: Record<string, SatelliteIndexConfig> = {
   ndbi: { bands: ["B08", "B11"], expression: "safeRatio(sample.B11 - sample.B08, sample.B11 + sample.B08)", min: -0.8, max: 0.8, palette: "surface" },
   nbr: { bands: ["B08", "B12"], expression: "safeRatio(sample.B08 - sample.B12, sample.B08 + sample.B12)", min: -0.8, max: 0.8, palette: "burn" },
   nbr2: { bands: ["B11", "B12"], expression: "safeRatio(sample.B11 - sample.B12, sample.B11 + sample.B12)", min: -0.8, max: 0.8, palette: "burn" },
-  ndsi: { bands: ["B03", "B11"], expression: "safeRatio(sample.B03 - sample.B11, sample.B03 + sample.B11)", min: -0.8, max: 0.8, palette: "water", maskSnow: false },
+  ndsi: { bands: ["B03", "B11"], expression: "safeRatio(sample.B03 - sample.B11, sample.B03 + sample.B11)", min: -0.8, max: 0.8, palette: "snow", maskSnow: false },
 };
 
 export const SATELLITE_LAYER_IDS = [
-  "true-color", "false-color", "swir-composite", "red-edge-composite",
-  ...Object.keys(INDEX_CONFIGS),
+  "true-color",
+  "false-color",
+  "swir-composite",
+  "red-edge-composite",
+  ...INDEX_LAYER_IDS,
 ] as const;
 
 export type SatelliteLayer = (typeof SATELLITE_LAYER_IDS)[number];
