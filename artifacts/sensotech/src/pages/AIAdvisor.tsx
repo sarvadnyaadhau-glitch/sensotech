@@ -59,7 +59,7 @@ export default function AIAdvisor({
   } | null>(null);
   const [planning, setPlanning] = useState(false);
   const [planError, setPlanError] = useState("");
-  const [planSources, setPlanSources] = useState<{ sensorFresh: boolean; weatherAvailable: boolean; satelliteAvailable: boolean } | null>(null);
+  const [planSources, setPlanSources] = useState<{ sensorFresh: boolean; weatherAvailable: boolean; satelliteAvailable: boolean; fallback?: boolean } | null>(null);
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState("");
   const [error, setError] = useState("");
@@ -331,7 +331,7 @@ export default function AIAdvisor({
               <h2 className="text-lg font-black">{lang === "hi" ? "आपके खेत के लिए AI सुझाव" : lang === "mr" ? "तुमच्या शेतासाठी AI सूचना" : "AI recommendations for your farm"}</h2>
               <p className="mt-1 text-xs text-white/50">{recommendationSummary}</p>
             </div>
-            <span className="shrink-0 rounded-full border border-green-700/40 bg-green-900/20 px-2.5 py-1 text-[10px] text-green-200">{actionPlan ? "SENSOTECH AI" : planning ? (lang === "hi" ? "तैयार हो रहा है" : lang === "mr" ? "तयार होत आहे" : "Preparing") : (lang === "hi" ? "प्राथमिक जांच" : lang === "mr" ? "प्राथमिक तपासणी" : "Basic checks")}</span>
+            <span className={`shrink-0 rounded-full border px-2.5 py-1 text-[10px] ${planSources?.fallback ? "border-amber-500/40 bg-amber-500/10 text-amber-200" : "border-green-700/40 bg-green-900/20 text-green-200"}`}>{actionPlan ? planSources?.fallback ? (lang === "hi" ? "सुरक्षित शुरुआती जांच" : lang === "mr" ? "सुरक्षित प्राथमिक तपासणी" : "Basic safety checks") : "SENSOTECH AI" : planning ? (lang === "hi" ? "तैयार हो रहा है" : lang === "mr" ? "तयार होत आहे" : "Preparing") : (lang === "hi" ? "प्राथमिक जांच" : lang === "mr" ? "प्राथमिक तपासणी" : "Basic checks")}</span>
           </div>
           <div className="grid gap-3">
             {recommendationCards.map(({ id, icon, color, label, card }) => (
