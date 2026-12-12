@@ -50,7 +50,12 @@ const clerkPubKey = publishableKeyFromHost(
 );
 const clerkProxyUrl = import.meta.env.VITE_CLERK_PROXY_URL;
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
-const ADMIN_EMAIL = "vanshalmadhau@gmail.com";
+// Verified project-owner emails. Keep all owner aliases here so a non-primary
+// but verified owner address does not accidentally hide the private farm cards.
+const OWNER_EMAILS = new Set([
+  "sarvadnyaadhau@gmail.com",
+  "vanshalmadhau@gmail.com",
+]);
 const AKOLA_WEATHER_LOCATION = "Akola, Maharashtra, India";
 
 if (!clerkPubKey) {
@@ -187,7 +192,10 @@ function AuthenticatedApp() {
   const [lang, setLang] = useState<Language>("en");
   const [profile, setProfile] = useState<Profile>(initialProfile);
   const isAdmin =
-    user?.primaryEmailAddress?.emailAddress.toLowerCase() === ADMIN_EMAIL;
+    user?.emailAddresses.some((address) => {
+      const email = address.emailAddress.trim().toLowerCase();
+      return OWNER_EMAILS.has(email) && address.verification?.status === "verified";
+    }) ?? false;
   const defaultFarmId = isAdmin ? "mauli" : "mauli-training";
   const [activeFarm, setActiveFarm] = useState<string>("");
   const [activeNav, setActiveNav] = useState<NavTab>("home");
