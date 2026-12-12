@@ -13,6 +13,7 @@ interface FarmDashboardProps {
   onVoiceAI: () => void;
   lang: Language;
   currentFarmName: string;
+  allowLegacyMauliFeed: boolean;
   onMenuNavigate: (destination: SidebarDestination) => void;
 }
 
@@ -185,7 +186,7 @@ export default function FarmDashboard({
   currentFarmName,
   onMenuNavigate,
 }: FarmDashboardProps) {
-  const sensor = useSensorData(farmId);
+  const sensor = useSensorData(farmId, allowLegacyMauliFeed);
   const { data: sensorData } = sensor;
   const [weatherDays, setWeatherDays] = useState<WeatherDay[]>([]);
   const [weatherLoading, setWeatherLoading] = useState(true);
