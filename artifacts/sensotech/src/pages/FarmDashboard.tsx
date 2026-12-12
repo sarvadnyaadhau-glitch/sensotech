@@ -532,7 +532,7 @@ export default function FarmDashboard({
           {/* Pump Control */}
           <div className="mb-5">
             <h2 className="text-white font-bold text-base mb-3">
-              {t(lang, "pumpControl")}
+              {lang === "hi" ? "पंप की स्थिति" : lang === "mr" ? "पंपाची स्थिती" : "Pump status"}
             </h2>
             <div
               className="rounded-2xl p-4"
@@ -544,7 +544,7 @@ export default function FarmDashboard({
               <div className="flex items-center justify-between mb-3">
                 <div>
                   <p className="text-white font-bold">
-                    {t(lang, "pumpAutoOnOff")}
+                    {lang === "hi" ? "पंप कनेक्शन" : lang === "mr" ? "पंप कनेक्शन" : "Pump connection"}
                   </p>
                   <p className="text-white/50 text-xs mt-0.5">
                     {lang === "hi" ? "पंप कंट्रोल अभी कनेक्ट नहीं है" : lang === "mr" ? "पंप नियंत्रण अजून जोडलेले नाही" : "Pump control is not connected"}
