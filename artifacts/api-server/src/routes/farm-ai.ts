@@ -5,7 +5,10 @@ import { ai, isAIConfigured } from "@workspace/integrations-gemini-ai";
 const router = Router();
 const SATELLITE_CONTEXT_KEY = "sensotechSatelliteAdvisorContextV1";
 const MAX_CONTEXT_AGE_DAYS = 30;
-const LEGACY_MAULI_OWNER_EMAIL = "vanshalmadhau@gmail.com";
+const OWNER_EMAILS = new Set([
+  "sarvadnyaadhau@gmail.com",
+  "vanshalmadhau@gmail.com",
+]);
 const KNOWN_FARM_IDS = new Set(["mauli", "sarvadnya", "kranti", "mauli-training"]);
 
 type LanguageCode = "en" | "hi" | "mr";
@@ -40,11 +43,10 @@ async function canAccessFarm(userId: string, farmId: string): Promise<boolean> {
   if (!KNOWN_FARM_IDS.has(farmId)) return false;
   if (farmId === "mauli-training") return true;
   const user = await clerkClient.users.getUser(userId);
-  const primaryEmail =
-    user.primaryEmailAddress?.emailAddress ??
-    user.emailAddresses.find((item) => item.id === user.primaryEmailAddressId)?.emailAddress ??
-    "";
-  return primaryEmail.toLowerCase() === LEGACY_MAULI_OWNER_EMAIL;
+  return user.emailAddresses.some((address) => {
+    const email = address.emailAddress.trim().toLowerCase();
+    return OWNER_EMAILS.has(email) && address.verification?.status === "verified";
+  });
 }
 
 function displayReading(value: unknown): string {
