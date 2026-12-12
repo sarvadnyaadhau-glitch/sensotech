@@ -5,6 +5,8 @@ import { ai, isAIConfigured } from "@workspace/integrations-gemini-ai";
 const router = Router();
 const SATELLITE_CONTEXT_KEY = "sensotechSatelliteAdvisorContextV1";
 const MAX_CONTEXT_AGE_DAYS = 30;
+const LEGACY_MAULI_OWNER_EMAIL = "vanshalmadhau@gmail.com";
+const KNOWN_FARM_IDS = new Set(["mauli", "sarvadnya", "kranti", "mauli-training"]);
 
 type LanguageCode = "en" | "hi" | "mr";
 type SensorStatus = { status?: string; isFresh?: boolean; lastUpdatedAt?: string | null };
@@ -16,6 +18,17 @@ type FarmAction = {
   reason: string;
 };
 type FarmActionPlan = { summary: string; actions: FarmAction[]; important: string };
+
+async function canAccessFarm(userId: string, farmId: string): Promise<boolean> {
+  if (!KNOWN_FARM_IDS.has(farmId)) return false;
+  if (farmId !== "mauli") return true;
+  const user = await clerkClient.users.getUser(userId);
+  const primaryEmail =
+    user.primaryEmailAddress?.emailAddress ??
+    user.emailAddresses.find((item) => item.id === user.primaryEmailAddressId)?.emailAddress ??
+    "";
+  return primaryEmail.toLowerCase() === LEGACY_MAULI_OWNER_EMAIL;
+}
 
 function displayReading(value: unknown): string {
   if (value === null || value === undefined || value === "") return "not available";
@@ -148,14 +161,23 @@ async function getWeatherContext(location: string): Promise<{ summary: string; a
 }
 
 function buildFarmContext(input: Record<string, unknown>) {
-  const sensorData =
+  const requestedSensorData =
     input.sensorData && typeof input.sensorData === "object" && !Array.isArray(input.sensorData)
       ? (input.sensorData as Record<string, unknown>)
       : {};
+  // Only the account owner may use the legacy global /sensorData feed.
+  // Demo and training farms must not inherit or accept readings from another farm.
+  const sensorData = cleanText(input.farmId, 80) === "mauli"
+    ? requestedSensorData
+    : {
+        moisture: null, ph: null, nitrogen: null, phosphorus: null,
+        potassium: null, ec: null, temperature: null,
+        crop: requestedSensorData.crop ?? null,
+      };
   const sensorStatus = (input.sensorStatus && typeof input.sensorStatus === "object"
     ? input.sensorStatus
     : {}) as SensorStatus;
-  const fresh = isFresh(sensorStatus);
+  const fresh = cleanText(input.farmId, 80) === "mauli" && isFresh(sensorStatus);
   const farmId = cleanText(input.farmId, 80);
   return {
     farmId,
@@ -279,6 +301,18 @@ router.post("/ask", async (req, res) => {
     res.status(400).json({ error: "Farm sensor information is missing." });
     return;
   }
+  const farmId = cleanText(input.farmId, 80);
+  try {
+    if (!(await canAccessFarm(userId, farmId))) {
+      res.status(KNOWN_FARM_IDS.has(farmId) ? 403 : 400).json({
+        error: KNOWN_FARM_IDS.has(farmId) ? "This farm is not assigned to your account." : "Unknown farm.",
+      });
+      return;
+    }
+  } catch {
+    res.status(502).json({ error: "Could not verify farm access. Please retry." });
+    return;
+  }
   if (!isAIConfigured()) {
     res.status(503).json({ error: "Farm AI is not configured on the API server." });
     return;
@@ -361,6 +395,13 @@ router.post("/action-plan", async (req, res) => {
     return;
   }
   try {
+    if (!(await canAccessFarm(userId, cleanText(input.farmId, 80)))) {
+      const known = KNOWN_FARM_IDS.has(cleanText(input.farmId, 80));
+      res.status(known ? 403 : 400).json({
+        error: known ? "This farm is not assigned to your account." : "Unknown farm.",
+      });
+      return;
+    }
     const context = buildFarmContext(input);
     const result = await createActionPlan(context, input.language, userId);
     res.json({
