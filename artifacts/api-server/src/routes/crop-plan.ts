@@ -277,6 +277,12 @@ function validateScreeningData(sensorData: unknown): string | null {
     return "Sensor readings are missing. Refresh the sensor before crop screening.";
   }
   const values = sensorData as Record<string, unknown>;
+  if (values.ph === null || values.ph === undefined || values.ph === "") {
+    return "A current pH reading is required.";
+  }
+  if (values.moisture === null || values.moisture === undefined || values.moisture === "") {
+    return "A current moisture reading is required.";
+  }
   const ph = Number(values.ph);
   const moisture = Number(values.moisture);
   if (!Number.isFinite(ph) || ph < 0 || ph > 14) {
@@ -293,7 +299,7 @@ function recommendCrops(sensorData: any): string[] {
   const ph = Number(sensorData.ph);
   const crops: string[] = [];
 
-  // Cotton: pH 6.0-8.0, moderate moisture, needs NPK
+  // Broad pH and moisture filter only; NPK, season, soil texture and water access are not evaluated.
   if (ph >= 6.0 && ph <= 8.0 && moisture >= 40 && moisture <= 70) {
     crops.push("Cotton");
   }
