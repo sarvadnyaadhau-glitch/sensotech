@@ -68,5 +68,8 @@ jobs:
       - name: Test Sentinel-2 layer and index generation
         run: node --experimental-strip-types --test artifacts/api-server/src/lib/satellite-indices.test.mjs
 
+      - name: Test Sentinel-1 SAR layer generation
+        run: node --experimental-strip-types --test artifacts/api-server/src/lib/satellite-sar.test.mjs
+
       - name: Run typecheck and production builds
         run: pnpm run build

@@ -68,6 +68,15 @@ const SATELLITE_LAYER_GROUPS = [
   { title: "Moisture & water", layers: SATELLITE_LAYERS.filter((item) => item.group === "Moisture & water") },
   { title: "Surface & environment", layers: SATELLITE_LAYERS.filter((item) => item.group === "Surface & environment") },
 ] as const;
+
+const SENTINEL1_LAYERS = [
+  { id: "vv-backscatter", label: "VV backscatter", description: "Radar return · VV polarization", note: "VV gamma-nought terrain-corrected radar backscatter in dB. It responds to surface roughness, geometry and vegetation structure; it is not a direct soil-moisture or nutrient measurement." },
+  { id: "vh-backscatter", label: "VH backscatter", description: "Radar return · VH polarization", note: "VH cross-polarized backscatter in dB. It can help compare vegetation structure and canopy changes, but depends on crop, biomass, incidence angle and field conditions." },
+  { id: "vv-vh-composite", label: "VV + VH composite", description: "Dual-polarization radar view", note: "RGB visualization combining VV, VH and their dB difference. Use it to inspect relative radar-response patterns, not as a direct crop-health score." },
+  { id: "vv-vh-ratio", label: "VV / VH ratio", description: "Polarization contrast", note: "The dB difference between VV and VH backscatter. It is a relative radar feature affected by crop structure, soil roughness, moisture, geometry and acquisition conditions." },
+] as const;
+
+type Sentinel1Layer = (typeof SENTINEL1_LAYERS)[number]["id"];
 type ProviderStatus = "checking" | "connected" | "needs-credentials" | "unavailable";
 
 interface SatelliteViewProps {
@@ -392,6 +401,8 @@ export default function SatelliteView({
   const [isDeletingBoundary, setIsDeletingBoundary] = useState(false);
   const [providerStatus, setProviderStatus] = useState<ProviderStatus>("checking");
   const [providerMessage, setProviderMessage] = useState("");
+  const [satelliteMode, setSatelliteMode] = useState<"sentinel-2" | "sentinel-1">("sentinel-2");
+  const [sentinel1Layer, setSentinel1Layer] = useState<Sentinel1Layer>("vv-backscatter");
   const [layer, setLayer] = useState<SatelliteLayer>("true-color");
   const [dateFrom, setDateFrom] = useState(localDateValue(thirtyDaysAgo));
   const [dateTo, setDateTo] = useState(localDateValue(today));
@@ -634,7 +645,53 @@ export default function SatelliteView({
     }
   };
 
+  const handleGenerateSentinel1Imagery = async () => {
+    if (!geometry || !boundarySaved) return;
+    setIsLoadingImage(true);
+    setImageryError(null);
+
+    try {
+      const response = await apiFetch("/api/satellite/sentinel-1/preview", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          geometry,
+          layer: sentinel1Layer,
+          from: dateFrom,
+          to: dateTo,
+        }),
+      });
+
+      if (!response.ok) {
+        const payload = (await response.json().catch(() => ({}))) as { error?: string };
+        throw new Error(payload.error || "Sentinel-1 radar imagery could not be generated.");
+      }
+
+      const contentType = response.headers.get("content-type") || "";
+      if (!contentType.toLowerCase().includes("image/png")) {
+        throw new Error("Sentinel-1 service returned an unexpected image format.");
+      }
+
+      const blob = await response.blob();
+      if (!blob.size) throw new Error("Sentinel-1 service returned an empty image.");
+
+      setImageryUrl(URL.createObjectURL(blob));
+      setImageryRange(dateFrom + " to " + dateTo);
+      setImagerySource(
+        response.headers.get("x-satellite-source") || "Copernicus Sentinel-1 GRD",
+      );
+    } catch (error) {
+      setImageryError(
+        error instanceof Error ? error.message : "Sentinel-1 radar imagery is unavailable.",
+      );
+    } finally {
+      setIsLoadingImage(false);
+    }
+  };
+
   const selectedLayer = SATELLITE_LAYERS.find((item) => item.id === layer) ?? SATELLITE_LAYERS[0];
+  const selectedSentinel1Layer =
+    SENTINEL1_LAYERS.find((item) => item.id === sentinel1Layer) ?? SENTINEL1_LAYERS[0];
   const outlinePoints = geometry ? getOutlinePoints(geometry) : [];
   const boundaryPointCount = geometry ? geometryPointCount(geometry) : 0;
   const imageryCanBeGenerated =
@@ -701,9 +758,9 @@ export default function SatelliteView({
                   <Satellite size={18} />
                   <span className="text-xs font-bold uppercase tracking-[0.16em]">Satellite data connection</span>
                 </div>
-                <h2 className="text-lg font-bold text-white">Copernicus Sentinel-2</h2>
+                <h2 className="text-lg font-bold text-white">Copernicus Sentinel-2 + Sentinel-1</h2>
                 <p className="mt-1 max-w-2xl text-sm text-white/55">
-                  True-colour and false-colour imagery plus crop, canopy-moisture, water and surface analysis layers for the selected farm boundary.
+                  Sentinel-2 optical crop indices and Sentinel-1 all-weather radar backscatter views for the selected farm boundary.
                 </p>
               </div>
               <div
@@ -946,9 +1003,47 @@ export default function SatelliteView({
               </div>
               <h2 className="text-lg font-bold text-white">Generate a real satellite view</h2>
               <p className="mt-1 text-sm text-white/55">
-                Select a layer and date range. The service searches Sentinel-2 L2A scenes and mosaics the least-cloudy available data in that period.
+                Choose an optical Sentinel-2 layer or a radar Sentinel-1 product, then select a date range. Each satellite uses its own processing pipeline.
               </p>
 
+              <div className="mt-4 grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSatelliteMode("sentinel-2");
+                    setImageryUrl(null);
+                    setImageryError(null);
+                  }}
+                  aria-pressed={satelliteMode === "sentinel-2"}
+                  className="rounded-xl border px-3 py-3 text-xs font-bold transition"
+                  style={{
+                    borderColor: satelliteMode === "sentinel-2" ? "rgba(74,222,128,0.65)" : "rgba(255,255,255,0.12)",
+                    background: satelliteMode === "sentinel-2" ? "rgba(74,222,128,0.12)" : "rgba(0,0,0,0.18)",
+                    color: satelliteMode === "sentinel-2" ? "#bbf7d0" : "rgba(255,255,255,0.62)",
+                  }}
+                >
+                  Sentinel-2 · Optical
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSatelliteMode("sentinel-1");
+                    setImageryUrl(null);
+                    setImageryError(null);
+                  }}
+                  aria-pressed={satelliteMode === "sentinel-1"}
+                  className="rounded-xl border px-3 py-3 text-xs font-bold transition"
+                  style={{
+                    borderColor: satelliteMode === "sentinel-1" ? "rgba(74,222,128,0.65)" : "rgba(255,255,255,0.12)",
+                    background: satelliteMode === "sentinel-1" ? "rgba(74,222,128,0.12)" : "rgba(0,0,0,0.18)",
+                    color: satelliteMode === "sentinel-1" ? "#bbf7d0" : "rgba(255,255,255,0.62)",
+                  }}
+                >
+                  Sentinel-1 · Radar
+                </button>
+              </div>
+
+{satelliteMode === "sentinel-2" ? (
               <div className="mt-4 space-y-4">
                 {SATELLITE_LAYER_GROUPS.map((group) => (
                   <div key={group.title}>
@@ -983,9 +1078,42 @@ export default function SatelliteView({
                 ))}
               </div>
 
+
+) : (
+  <div className="mt-4 space-y-3">
+    <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-green-200/65">Sentinel-1 radar products</p>
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-2">
+      {SENTINEL1_LAYERS.map((option) => {
+        const active = sentinel1Layer === option.id;
+        return (
+          <button
+            key={option.id}
+            type="button"
+            onClick={() => {
+              setSentinel1Layer(option.id);
+              setImageryUrl(null);
+              setImageryError(null);
+            }}
+            aria-pressed={active}
+            title={option.note}
+            className="rounded-xl border p-3 text-left transition"
+            style={{
+              borderColor: active ? "rgba(74,222,128,0.6)" : "rgba(255,255,255,0.1)",
+              background: active ? "rgba(74,222,128,0.1)" : "rgba(0,0,0,0.18)",
+            }}
+          >
+            <span className="block text-xs font-bold text-white">{option.label}</span>
+            <span className="mt-1 block text-[10px] leading-relaxed text-white/45">{option.description}</span>
+          </button>
+        );
+      })}
+    </div>
+  </div>
+)}
+
               <div className="mt-3 rounded-lg border p-3" style={{ borderColor: "rgba(74,222,128,0.16)", background: "rgba(74,222,128,0.04)" }}>
-                <p className="text-xs font-semibold text-green-100">About {selectedLayer.label}</p>
-                <p className="mt-1 text-[10px] leading-relaxed text-white/55">{selectedLayer.note}</p>
+                <p className="text-xs font-semibold text-green-100">About {satelliteMode === "sentinel-2" ? selectedLayer.label : selectedSentinel1Layer.label}</p>
+                <p className="mt-1 text-[10px] leading-relaxed text-white/55">{satelliteMode === "sentinel-2" ? selectedLayer.note : selectedSentinel1Layer.note}</p>
               </div>
 
               <div className="mt-4 grid grid-cols-2 gap-3">
@@ -1024,7 +1152,7 @@ export default function SatelliteView({
 
               <button
                 type="button"
-                onClick={() => void handleGenerateImagery()}
+                onClick={() => void (satelliteMode === "sentinel-2" ? handleGenerateImagery() : handleGenerateSentinel1Imagery())}
                 disabled={!imageryCanBeGenerated}
                 className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-black transition disabled:cursor-not-allowed disabled:opacity-35"
                 style={{ background: "linear-gradient(135deg,#16a34a,#4ade80)", color: "#031207" }}
@@ -1053,12 +1181,12 @@ export default function SatelliteView({
                 <div className="mt-4 overflow-hidden rounded-xl border" style={{ borderColor: "rgba(74,222,128,0.28)" }}>
                   <img
                     src={imageryUrl}
-                    alt={`${selectedLayer.label} satellite analysis of ${currentFarmName}`}
+                    alt={`${satelliteMode === "sentinel-2" ? selectedLayer.label : selectedSentinel1Layer.label} satellite analysis of ${currentFarmName}`}
                     className="block w-full bg-black object-contain"
                   />
                   <div className="flex flex-wrap items-center justify-between gap-2 p-3" style={{ background: "rgba(0,0,0,0.3)" }}>
                     <div>
-                      <p className="text-xs font-bold text-green-100">{selectedLayer.label + " layer"}</p>
+                      <p className="text-xs font-bold text-green-100">{(satelliteMode === "sentinel-2" ? selectedLayer.label : selectedSentinel1Layer.label) + " layer"}</p>
                       <p className="text-[10px] text-white/45">{imagerySource} · {imageryRange}</p>
                     </div>
                     <span className="rounded-full px-2 py-1 text-[9px] font-semibold text-green-200" style={{ background: "rgba(74,222,128,0.1)" }}>
@@ -1067,7 +1195,7 @@ export default function SatelliteView({
                   </div>
                 </div>
               )}
-              {layer === "ndvi" && (
+              {satelliteMode === "sentinel-2" && layer === "ndvi" && (
                 <div className="mt-3 rounded-lg p-3" style={{ background: "rgba(74,222,128,0.05)" }}>
                   <p className="text-xs font-semibold text-green-100">How to read NDVI</p>
                   <div className="mt-2 flex h-2 overflow-hidden rounded-full">
