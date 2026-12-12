@@ -62,6 +62,33 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/FarmAIResponse"
+  /farm-ai/action-plan:
+    post:
+      operationId: createFarmActionPlan
+      tags: [farm-ai]
+      summary: Create a short evidence-backed farm action plan
+      description: Combines available sensor readings, crop context, a location-based three-day weather forecast, and the authenticated user's saved satellite report for the selected farm. Exact chemical doses and pump commands are not produced.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FarmActionPlanRequest"
+      responses:
+        "200":
+          description: Structured farm action plan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FarmActionPlanResponse"
+        "400":
+          description: Missing farm or sensor context
+        "401":
+          description: Authentication required
+        "403":
+          description: Farm is not assigned to this account
+        "502":
+          description: AI or contextual data service unavailable
 components:
   schemas:
     NewsItem:
@@ -144,6 +171,14 @@ components:
           type:
             - string
             - "null"
+        cropStage:
+          type: string
+        soilType:
+          type: string
+        irrigationMethod:
+          type: string
+        farmLocation:
+          type: string
         sensorStatus:
           type: object
           properties:
@@ -209,3 +244,107 @@ components:
       required:
         - answer
         - confidence
+    FarmActionPlanRequest:
+      type: object
+      properties:
+        farmId:
+          type: string
+        farmName:
+          type: string
+        language:
+          type: string
+          enum: [en, hi, mr]
+        cropType:
+          type: string
+        cropStage:
+          type: string
+        soilType:
+          type: string
+        irrigationMethod:
+          type: string
+        farmLocation:
+          type: string
+        sensorStatus:
+          $ref: "#/components/schemas/FarmAISensorStatus"
+        sensorData:
+          $ref: "#/components/schemas/FarmAISensorData"
+      required: [farmId, language, sensorData]
+    FarmAISensorStatus:
+      type: object
+      properties:
+        status:
+          type: string
+        isFresh:
+          type: boolean
+        lastUpdatedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+    FarmAISensorData:
+      type: object
+      properties:
+        moisture:
+          type: [number, "null"]
+        ph:
+          type: [number, "null"]
+        ec:
+          type: [number, "null"]
+        nitrogen:
+          type: [number, "null"]
+        phosphorus:
+          type: [number, "null"]
+        potassium:
+          type: [number, "null"]
+        temperature:
+          type: [number, "null"]
+        crop:
+          type: [string, "null"]
+        fertilizer:
+          type: [string, "null"]
+    FarmAction:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [do, check, hold]
+        title:
+          type: string
+        timing:
+          type: string
+        action:
+          type: string
+        reason:
+          type: string
+      required: [status, title, timing, action, reason]
+    FarmActionPlan:
+      type: object
+      properties:
+        summary:
+          type: string
+        actions:
+          type: array
+          maxItems: 4
+          items:
+            $ref: "#/components/schemas/FarmAction"
+        important:
+          type: string
+      required: [summary, actions, important]
+    FarmActionPlanResponse:
+      type: object
+      properties:
+        plan:
+          $ref: "#/components/schemas/FarmActionPlan"
+        sources:
+          type: object
+          properties:
+            sensorFresh:
+              type: boolean
+            weatherAvailable:
+              type: boolean
+            satelliteAvailable:
+              type: boolean
+        generatedAt:
+          type: string
+          format: date-time
+      required: [plan, sources, generatedAt]
