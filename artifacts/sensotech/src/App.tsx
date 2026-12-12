@@ -191,12 +191,13 @@ function AuthenticatedApp() {
   const [activeFarm, setActiveFarm] = useState<string>("");
   const [activeNav, setActiveNav] = useState<NavTab>("home");
   const [profileModalRequest, setProfileModalRequest] = useState(false);
+  const selectedFarmId = activeFarm || defaultFarmId;
   const currentFarmName =
-    activeFarm === "sarvadnya"
+    selectedFarmId === "sarvadnya"
       ? "Sarvadnya Farm"
-      : activeFarm === "kranti"
+      : selectedFarmId === "kranti"
         ? "Kranti Farm"
-        : activeFarm === "mauli-training"
+        : selectedFarmId === "mauli-training"
           ? "Mauli Training Farm"
           : "Mauli Farm";
   const isNight = useNightMode();
