@@ -9,7 +9,7 @@ const LEGACY_MAULI_OWNER_EMAIL = "vanshalmadhau@gmail.com";
 const KNOWN_FARM_IDS = new Set(["mauli", "sarvadnya", "kranti", "mauli-training"]);
 
 type LanguageCode = "en" | "hi" | "mr";
-type SensorStatus = { status?: string; isFresh?: boolean; lastUpdatedAt?: string | null };
+type SensorStatus = { status?: string; isFresh?: boolean; isDemoFallback?: boolean; lastUpdatedAt?: string | null };
 type FarmAction = {
   status: "do" | "check" | "hold";
   title: string;
@@ -17,7 +17,24 @@ type FarmAction = {
   action: string;
   reason: string;
 };
-type FarmActionPlan = { summary: string; actions: FarmAction[]; important: string };
+type RecommendationCard = {
+  status: "ready" | "check" | "hold";
+  title: string;
+  recommendation: string;
+  reason: string;
+  nextStep: string;
+};
+type FarmRecommendations = {
+  crop: RecommendationCard;
+  fertilizer: RecommendationCard;
+  watering: RecommendationCard;
+};
+type FarmActionPlan = {
+  summary: string;
+  recommendations: FarmRecommendations;
+  actions: FarmAction[];
+  important: string;
+};
 
 async function canAccessFarm(userId: string, farmId: string): Promise<boolean> {
   if (!KNOWN_FARM_IDS.has(farmId)) return false;
@@ -188,19 +205,21 @@ function buildFarmContext(input: Record<string, unknown>) {
     input.sensorData && typeof input.sensorData === "object" && !Array.isArray(input.sensorData)
       ? (input.sensorData as Record<string, unknown>)
       : {};
-  // Only the account owner may use the legacy global /sensorData feed.
-  // Demo and training farms must not inherit or accept readings from another farm.
-  const sensorData = cleanText(input.farmId, 80) === "mauli"
+  const sensorStatus = (input.sensorStatus && typeof input.sensorStatus === "object"
+    ? input.sensorStatus
+    : {}) as SensorStatus;
+  const farmId = cleanText(input.farmId, 80);
+  // Demo fallback values are strictly for display and must never become AI evidence.
+  // The legacy global Firebase feed is only accepted for Mauli.
+  const canUseSensorValues = farmId === "mauli" && sensorStatus.isDemoFallback !== true;
+  const sensorData = canUseSensorValues
     ? requestedSensorData
     : {
         moisture: null, ph: null, nitrogen: null, phosphorus: null,
         potassium: null, ec: null, temperature: null,
-        crop: requestedSensorData.crop ?? null,
+        crop: null, fertilizer: null,
       };
-  const sensorStatus = (input.sensorStatus && typeof input.sensorStatus === "object"
-    ? input.sensorStatus
-    : {}) as SensorStatus;
-  const fresh = cleanText(input.farmId, 80) === "mauli" && isFresh(sensorStatus);
+  const fresh = canUseSensorValues && isFresh(sensorStatus);
   const farmId = cleanText(input.farmId, 80);
   return {
     farmId,
@@ -230,11 +249,16 @@ async function createActionPlan(context: ReturnType<typeof buildFarmContext>, la
   const systemPrompt = [
     "You are SENSOTECH Farm Intelligence, helping Indian farmers make safe, practical decisions.",
     "Write every field in " + languageName(language) + ". Use very simple words, short sentences, and a farmer-friendly tone.",
-    "Return ONLY valid JSON with exactly this shape: {\"summary\":string,\"actions\":[{\"status\":\"do\"|\"check\"|\"hold\",\"title\":string,\"timing\":string,\"action\":string,\"reason\":string}],\"important\":string}.",
-    "Create at most 4 short actions. Each action field must be one short sentence. No markdown and no extra keys.",
+    "Return ONLY valid JSON with exactly this shape: {\"summary\":string,\"recommendations\":{\"crop\":{\"status\":\"ready\"|\"check\"|\"hold\",\"title\":string,\"recommendation\":string,\"reason\":string,\"nextStep\":string},\"fertilizer\":{\"status\":\"ready\"|\"check\"|\"hold\",\"title\":string,\"recommendation\":string,\"reason\":string,\"nextStep\":string},\"watering\":{\"status\":\"ready\"|\"check\"|\"hold\",\"title\":string,\"recommendation\":string,\"reason\":string,\"nextStep\":string}},\"actions\":[{\"status\":\"do\"|\"check\"|\"hold\",\"title\":string,\"timing\":string,\"action\":string,\"reason\":string}],\"important\":string}.",
+    "Each recommendation card must be brief and understandable to a farmer. Create at most 4 additional short actions. No markdown and no extra keys.",
     "Never invent sensor values, dates, crop stages, rainfall, field observations, or completed work.",
     "Fresh sensor data means only timestamped data verified by the server request and marked recent. If not fresh, do not use readings as current evidence.",
     "The device NPK, pH, EC and moisture readings are uncalibrated field-sensor readings unless a lab comparison/calibration is explicitly supplied. Units and thresholds are not verified.",
+    "Temporary demo fallback values are visual placeholders only; they are excluded from the data supplied to you. Never mention or base advice on them.",
+    "Return exactly three recommendation cards: crop, fertilizer, and watering. Each card has status (ready/check/hold), title, recommendation, reason, and nextStep.",
+    "Crop card: recommend crop candidates only when supplied crop, soil, season/location and water details support a preliminary suggestion. Otherwise say which one or two facts are needed. Never promise yield.",
+    "Fertilizer card: if no laboratory soil test and calibrated crop-specific data are supplied, do not name an exact fertilizer product or dose. State that the fertilizer choice needs a soil test and local crop recommendation; give a practical next step.",
+    "Watering card: use recent device moisture only as an uncalibrated indicator; ask the farmer to check soil at root depth. Do not give a fixed schedule, time, minutes, litres, or pump command.",
     "Never claim an NPK deficiency from raw device numbers. Do not calculate or prescribe fertilizer/chemical/pesticide doses, concentrations, litres per plant, irrigation duration, or pump schedules from uncalibrated data.",
     "If the farmer asks for fertilizer amount, explain that a lab soil test, crop, area, crop stage and locally approved recommendation are required before an exact dose.",
     "Use the actual 3-day forecast only as a planning clue. A forecast is not proof that rain will fall on the farm. If unavailable, say weather cannot be used.",
@@ -275,9 +299,48 @@ async function createActionPlan(context: ReturnType<typeof buildFarmContext>, la
     throw new Error("FARM_AI_INVALID_PLAN");
   }
   const value = parsed as Record<string, unknown>;
-  if (typeof value.summary !== "string" || typeof value.important !== "string" || !Array.isArray(value.actions)) {
+  if (
+    typeof value.summary !== "string" ||
+    typeof value.important !== "string" ||
+    !Array.isArray(value.actions) ||
+    !value.recommendations ||
+    typeof value.recommendations !== "object" ||
+    Array.isArray(value.recommendations)
+  ) {
     throw new Error("FARM_AI_INVALID_PLAN");
   }
+  const rawRecommendations = value.recommendations as Record<string, unknown>;
+  const buildRecommendationCard = (rawCard: unknown): RecommendationCard => {
+    if (!rawCard || typeof rawCard !== "object" || Array.isArray(rawCard)) {
+      throw new Error("FARM_AI_INVALID_PLAN");
+    }
+    const item = rawCard as Record<string, unknown>;
+    if (
+      typeof item.title !== "string" ||
+      typeof item.recommendation !== "string" ||
+      typeof item.reason !== "string" ||
+      typeof item.nextStep !== "string"
+    ) throw new Error("FARM_AI_INVALID_PLAN");
+    const combined = [item.title, item.recommendation, item.reason, item.nextStep].join(" ");
+    const containsPump = hasPumpCommand(combined);
+    const unsafe = hasUnverifiedDose(combined) || containsPump;
+    return {
+      status: unsafe ? "hold" : item.status === "ready" || item.status === "hold" ? item.status : "check",
+      title: unsafe ? "Wait for verified guidance" : item.title.slice(0, 90),
+      recommendation: unsafe
+        ? containsPump
+          ? "Pump control is not connected. This card does not operate any equipment."
+          : safeDoseMessage(language)
+        : item.recommendation.slice(0, 240),
+      reason: unsafe ? "The system cannot verify exact quantities or equipment actions." : item.reason.slice(0, 180),
+      nextStep: unsafe ? "Get a soil test and crop-specific local advice before applying inputs." : item.nextStep.slice(0, 180),
+    };
+  };
+  const recommendations: FarmRecommendations = {
+    crop: buildRecommendationCard(rawRecommendations.crop),
+    fertilizer: buildRecommendationCard(rawRecommendations.fertilizer),
+    watering: buildRecommendationCard(rawRecommendations.watering),
+  };
   const actions: FarmAction[] = value.actions.slice(0, 4).flatMap((rawAction) => {
     if (!rawAction || typeof rawAction !== "object" || Array.isArray(rawAction)) return [];
     const item = rawAction as Record<string, unknown>;
@@ -311,6 +374,7 @@ async function createActionPlan(context: ReturnType<typeof buildFarmContext>, la
       summary: hasUnverifiedDose(value.summary) || hasPumpCommand(value.summary)
         ? "The available evidence is not enough for an exact input quantity or equipment command. Verify the farm conditions first."
         : value.summary.slice(0, 350),
+      recommendations,
       actions,
       important: hasUnverifiedDose(value.important)
         ? safeDoseMessage(language)
