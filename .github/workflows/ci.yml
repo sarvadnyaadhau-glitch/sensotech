@@ -65,5 +65,8 @@ jobs:
       - name: Test satellite geometry validation
         run: node --experimental-strip-types --test artifacts/api-server/src/lib/satellite-geometry.test.mjs
 
+      - name: Test Sentinel-2 layer and index generation
+        run: node --experimental-strip-types --test artifacts/api-server/src/lib/satellite-indices.test.mjs
+
       - name: Run typecheck and production builds
         run: pnpm run build
