@@ -41,7 +41,8 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Verify public YouTube agriculture feeds
+      - name: Verify public YouTube agriculture feeds (informational)
+        continue-on-error: true
         shell: bash
         run: |
           set -euo pipefail
@@ -60,6 +61,9 @@ jobs:
 
       - name: Test YouTube RSS parser
         run: node --experimental-strip-types --test artifacts/api-server/src/routes/news/index.test.mjs
+
+      - name: Test satellite geometry validation
+        run: node --experimental-strip-types --test artifacts/api-server/src/lib/satellite-geometry.test.mjs
 
       - name: Run typecheck and production builds
         run: pnpm run build

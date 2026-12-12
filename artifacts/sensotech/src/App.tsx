@@ -311,6 +311,7 @@ function AuthenticatedApp() {
     return (
       <SatelliteView
         currentFarmName={currentFarmName}
+        farmId={activeFarm || "mauli"}
         onBack={() => setStep("home")}
         onMenuNavigate={handleMenuNavigate}
       />
