@@ -107,7 +107,7 @@ function emptyState(status: SensorFeedStatus, message: string): SensorDataState 
  * A future multi-farm rollout must replace this allow-list with the actual
  * authenticated farm -> sensor assignment API; do not guess RTDB paths.
  */
-export function useSensorData(farmId: string): SensorDataState {
+export function useSensorData(farmId: string, allowLegacyMauliFeed = false): SensorDataState {
   const [state, setState] = useState<SensorDataState>(() =>
     emptyState("loading", "Sensor connection is loading."),
   );
@@ -115,7 +115,7 @@ export function useSensorData(farmId: string): SensorDataState {
   useEffect(() => {
     let active = true;
 
-    if (farmId !== "mauli") {
+    if (farmId !== "mauli" || !allowLegacyMauliFeed) {
       setState(
         emptyState(
           "unassigned",
@@ -241,7 +241,7 @@ export function useSensorData(farmId: string): SensorDataState {
       active = false;
       unsubscribe();
     };
-  }, [farmId]);
+  }, [farmId, allowLegacyMauliFeed]);
 
   return state;
 }

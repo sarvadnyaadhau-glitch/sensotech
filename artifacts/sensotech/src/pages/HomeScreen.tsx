@@ -44,6 +44,15 @@ const farms = [
 
 export default function HomeScreen({ profile, onFarmClick, onNav, activeNav, lang, onLogout, isAdmin, currentFarmName, profileModalRequest, onProfileModalHandled, onMenuNavigate }: HomeScreenProps) {
   const [showProfile, setShowProfile] = useState(false);
+  const visibleFarms = isAdmin
+    ? farms
+    : [{
+        id: "mauli-training",
+        name: "Mauli Training Farm",
+        emoji: "🌱",
+        isDemo: true,
+        image: "https://images.unsplash.com/photo-1500382017468-9049fed747ef?w=800&q=80",
+      }];
 
   useEffect(() => {
     if (profileModalRequest) {
@@ -131,7 +140,7 @@ export default function HomeScreen({ profile, onFarmClick, onNav, activeNav, lan
                 </span>
               </div>
               <div className="flex flex-col gap-4">
-                {farms.map((farm) => (
+                {visibleFarms.map((farm) => (
                   <button
                     key={farm.id}
                     onClick={() => onFarmClick(farm.id)}
@@ -230,7 +239,7 @@ export default function HomeScreen({ profile, onFarmClick, onNav, activeNav, lan
             </div>
             <div className="flex flex-col gap-3 mb-5">
               {[
-                { label: t(lang, "address"), value: profile.address || "Akola, Maharashtra" },
+                { label: t(lang, "address"), value: profile.address || "Add your farm location" },
                 { label: "Serial No", value: "001", valueColor: "#4ade80" },
                 { label: "Status", value: "Active ●", valueColor: "#4ade80" },
                   ...(isAdmin ? [{ label: "Role", value: "Administrator", valueColor: "#fde047" }] : []),
@@ -260,32 +269,16 @@ export default function HomeScreen({ profile, onFarmClick, onNav, activeNav, lan
 }
 
 function CommunityChat({ lang }: { lang: Language }) {
-  const posts = [
-    { id: 1, author: "Ramesh Patil", role: "Agricultural Expert", time: "2h ago", content: "Best time to apply NPK fertilizer for lemon trees is early morning. Mix 200g NPK with 10L water per tree. 🌿", likes: 48, comments: 12, avatar: "R" },
-    { id: 2, author: "Dr. Sunita Jadhav", role: "Soil Scientist", time: "5h ago", content: "Soil moisture levels dropping across Maharashtra. Farmers in Vidarbha should activate drip irrigation immediately. pH should be 6.0–7.0.", likes: 92, comments: 27, avatar: "S" },
-    { id: 3, author: "Santosh More", role: "Pomegranate Farmer", time: "1 day ago", content: "Using SENSOTECH AI pump control saved 35% water this season! The automated scheduling feature is amazing.", likes: 156, comments: 43, avatar: "S" },
-  ];
   return (
-    <div>
-      <h2 className="text-white font-black text-xl mb-4">{t(lang, "communityFeed")}</h2>
-      <div className="flex flex-col gap-4">
-        {posts.map((post) => (
-          <div key={post.id} className="rounded-2xl p-4" style={{ background: "rgba(0, 15, 0, 0.65)", border: "1px solid rgba(74, 222, 128, 0.15)" }}>
-            <div className="flex items-center gap-3 mb-3">
-              <div className="w-10 h-10 rounded-full flex items-center justify-center font-bold text-white text-sm" style={{ background: "linear-gradient(135deg, #166534, #4ade80)" }}>{post.avatar}</div>
-              <div>
-                <p className="text-white font-bold text-sm">{post.author}</p>
-                <p className="text-green-400 text-xs">{post.role} • {post.time}</p>
-              </div>
-            </div>
-            <p className="text-white/80 text-sm leading-relaxed mb-3">{post.content}</p>
-            <div className="flex items-center gap-4">
-              <button className="flex items-center gap-1.5 text-white/50 text-xs hover:text-green-400 transition-colors"><span>👍</span><span>{post.likes}</span></button>
-              <button className="flex items-center gap-1.5 text-white/50 text-xs hover:text-green-400 transition-colors"><span>💬</span><span>{post.comments}</span></button>
-            </div>
-          </div>
-        ))}
-      </div>
+    <div className="rounded-2xl border border-green-800/40 bg-green-950/20 p-5">
+      <h2 className="mb-2 text-white font-black text-xl">{t(lang, "communityFeed")}</h2>
+      <p className="text-sm leading-6 text-white/60">
+        {lang === "hi"
+          ? "अभी कोई सत्यापित किसान पोस्ट उपलब्ध नहीं है। किसान पोस्ट आने पर वे यहाँ दिखाई देंगी।"
+          : lang === "mr"
+            ? "सध्या कोणतीही पडताळलेली शेतकरी पोस्ट उपलब्ध नाही. पोस्ट आल्यावर त्या येथे दिसतील."
+            : "There are no verified farmer posts yet. Real community posts will appear here when they are available."}
+      </p>
     </div>
   );
 }

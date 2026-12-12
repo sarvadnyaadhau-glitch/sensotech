@@ -1,7 +1,32 @@
-import { Router } from "express";
+import { clerkClient, getAuth } from "@clerk/express";
+import { Router, type Request } from "express";
 import { ai, isAIConfigured } from "@workspace/integrations-gemini-ai";
 
 const router = Router();
+
+const LEGACY_MAULI_OWNER_EMAIL = "vanshalmadhau@gmail.com";
+
+async function canUseLegacyMauliSensor(req: Request, farmId: unknown): Promise<boolean> {
+  if (farmId !== "mauli") return false;
+  const { userId } = getAuth(req);
+  if (!userId) return false;
+  const user = await clerkClient.users.getUser(userId);
+  const primaryEmail =
+    user.primaryEmailAddress?.emailAddress ??
+    user.emailAddresses.find((item) => item.id === user.primaryEmailAddressId)?.emailAddress ??
+    "";
+  return primaryEmail.toLowerCase() === LEGACY_MAULI_OWNER_EMAIL;
+}
+
+function isServerVerifiedFresh(sensorStatus: unknown): boolean {
+  if (!sensorStatus || typeof sensorStatus !== "object" || Array.isArray(sensorStatus)) return false;
+  const status = sensorStatus as Record<string, unknown>;
+  if (status.status !== "live" || status.isFresh !== true || typeof status.lastUpdatedAt !== "string") return false;
+  const timestamp = Date.parse(status.lastUpdatedAt);
+  if (!Number.isFinite(timestamp)) return false;
+  const age = Date.now() - timestamp;
+  return age >= -5 * 60_000 && age <= 15 * 60_000;
+}
 
 /* ════════════════════════════════════════════════════════════════════════
    CROP PLANNING ENGINE — Multi-step conversational flow
@@ -11,8 +36,6 @@ interface CropSchedule {
   landPrep: string;
   seedTreatment: string;
   sowing: string;
-  fertilizerDates: string[];
-  irrigationDates: string[];
   pestInspectionDates: string[];
   harvestDate: string;
   totalDays: number;
@@ -30,8 +53,6 @@ const CROP_TIMELINES: Record<string, {
   landPrep: number;          // day offset
   seedTreatment: number;      // day offset
   sowing: number;             // day offset
-  fertilizers: number[];      // day offsets
-  irrigations: number[];      // day offsets
   pestInspections: number[];  // day offsets
   harvest: number;            // day offset
 }> = {
@@ -40,8 +61,6 @@ const CROP_TIMELINES: Record<string, {
     landPrep: 0,
     seedTreatment: 0,
     sowing: 3,
-    fertilizers: [20, 45, 70, 100],
-    irrigations: [3, 10, 20, 35, 50, 70, 90, 110, 130, 145],
     pestInspections: [15, 30, 45, 60, 75, 90, 105, 120, 135, 150],
     harvest: 155,
   },
@@ -50,8 +69,6 @@ const CROP_TIMELINES: Record<string, {
     landPrep: 0,
     seedTreatment: 0,
     sowing: 7,
-    fertilizers: [30, 60, 90, 120, 150],
-    irrigations: [7, 14, 28, 42, 56, 70, 84, 98, 112, 126, 140, 154, 168, 182],
     pestInspections: [30, 60, 90, 120, 150, 180],
     harvest: 190,
   },
@@ -60,8 +77,6 @@ const CROP_TIMELINES: Record<string, {
     landPrep: 0,
     seedTreatment: 0,
     sowing: 2,
-    fertilizers: [25, 50],
-    irrigations: [2, 10, 20, 35, 50, 65, 80],
     pestInspections: [15, 30, 45, 60, 75, 90],
     harvest: 95,
   },
@@ -70,8 +85,6 @@ const CROP_TIMELINES: Record<string, {
     landPrep: 0,
     seedTreatment: 0,
     sowing: 5,
-    fertilizers: [25, 55, 85],
-    irrigations: [5, 20, 40, 60, 80, 100],
     pestInspections: [20, 40, 60, 80, 100, 120],
     harvest: 125,
   },
@@ -80,8 +93,6 @@ const CROP_TIMELINES: Record<string, {
     landPrep: 0,
     seedTreatment: 0,
     sowing: 3,
-    fertilizers: [20, 50, 80],
-    irrigations: [3, 15, 30, 50, 70, 90],
     pestInspections: [15, 30, 45, 60, 75, 90, 105],
     harvest: 115,
   },
@@ -90,8 +101,6 @@ const CROP_TIMELINES: Record<string, {
     landPrep: 0,
     seedTreatment: 0,
     sowing: 5,
-    fertilizers: [20, 40, 60, 80],
-    irrigations: [5, 12, 20, 30, 40, 55, 70, 85, 100, 115],
     pestInspections: [20, 40, 60, 80, 100, 120],
     harvest: 135,
   },
@@ -100,8 +109,6 @@ const CROP_TIMELINES: Record<string, {
     landPrep: 0,
     seedTreatment: 0,
     sowing: 3,
-    fertilizers: [20, 40, 60],
-    irrigations: [3, 12, 25, 40, 55, 70, 85],
     pestInspections: [15, 30, 45, 60, 75, 90],
     harvest: 105,
   },
@@ -110,8 +117,6 @@ const CROP_TIMELINES: Record<string, {
     landPrep: 0,
     seedTreatment: 0,
     sowing: 7,
-    fertilizers: [30, 60, 90, 120, 150, 180],
-    irrigations: [7, 21, 35, 49, 63, 77, 91, 105, 119, 133, 147, 161, 175, 189, 203, 217, 231, 245],
     pestInspections: [30, 60, 90, 120, 150, 180, 210, 240],
     harvest: 260,
   },
@@ -120,8 +125,6 @@ const CROP_TIMELINES: Record<string, {
     landPrep: 0,
     seedTreatment: 0,
     sowing: 5,
-    fertilizers: [20, 45, 70, 95],
-    irrigations: [5, 15, 28, 42, 56, 70, 84, 98, 112],
     pestInspections: [20, 40, 60, 80, 100, 120],
     harvest: 125,
   },
@@ -130,8 +133,6 @@ const CROP_TIMELINES: Record<string, {
     landPrep: 0,
     seedTreatment: 0,
     sowing: 3,
-    fertilizers: [15, 30, 50, 70],
-    irrigations: [3, 10, 20, 30, 42, 55, 68, 80],
     pestInspections: [15, 30, 45, 60, 75, 90],
     harvest: 95,
   },
@@ -140,8 +141,6 @@ const CROP_TIMELINES: Record<string, {
     landPrep: 0,
     seedTreatment: 0,
     sowing: 10,
-    fertilizers: [30, 60, 90, 120],
-    irrigations: [10, 25, 45, 65, 85, 105, 125, 145, 165],
     pestInspections: [30, 60, 90, 120, 150],
     harvest: 170,
   },
@@ -150,8 +149,6 @@ const CROP_TIMELINES: Record<string, {
     landPrep: 0,
     seedTreatment: 0,
     sowing: 3,
-    fertilizers: [20, 45, 70],
-    irrigations: [3, 15, 30, 45, 60, 75, 90],
     pestInspections: [20, 40, 60, 80, 100],
     harvest: 105,
   },
@@ -160,8 +157,6 @@ const CROP_TIMELINES: Record<string, {
     landPrep: 0,
     seedTreatment: 0,
     sowing: 5,
-    fertilizers: [25, 50],
-    irrigations: [5, 20, 35, 50, 65, 80],
     pestInspections: [20, 40, 60, 80],
     harvest: 100,
   },
@@ -170,8 +165,6 @@ const CROP_TIMELINES: Record<string, {
     landPrep: 0,
     seedTreatment: 0,
     sowing: 3,
-    fertilizers: [20, 45],
-    irrigations: [3, 15, 30, 45, 60],
     pestInspections: [15, 30, 45, 60],
     harvest: 75,
   },
@@ -194,8 +187,6 @@ function generateSchedule(crop: string, startDate: string): CropSchedule | null 
     landPrep: addDays(startDate, tl.landPrep),
     seedTreatment: addDays(startDate, tl.seedTreatment),
     sowing: addDays(startDate, tl.sowing),
-    fertilizerDates: tl.fertilizers.map((d) => addDays(startDate, d)),
-    irrigationDates: tl.irrigations.map((d) => addDays(startDate, d)),
     pestInspectionDates: tl.pestInspections.map((d) => addDays(startDate, d)),
     harvestDate: addDays(startDate, tl.harvest),
     totalDays: tl.totalDays,
@@ -212,63 +203,56 @@ function formatSchedule(
   const l = langMap[lang] || "English";
 
   if (l === "Hindi") {
-    return `\u{1F4C5} **${crop} की खेती योजना** (शुरू: ${startDate})
+    return `📅 **${crop} की सामान्य खेती रूपरेखा** (शुरू: ${startDate})
 
-**\u2705 भूमि तैयारी:** ${schedule.landPrep}
-**\u2705 बीज उपचार:** ${schedule.seedTreatment}
-**\u2705 बोवाई:** ${schedule.sowing}
+**भूमि तैयारी:** ${schedule.landPrep}
+**बीज उपचार:** ${schedule.seedTreatment}
+**बोवाई का अनुमान:** ${schedule.sowing}
 
-**\u{1F4E6} उर्वरक तिथियां:**
-${schedule.fertilizerDates.map((d) => `\u2022 ${d}`).join("\n")}
+**कीट जांच के याद दिलाने वाले दिन:**
+${schedule.pestInspectionDates.map((d) => `• ${d}`).join("\n")}
 
-**\u{1F4A7} सिंचाई तिथियां:**
-${schedule.irrigationDates.map((d) => `\u2022 ${d}`).join("\n")}
+**कटाई का अनुमान:** ${schedule.harvestDate}
+**अनुमानित कुल अवधि:** ${schedule.totalDays} दिन
 
-**\u{1F41E} कीट जांच:**
-${schedule.pestInspectionDates.map((d) => `\u2022 ${d}`).join("\n")}
-
-**\u{1F33E} फसल कटाई:** ${schedule.harvestDate}
-**\u23F1\uFE0F कुल अवधि:** ${schedule.totalDays} दिन\n\nयह सामान्य कैलेंडर है। पानी और खाद का फैसला फसल की अवस्था, मिट्टी और मौसम देखकर करें।`;
+**पानी:** कोई तय तारीख या मात्रा नहीं। जड़ के पास नमी, फसल की अवस्था और स्थानीय बारिश देखकर फैसला करें।
+**खाद:** कोई तय तारीख या मात्रा नहीं। मिट्टी की जांच और कृषि विभाग की फसल-विशेष सलाह के बिना खाद की मात्रा तय न करें।
+यह तारीखें सामान्य अनुमान हैं, खेत की लाइव योजना नहीं। अगले काम के लिए AI Farm Advisor में फसल की सही अवस्था और खेत की जानकारी दें।`;
   }
 
   if (l === "Marathi") {
-    return `\u{1F4C5} **${crop} ची शेती योजना** (सुरू: ${startDate})
+    return `📅 **${crop} ची सामान्य शेती रूपरेषा** (सुरू: ${startDate})
 
-**\u2705 जमीन तयारी:** ${schedule.landPrep}
-**\u2705 बीज उपचार:** ${schedule.seedTreatment}
-**\u2705 पेरणी:** ${schedule.sowing}
+**जमीन तयार करणे:** ${schedule.landPrep}
+**बियाणे प्रक्रिया:** ${schedule.seedTreatment}
+**पेरणीचा अंदाज:** ${schedule.sowing}
 
-**\u{1F4E6} खत तारखा:**
-${schedule.fertilizerDates.map((d) => `\u2022 ${d}`).join("\n")}
+**कीड तपासणीची आठवण:**
+${schedule.pestInspectionDates.map((d) => `• ${d}`).join("\n")}
 
-**\u{1F4A7} सिंचन तारखा:**
-${schedule.irrigationDates.map((d) => `\u2022 ${d}`).join("\n")}
+**कापणीचा अंदाज:** ${schedule.harvestDate}
+**अंदाजे कालावधी:** ${schedule.totalDays} दिवस
 
-**\u{1F41E} किटक तपासणी:**
-${schedule.pestInspectionDates.map((d) => `\u2022 ${d}`).join("\n")}
-
-**\u{1F33E} कापणी:** ${schedule.harvestDate}
-**\u23F1\uFE0F एकूण कालावधी:** ${schedule.totalDays} दिवस\n\nहे सामान्य वेळापत्रक आहे. पाणी आणि खताचा निर्णय पिकाची अवस्था, माती आणि हवामान पाहून घ्या.`;
+**पाणी:** ठरलेली तारीख किंवा मात्रा नाही. मुळाजवळील ओलावा, पिकाची अवस्था आणि स्थानिक पाऊस पाहून निर्णय घ्या.
+**खत:** ठरलेली तारीख किंवा मात्रा नाही. माती तपासणी आणि कृषी विभागाच्या पीक-विशिष्ट शिफारशीशिवाय खताचे प्रमाण ठरवू नका.
+या तारखा सामान्य अंदाज आहेत, शेताचे थेट वेळापत्रक नाही. पुढील कामासाठी AI Farm Advisor मध्ये पिकाची खरी अवस्था आणि शेताची माहिती द्या.`;
   }
 
-  // English
-  return `\u{1F4C5} **${crop} Cultivation Plan** (Start: ${startDate})
+  return `📅 **${crop} General Cultivation Outline** (Start: ${startDate})
 
-**\u2705 Land Preparation:** ${schedule.landPrep}
-**\u2705 Seed Treatment:** ${schedule.seedTreatment}
-**\u2705 Sowing:** ${schedule.sowing}
+**Land preparation:** ${schedule.landPrep}
+**Seed treatment:** ${schedule.seedTreatment}
+**Estimated sowing:** ${schedule.sowing}
 
-**\u{1F4E6} Fertilizer Dates:**
-${schedule.fertilizerDates.map((d) => `\u2022 ${d}`).join("\n")}
+**Pest inspection reminders:**
+${schedule.pestInspectionDates.map((d) => `• ${d}`).join("\n")}
 
-**\u{1F4A7} Irrigation Dates:**
-${schedule.irrigationDates.map((d) => `\u2022 ${d}`).join("\n")}
+**Estimated harvest:** ${schedule.harvestDate}
+**Estimated crop duration:** ${schedule.totalDays} days
 
-**\u{1F41E} Pest Inspections:**
-${schedule.pestInspectionDates.map((d) => `\u2022 ${d}`).join("\n")}
-
-**\u{1F33E} Harvest Date:** ${schedule.harvestDate}
-**\u23F1\uFE0F Total Duration:** ${schedule.totalDays} days\n\nThis is a general calendar. Decide irrigation and fertilizer from crop stage, soil and weather—not dates alone.`;
+**Water:** No fixed date or quantity. Check moisture near the roots, actual crop stage and local rainfall before deciding.
+**Fertilizer:** No fixed date or quantity. Do not set a dose without a soil test and a crop-specific local recommendation.
+These are broad reference estimates, not a live field schedule. For next-step advice, provide the actual crop stage and farm details in AI Farm Advisor.`;
 }
 
 /* ── Preliminary crop screening from fresh pH + moisture readings only ── */
@@ -353,20 +337,20 @@ function formatRecommendation(crops: string[], sensorData: any, lang: string): s
     const cropResult = crops.length
       ? `**संभावित फसलें (सिर्फ शुरुआती जांच):**\n${cropList}`
       : "इन pH और नमी की रीडिंग से कोई फसल मेल नहीं खाई।";
-    return `**शुरुआती जांच — सिर्फ pH और नमी:**\npH: ${sensorData.ph} | नमी: ${sensorData.moisture}%\n\n${cropResult}\n\nयह अंतिम फसल सलाह नहीं है। मौसम, मिट्टी का प्रकार, पानी और स्थानीय कृषि सलाह भी जरूरी हैं।`;
+    return `**शुरुआती जांच — सिर्फ pH और नमी:**\npH: ${sensorData.ph} | नमी: ${sensorData.moisture}%\n\n${cropResult}\n\nयह अंतिम फसल सलाह नहीं है। मौसम, मिट्टी का प्रकार, पानी और स्थानीय कृषि सलाह भी जरूरी हैं।\n\nNPK सेंसर के नंबरों की इकाई और जांच पक्की नहीं है, इसलिए उन्हें इस जांच में इस्तेमाल नहीं किया गया।`;
   }
 
   if (l === "Marathi") {
     const cropResult = crops.length
       ? `**संभाव्य पिके (फक्त प्राथमिक तपासणी):**\n${cropList}`
       : "या pH आणि ओलाव्याच्या रीडिंगमध्ये कोणतेही पीक जुळले नाही.";
-    return `**प्राथमिक तपासणी — फक्त pH आणि ओलावा:**\npH: ${sensorData.ph} | ओलावा: ${sensorData.moisture}%\n\n${cropResult}\n\nहा अंतिम पीक सल्ला नाही. हवामान, मातीचा प्रकार, पाणी आणि स्थानिक कृषी सल्ला देखील आवश्यक आहे.`;
+    return `**प्राथमिक तपासणी — फक्त pH आणि ओलावा:**\npH: ${sensorData.ph} | ओलावा: ${sensorData.moisture}%\n\n${cropResult}\n\nहा अंतिम पीक सल्ला नाही. हवामान, मातीचा प्रकार, पाणी आणि स्थानिक कृषी सल्ला देखील आवश्यक आहे.\n\nNPK सेन्सरच्या आकड्यांची एकके आणि अचूकता तपासलेली नाही, म्हणून ते या तपासणीत वापरलेले नाहीत.`;
   }
 
   const cropResult = crops.length
     ? `**Possible crops (initial screening only):**\n${cropList}`
     : "No crop matched these broad pH and moisture checks.";
-  return `**Initial screening — pH and moisture only:**\npH: ${sensorData.ph} | Moisture: ${sensorData.moisture}%\n\n${cropResult}\n\nThis is not a final crop recommendation. Season, soil type, water availability and local agronomy must also be checked.`;
+  return `**Initial screening — pH and moisture only:**\npH: ${sensorData.ph} | Moisture: ${sensorData.moisture}%\n\n${cropResult}\n\nThis is not a final crop recommendation. Season, soil type, water availability and local agronomy must also be checked.\n\nNPK sensor units and calibration are not verified, so those values are not used in this screening.`;
 }
 
 /* ── Confirm plan prompt ── */
@@ -435,15 +419,24 @@ function parseDate(text: string): Date | null {
    ════════════════════════════════════════════════════════════════ */
 
 /* ── Step 1: Get crop recommendations ── */
-router.post("/recommend", (req, res) => {
-  const { sensorData, language, sensorStatus } = req.body ?? {};
-  if (sensorStatus?.isFresh !== true || sensorStatus?.status !== "live") {
+router.post("/recommend", async (req, res) => {
+  const { sensorData, language, sensorStatus, farmId } = req.body ?? {};
+  try {
+    if (!(await canUseLegacyMauliSensor(req, farmId))) {
+      res.status(403).json({ error: "Crop screening is only enabled for the assigned physical farm sensor." });
+      return;
+    }
+  } catch {
+    res.status(502).json({ error: "Could not verify farm access. Please retry." });
+    return;
+  }
+  if (!isServerVerifiedFresh(sensorStatus)) {
     res.status(409).json({
       error: language === "hi"
         ? "नई सेंसर रीडिंग नहीं मिली। फसल की शुरुआती जांच से पहले सेंसर अपडेट करें।"
         : language === "mr"
           ? "नवीन सेन्सर रीडिंग मिळाली नाही. पीक तपासणीपूर्वी सेन्सर अपडेट करा."
-          : "Fresh sensor readings are required before crop screening. Update the sensor first.",
+          : "Fresh timestamped Mauli sensor readings are required before crop screening. Update the sensor first.",
     });
     return;
   }
@@ -539,7 +532,7 @@ router.post("/schedule", (req, res) => {
 
 /* ── Fallback: parse any crop-related intent and route ── */
 router.post("/ask", async (req, res) => {
-  const { question, language, sensorData, sensorStatus, farmName, cropType } = req.body ?? {};
+  const { question, language, sensorData, sensorStatus, farmName, cropType, farmId } = req.body ?? {};
   const l = language || "en";
   if (typeof question !== "string" || !question.trim()) {
     return res.status(400).json({ answer: "Please enter a farming question." });
@@ -556,13 +549,20 @@ router.post("/ask", async (req, res) => {
 
   // If it's a recommendation request, return recommendations
   if (isRecommend) {
-    if (sensorStatus?.isFresh !== true || sensorStatus?.status !== "live") {
+    try {
+      if (!(await canUseLegacyMauliSensor(req, farmId))) {
+        return res.status(403).json({ answer: "Crop screening is only enabled for the assigned physical farm sensor." });
+      }
+    } catch {
+      return res.status(502).json({ answer: "Could not verify farm access. Please retry." });
+    }
+    if (!isServerVerifiedFresh(sensorStatus)) {
       return res.status(409).json({
         answer: l === "hi"
           ? "फसल की शुरुआती जांच के लिए ताज़ा सेंसर रीडिंग चाहिए। पहले सेंसर अपडेट करें।"
           : l === "mr"
             ? "पीक तपासणीसाठी नवीन सेन्सर रीडिंग आवश्यक आहेत. आधी सेन्सर अपडेट करा."
-            : "Fresh sensor readings are required for crop screening. Update the sensor first.",
+            : "Fresh timestamped Mauli sensor readings are required for crop screening. Update the sensor first.",
       });
     }
     const validationError = validateScreeningData(sensorData);

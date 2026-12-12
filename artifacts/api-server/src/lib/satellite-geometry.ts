@@ -3,7 +3,7 @@ export type SatelliteGeometry =
   | { type: "Polygon"; coordinates: SatellitePosition[][] }
   | { type: "MultiPolygon"; coordinates: SatellitePosition[][][] };
 
-export const SATELLITE_FARM_IDS = new Set(["mauli", "sarvadnya", "kranti"]);
+export const SATELLITE_FARM_IDS = new Set(["mauli", "sarvadnya", "kranti", "mauli-training"]);
 export const MAX_BOUNDARY_VERTICES = 200;
 export const MAX_PRIVATE_METADATA_BYTES = 7_200;
 

@@ -18,6 +18,8 @@ const TOKEN_URL =
 const PROCESS_URL = "https://sh.dataspace.copernicus.eu/process/v1";
 const CRS84 = "http://www.opengis.net/def/crs/OGC/1.3/CRS84";
 const BOUNDARIES_METADATA_KEY = "sensotechSatelliteBoundariesV1";
+const SATELLITE_ADVISOR_CONTEXT_KEY = "sensotechSatelliteAdvisorContextV1";
+const LEGACY_MAULI_OWNER_EMAIL = "vanshalmadhau@gmail.com";
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 const MAX_DATE_RANGE_DAYS = 60;
 
@@ -36,6 +38,17 @@ let cachedTokenExpiresAt = 0;
 function getAuthUserId(req: Request): string | null {
   const { userId } = getAuth(req);
   return userId ?? null;
+}
+
+async function canAccessSatelliteFarm(userId: string, farmId: string): Promise<boolean> {
+  if (!isAllowedSatelliteFarmId(farmId)) return false;
+  if (farmId === "mauli-training") return true;
+  const user = await clerkClient.users.getUser(userId);
+  const primaryEmail =
+    user.primaryEmailAddress?.emailAddress ??
+    user.emailAddresses.find((item) => item.id === user.primaryEmailAddressId)?.emailAddress ??
+    "";
+  return primaryEmail.toLowerCase() === LEGACY_MAULI_OWNER_EMAIL;
 }
 
 function readBoundaryMap(value: unknown): BoundaryMap {
@@ -324,6 +337,15 @@ router.get("/boundaries/:farmId", async (req, res) => {
     res.status(400).json({ error: "Unknown farm." });
     return;
   }
+  try {
+    if (!(await canAccessSatelliteFarm(userId, farmId))) {
+      res.status(403).json({ error: "This farm is not assigned to your account." });
+      return;
+    }
+  } catch {
+    res.status(502).json({ error: "Could not verify farm access. Please retry." });
+    return;
+  }
 
   try {
     const { boundaries } = await getUserBoundaryMap(userId);
@@ -344,6 +366,15 @@ router.put("/boundaries/:farmId", async (req, res) => {
   }
   if (!validateFarmId(farmId)) {
     res.status(400).json({ error: "Unknown farm." });
+    return;
+  }
+  try {
+    if (!(await canAccessSatelliteFarm(userId, farmId))) {
+      res.status(403).json({ error: "This farm is not assigned to your account." });
+      return;
+    }
+  } catch {
+    res.status(502).json({ error: "Could not verify farm access. Please retry." });
     return;
   }
 
@@ -381,9 +412,7 @@ router.put("/boundaries/:farmId", async (req, res) => {
 
     await clerkClient.users.updateUserMetadata(userId, {
       privateMetadata: {
-        [BOUNDARIES_METADATA_KEY]: {
-          [farmId]: savedBoundary,
-        },
+        [BOUNDARIES_METADATA_KEY]: nextBoundaries,
       },
     });
     res.json({ farmId, boundary: savedBoundary, storage: "cloud-account" });
@@ -405,6 +434,15 @@ router.delete("/boundaries/:farmId", async (req, res) => {
   }
   if (!validateFarmId(farmId)) {
     res.status(400).json({ error: "Unknown farm." });
+    return;
+  }
+  try {
+    if (!(await canAccessSatelliteFarm(userId, farmId))) {
+      res.status(403).json({ error: "This farm is not assigned to your account." });
+      return;
+    }
+  } catch {
+    res.status(502).json({ error: "Could not verify farm access. Please retry." });
     return;
   }
 
@@ -449,6 +487,15 @@ router.post("/ask", async (req, res) => {
 
   if (!validateFarmId(farmId)) {
     res.status(400).json({ error: "A valid farm is required." });
+    return;
+  }
+  try {
+    if (!(await canAccessSatelliteFarm(userId, farmId))) {
+      res.status(403).json({ error: "This farm is not assigned to your account." });
+      return;
+    }
+  } catch {
+    res.status(502).json({ error: "Could not verify farm access. Please retry." });
     return;
   }
   if (!question || question.length > 1500) {
@@ -677,12 +724,55 @@ router.post("/ask", async (req, res) => {
     }
 
     const sanitized = answer.replace(/Sensotech/gi, "SENSOTECH");
+    const generatedAt = new Date().toISOString();
+    let advisorContextSaved = false;
+
+    // A user-created satellite report becomes optional, farm-scoped context for Farm Advisor.
+    // It is stored in the authenticated user's private Clerk metadata, never shared across accounts.
+    if (intent === "report") {
+      try {
+        const user = await clerkClient.users.getUser(userId);
+        const privateMetadata = (user.privateMetadata ?? {}) as Record<string, unknown>;
+        const existingRaw = privateMetadata[SATELLITE_ADVISOR_CONTEXT_KEY];
+        const existing =
+          existingRaw && typeof existingRaw === "object" && !Array.isArray(existingRaw)
+            ? (existingRaw as Record<string, unknown>)
+            : {};
+        const nextContexts = {
+          ...existing,
+          [farmId]: {
+            farmName,
+            source: sourceName,
+            satelliteMode,
+            layer,
+            from,
+            to,
+            generatedAt,
+            answer: sanitized.slice(0, 1800),
+          },
+        };
+        await clerkClient.users.updateUserMetadata(userId, {
+          privateMetadata: {
+            ...privateMetadata,
+            [SATELLITE_ADVISOR_CONTEXT_KEY]: nextContexts,
+          },
+        });
+        advisorContextSaved = true;
+      } catch (metadataError) {
+        req.log.warn(
+          { err: metadataError, farmId },
+          "Could not save satellite report as Farm Advisor context",
+        );
+      }
+    }
+
     req.log.info(
       {
         farmId,
         satelliteMode,
         layer,
         intent,
+        advisorContextSaved,
         answerLength: sanitized.length,
       },
       "Satellite AI response",
@@ -695,8 +785,9 @@ router.post("/ask", async (req, res) => {
       layer,
       from,
       to,
-      generatedAt: new Date().toISOString(),
+      generatedAt,
       intent,
+      advisorContextSaved,
     });
   } catch (error: unknown) {
     req.log.error(
