@@ -11,6 +11,7 @@ interface AIAdvisorProps {
   lang: Language;
   currentFarmName: string;
   farmLocation: string;
+  allowLegacyMauliFeed: boolean;
   onMenuNavigate: (destination: SidebarDestination) => void;
 }
 
@@ -30,9 +31,10 @@ export default function AIAdvisor({
   lang,
   currentFarmName,
   farmLocation,
+  allowLegacyMauliFeed,
   onMenuNavigate,
 }: AIAdvisorProps) {
-  const sensor = useSensorData(farmId);
+  const sensor = useSensorData(farmId, allowLegacyMauliFeed);
   const [cropTypeInput, setCropTypeInput] = useState("");
   const [cropStage, setCropStage] = useState("not-sure");
   const [soilType, setSoilType] = useState("");
