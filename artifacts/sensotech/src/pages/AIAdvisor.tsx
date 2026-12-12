@@ -145,7 +145,7 @@ export default function AIAdvisor({
           cropStage,
           soilType,
           irrigationMethod,
-          farmLocation: farmLocationInput.trim(),
+          farmLocation,
           sensorData: sensor.data,
           sensorStatus: {
             status: sensor.status,
@@ -169,11 +169,12 @@ export default function AIAdvisor({
   }, [planning, farmId, currentFarmName, lang, cropTypeInput, cropStage, soilType, irrigationMethod, farmLocation, sensor.data, sensor.status, sensor.isFresh, sensor.isDemoFallback, sensor.lastUpdatedAt]);
 
   useEffect(() => {
+    if (sensor.loading) return;
     const key = `${farmId}:${lang}`;
     if (autoPlanKey.current === key) return;
     autoPlanKey.current = key;
     void createActionPlan();
-  }, [farmId, lang, createActionPlan]);
+  }, [farmId, lang, sensor.loading, createActionPlan]);
 
   const recommendationCards = actionPlan
     ? [
