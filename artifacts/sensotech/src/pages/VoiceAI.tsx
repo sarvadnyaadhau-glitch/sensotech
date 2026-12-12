@@ -632,7 +632,15 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, onMenuNavigat
     const resp = await apiFetch("/api/crop-plan/recommend", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ sensorData, language: lang }),
+      body: JSON.stringify({
+        sensorData,
+        language: lang,
+        farmId,
+        sensorStatus: {
+          status: sensor.status,
+          isFresh: sensor.isFresh,
+        },
+      }),
     });
     const json = await resp.json();
     if (!resp.ok) throw new Error(json.error || json.answer || ui.errAI);
