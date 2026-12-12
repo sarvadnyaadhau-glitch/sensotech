@@ -7,7 +7,8 @@ This guide covers the first production integration for farm satellite imagery.
 - Farm boundary upload from KML or GeoJSON (Polygon, MultiPolygon, and GeoJSON FeatureCollection).
 - Manual GPS boundary entry using one latitude, longitude pair per line.
 - Boundary validation, preview, and account-level persistence.
-- 34 Sentinel-2 Level-2A layers through the Copernicus Data Space Ecosystem (CDSE) Sentinel Hub Process API: four visual composites and 30 spectral indices.
+- 34 Sentinel-2 Level-2A optical layers through the Copernicus Data Space Ecosystem (CDSE) Sentinel Hub Process API: four visual composites and 30 spectral indices.
+- Four Sentinel-1 GRD SAR views (VV, VH, dual-polarization composite and VV/VH ratio) through a separate radar processing pipeline.
 - A least-cloud-cover mosaicking preference over a selected date window of up to 60 days.
 
 ## Configure the satellite provider
@@ -49,10 +50,10 @@ For large farm catalogs, detailed parcel geometry, history, or high-frequency ed
 
 ## Generate imagery
 
-1. Select a layer from **Visual composites**, **Crop & vegetation**, **Moisture & water**, or **Surface & environment**.
-2. Choose a date window no longer than 60 days.
+1. Select **Sentinel-2 · Optical** for visual composites and spectral indices, or **Sentinel-1 · Radar** for SAR backscatter products.
+2. Choose a layer and a date window no longer than 60 days.
 3. Select **Generate satellite view**.
-4. The API requests Sentinel-2 L2A data, preferring the least-cloudy overlapping tile. Scene availability and local cloud cover vary; the date range is not a guarantee that a cloud-free capture exists.
+4. Sentinel-2 requests L2A optical data and prefers the least-cloudy overlapping tile. Sentinel-1 requests IW dual-polarization GRD (VV+VH), high-resolution pixel spacing, orthorectified terrain-corrected gamma-0 backscatter, and a 3×3 Lee speckle filter. Acquisition availability varies; cloud cover does not block radar acquisition.
 
 The app displays the layer name, source and requested date window with each result. The output is a processed image preview, not a live video feed. A layer may return an error or low-quality image if the required bands are unavailable for the selected acquisition window.
 
@@ -84,10 +85,22 @@ The app displays the layer name, source and requested date window with each resu
 - **NBR, NBR-2** — burn/disturbance and surface-change indicators, best interpreted across dates.
 - **NDSI** — snow index; included for catalogue completeness and has limited routine relevance to farms in Maharashtra.
 
+## Sentinel-1 radar catalogue
+
+- **VV backscatter** — co-polarized radar return shown in dB.
+- **VH backscatter** — cross-polarized radar return shown in dB.
+- **VV + VH composite** — RGB visualization combining VV, VH and their dB contrast.
+- **VV / VH ratio** — dB difference (VV minus VH), a relative polarization-contrast feature.
+
+Sentinel-1 uses C-band synthetic-aperture radar rather than optical reflectance. The current request uses the `sentinel-1-grd` collection, IW mode, dual VV+VH polarization (DV), high-resolution pixel spacing, orthorectification, Copernicus DEM 30 terrain correction and a 3×3 Lee speckle filter. The Process API nominal pixel spacing is 10 m for IW at HIGH resolution; displayed image dimensions do not create finer ground detail.
+
 ## Interpretation and limitations
 
-The layers are spectral indicators calculated from Sentinel-2 surface reflectance, not direct field measurements. In particular:
+Sentinel-2 layers are spectral indicators calculated from surface reflectance, while Sentinel-1 layers are radar-backscatter visualizations. Neither is a substitute for direct field measurements. In particular:
 - Satellite indices do **not** directly measure soil N, P, K, pH, EC, salinity, organic carbon, soil moisture, fertilizer requirement, disease, or yield.
+- Sentinel-1 VV/VH backscatter and their ratio do **not** directly measure soil N, P, K, pH, EC, salinity, root-zone soil moisture, fertilizer requirement, disease, or yield. Radar return also changes with surface roughness, tillage, crop structure, incidence angle, topography and acquisition geometry.
+- Sentinel-1 can acquire through cloud and at night, but it does not simply see through dense vegetation. Use comparable orbit geometry for time-series comparisons and validate any moisture interpretation against SENSOTECH probes or field measurements.
+- At nominal 10 m IW high-resolution spacing, a one-acre field contains only about 40 nominal 10 m ground cells in area. Boundary alignment and valid-data coverage change the usable count; the preview is resampled for display and is not a higher-resolution measurement.
 - NDMI/MSI indicate vegetation/canopy moisture-related signals, not water content measured in the soil profile.
 - Chlorophyll-sensitive indices (including NDRE, RECI, CI Green, MTCI, MCARI and TCARI) are proxies. They are affected by crop type, growth stage, canopy structure, soil background, atmosphere and illumination; they need local crop-specific validation before being used for recommendations.
 - BSI estimates exposed/bare surface patterns and must not be reported as a soil fertility or nutrient score.
