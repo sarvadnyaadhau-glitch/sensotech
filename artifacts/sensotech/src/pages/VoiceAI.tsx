@@ -20,6 +20,7 @@ interface VoiceAIProps {
   farmId: string;
   onBack: () => void;
   currentFarmName: string;
+  farmLocation: string;
   allowLegacyMauliFeed: boolean;
   onMenuNavigate: (destination: SidebarDestination) => void;
 }
@@ -439,7 +440,7 @@ function looksLikeDate(q: string): boolean {
 /*  VOICEAI COMPONENT                                                           */
 /* ═══════════════════════════════════════════════════════════════════════════════════════════════════ */
 
-export default function VoiceAI({ farmId, onBack, currentFarmName, allowLegacyMauliFeed, onMenuNavigate }: VoiceAIProps) {
+export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation, allowLegacyMauliFeed, onMenuNavigate }: VoiceAIProps) {
   const [lang, setLang] = useState<Language>(() => getSavedLang() ?? "en");
   const [showPicker, setShowPicker] = useState(() => !getSavedLang());
   const [showLangDropdown, setShowLangDropdown] = useState(false);
@@ -700,6 +701,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, allowLegacyMa
         },
         farmId,
         farmName: currentFarmName,
+        farmLocation,
         cropType: sensorData.crop,
         sensorStatus: {
           status: sensor.status,
