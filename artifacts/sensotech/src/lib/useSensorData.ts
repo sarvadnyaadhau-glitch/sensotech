@@ -16,6 +16,7 @@ export interface LiveSensorData {
 
 export type SensorFeedStatus =
   | "loading"
+  | "demo"
   | "live"
   | "stale"
   | "timestamp-unknown"
@@ -31,6 +32,7 @@ export interface SensorDataState {
   hasAnyReading: boolean;
   hasCompleteReadings: boolean;
   isFresh: boolean;
+  isDemoFallback: boolean;
   lastUpdatedAt: Date | null;
   message: string;
 }
@@ -43,6 +45,18 @@ const EMPTY_SENSOR_DATA: LiveSensorData = {
   ph: null,
   temperature: null,
   ec: null,
+  crop: null,
+  fertilizer: null,
+};
+
+const MAULI_DEMO_VALUES: LiveSensorData = {
+  nitrogen: 121,
+  phosphorus: 326,
+  potassium: 320,
+  moisture: 58,
+  ph: 7.0,
+  temperature: 28,
+  ec: 650,
   crop: null,
   fertilizer: null,
 };
@@ -94,6 +108,21 @@ function emptyState(status: SensorFeedStatus, message: string): SensorDataState 
     hasAnyReading: false,
     hasCompleteReadings: false,
     isFresh: false,
+    isDemoFallback: false,
+    lastUpdatedAt: null,
+    message,
+  };
+}
+
+function mauliDemoState(message: string): SensorDataState {
+  return {
+    data: MAULI_DEMO_VALUES,
+    loading: false,
+    status: "demo",
+    hasAnyReading: true,
+    hasCompleteReadings: true,
+    isFresh: false,
+    isDemoFallback: true,
     lastUpdatedAt: null,
     message,
   };
@@ -109,7 +138,9 @@ function emptyState(status: SensorFeedStatus, message: string): SensorDataState 
  */
 export function useSensorData(farmId: string, allowLegacyMauliFeed = false): SensorDataState {
   const [state, setState] = useState<SensorDataState>(() =>
-    emptyState("loading", "Sensor connection is loading."),
+    farmId === "mauli" && allowLegacyMauliFeed
+      ? mauliDemoState("Temporary demo values are shown until the first real Mauli sensor reading arrives.")
+      : emptyState("loading", "Sensor connection is loading."),
   );
 
   useEffect(() => {
@@ -127,7 +158,7 @@ export function useSensorData(farmId: string, allowLegacyMauliFeed = false): Sen
       };
     }
 
-    setState(emptyState("loading", "Checking the Mauli sensor feed."));
+    setState(mauliDemoState("Temporary demo values are shown until the first real Mauli sensor reading arrives."));
 
     const sensorRef = ref(db, "sensorData");
     const unsubscribe = onValue(
@@ -136,13 +167,13 @@ export function useSensorData(farmId: string, allowLegacyMauliFeed = false): Sen
         if (!active) return;
 
         if (!snapshot.exists()) {
-          setState(emptyState("no-data", "No sensor readings were found."));
+          setState(mauliDemoState("No real reading has arrived yet. Temporary demo values are shown; they will disappear automatically when the sensor sends real data."));
           return;
         }
 
         const raw = snapshot.val() as Record<string, unknown> | null;
         if (!raw || typeof raw !== "object") {
-          setState(emptyState("no-data", "The sensor feed is empty or invalid."));
+          setState(mauliDemoState("The sensor feed is empty. Temporary demo values are shown until a real reading arrives."));
           return;
         }
 
@@ -186,7 +217,7 @@ export function useSensorData(farmId: string, allowLegacyMauliFeed = false): Sen
         const hasCompleteReadings = numericReadings.every((value) => value !== null);
 
         if (!hasAnyReading) {
-          setState(emptyState("no-data", "The sensor feed has no usable numeric readings."));
+          setState(mauliDemoState("No valid numeric reading has arrived yet. Temporary demo values are shown."));
           return;
         }
 
@@ -202,6 +233,7 @@ export function useSensorData(farmId: string, allowLegacyMauliFeed = false): Sen
             hasAnyReading,
             hasCompleteReadings,
             isFresh: false,
+            isDemoFallback: false,
             lastUpdatedAt: null,
             message: "Readings exist, but the sensor update time is missing. They are not treated as live.",
           });
@@ -219,6 +251,7 @@ export function useSensorData(farmId: string, allowLegacyMauliFeed = false): Sen
           hasAnyReading,
           hasCompleteReadings,
           isFresh,
+          isDemoFallback: false,
           lastUpdatedAt,
           message: isFresh
             ? "Mauli sensor readings are recent."
@@ -228,10 +261,7 @@ export function useSensorData(farmId: string, allowLegacyMauliFeed = false): Sen
       () => {
         if (active) {
           setState(
-            emptyState(
-              "error",
-              "Could not read the sensor feed. Check the Firebase connection and access rules.",
-            ),
+            mauliDemoState("Sensor connection is unavailable. Showing clearly labelled temporary demo values until real readings arrive."),
           );
         }
       },
