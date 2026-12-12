@@ -272,18 +272,15 @@ export default function FarmDashboard({
           },
           body: JSON.stringify({
             question,
-            language: lang,
-            sensorData: {
-              moisture: sensorData.moisture,
-              ph: sensorData.ph,
-              temperature: sensorData.temperature,
-              ec: sensorData.ec,
-              nitrogen: sensorData.nitrogen,
-              phosphorus: sensorData.phosphorus,
-              potassium: sensorData.potassium,
-              crop: sensorData.crop,
-              fertilizer: sensorData.fertilizer,
+            language: callLanguage || lang,
+            farmId,
+            farmName: currentFarmName,
+            sensorStatus: {
+              status: sensor.status,
+              isFresh: sensor.isFresh,
+              lastUpdatedAt: sensor.lastUpdatedAt?.toISOString() ?? null,
             },
+            sensorData,
           }),
         });
 
