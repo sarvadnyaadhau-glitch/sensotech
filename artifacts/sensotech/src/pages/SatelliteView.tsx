@@ -3,18 +3,24 @@ import {
   AlertCircle,
   ArrowLeft,
   CheckCircle2,
+  ClipboardList,
+  Download,
   ExternalLink,
   FileJson,
   Image as ImageIcon,
   Leaf,
   MapPin,
+  MessageCircle,
   RefreshCw,
+  Send,
+  Sparkles,
   Satellite,
   Trash2,
   Upload,
 } from "lucide-react";
 import AppSidebar, { type SidebarDestination } from "@/components/AppSidebar";
 import { apiFetch } from "@/lib/api-url";
+import { type Language } from "@/lib/translations";
 
 type Position = [number, number];
 type SatelliteGeometry =
@@ -77,11 +83,97 @@ const SENTINEL1_LAYERS = [
 ] as const;
 
 type Sentinel1Layer = (typeof SENTINEL1_LAYERS)[number]["id"];
+
+interface SatelliteAIMessage {
+  role: "user" | "assistant";
+  content: string;
+}
+
+const SATELLITE_AI_COPY: Record<
+  Language,
+  {
+    title: string;
+    subtitle: string;
+    createReport: string;
+    creatingReport: string;
+    reportTitle: string;
+    downloadReport: string;
+    inputPlaceholder: string;
+    send: string;
+    thinking: string;
+    saveBoundary: string;
+    prompts: string[];
+    reportPrompt: string;
+    reportReady: string;
+  }
+> = {
+  en: {
+    title: "Ask SENSOTECH Satellite AI",
+    subtitle: "Ask about crop stress, vegetation differences, water signals and what to check next. Answers use the selected Sentinel image.",
+    createReport: "Create field report",
+    creatingReport: "Creating report…",
+    reportTitle: "Satellite field report",
+    downloadReport: "Download report",
+    inputPlaceholder: "Ask about your field…",
+    send: "Ask AI",
+    thinking: "Analysing satellite image…",
+    saveBoundary: "Save this farm boundary to unlock Satellite AI.",
+    prompts: [
+      "Does any area show weaker crop growth?",
+      "Could this field be under water stress?",
+      "Can this image confirm pest or disease?",
+      "What should I check on the farm next?"
+    ],
+    reportPrompt: "Prepare a field report from the selected satellite imagery. Summarise visible patterns, possible concerns, ground checks, and practical next steps.",
+    reportReady: "Report generated from the selected satellite layer."
+  },
+  hi: {
+    title: "SENSOTECH Satellite AI se poochhein",
+    subtitle: "Fasal ki growth, stress, paani ke sanket aur agla practical step poochhein. Jawab selected Sentinel image par based hoga.",
+    createReport: "Field report banayein",
+    creatingReport: "Report ban rahi hai…",
+    reportTitle: "Satellite field report",
+    downloadReport: "Report download karein",
+    inputPlaceholder: "Apne khet ke baare mein poochhein…",
+    send: "AI se poochhein",
+    thinking: "Satellite image analyse ho rahi hai…",
+    saveBoundary: "Satellite AI use karne ke liye pehle farm boundary save karein.",
+    prompts: [
+      "Khet ke kis hissa mein fasal ki growth kam dikh rahi hai?",
+      "Kya fasal mein paani ki kami ke sanket hain?",
+      "Kya is image se pest ya disease confirm ho sakta hai?",
+      "Ab khet mein mujhe kya check karna chahiye?"
+    ],
+    reportPrompt: "Selected satellite image ke basis par ek field report banayein. Visible patterns, possible concerns, ground checks aur practical next steps batayein.",
+    reportReady: "Selected satellite layer se report ban gayi hai."
+  },
+  mr: {
+    title: "SENSOTECH Satellite AI ला विचारा",
+    subtitle: "पिकांची वाढ, ताण, पाण्याचे संकेत आणि पुढील कृती विचारा. उत्तर निवडलेल्या Sentinel प्रतिमेवर आधारित असेल.",
+    createReport: "शेताचा अहवाल तयार करा",
+    creatingReport: "अहवाल तयार होत आहे…",
+    reportTitle: "Satellite शेत अहवाल",
+    downloadReport: "अहवाल डाउनलोड करा",
+    inputPlaceholder: "तुमच्या शेताबद्दल विचारा…",
+    send: "AI ला विचारा",
+    thinking: "Satellite प्रतिमेचे विश्लेषण सुरू आहे…",
+    saveBoundary: "Satellite AI वापरण्यासाठी आधी शेताची सीमा सेव्ह करा.",
+    prompts: [
+      "शेताच्या कोणत्या भागात पिकांची वाढ कमी दिसते?",
+      "पिकांमध्ये पाण्याच्या कमतरतेची चिन्हे आहेत का?",
+      "या प्रतिमेतून कीड किंवा रोग निश्चित होतो का?",
+      "आता शेतात काय तपासावे?"
+    ],
+    reportPrompt: "निवडलेल्या satellite प्रतिमेवर आधारित शेताचा अहवाल तयार करा. दिसणारे नमुने, संभाव्य समस्या, प्रत्यक्ष तपासण्या आणि पुढील कृती सांगा.",
+    reportReady: "निवडलेल्या satellite layer वरून अहवाल तयार झाला."
+  }
+};
 type ProviderStatus = "checking" | "connected" | "needs-credentials" | "unavailable";
 
 interface SatelliteViewProps {
   currentFarmName: string;
   farmId: string;
+  lang: Language;
   onBack: () => void;
   onMenuNavigate: (destination: SidebarDestination) => void;
 }
@@ -383,6 +475,7 @@ export default function SatelliteView({
   farmId,
   onBack,
   onMenuNavigate,
+  lang,
 }: SatelliteViewProps) {
   const today = useMemo(() => new Date(), []);
   const thirtyDaysAgo = useMemo(() => {
@@ -411,6 +504,12 @@ export default function SatelliteView({
   const [imageryRange, setImageryRange] = useState("");
   const [imagerySource, setImagerySource] = useState("");
   const [imageryError, setImageryError] = useState<string | null>(null);
+  const [satelliteAIQuestion, setSatelliteAIQuestion] = useState("");
+  const [satelliteAIMessages, setSatelliteAIMessages] = useState<SatelliteAIMessage[]>([]);
+  const [isAskingSatelliteAI, setIsAskingSatelliteAI] = useState(false);
+  const [isCreatingSatelliteReport, setIsCreatingSatelliteReport] = useState(false);
+  const [satelliteAIError, setSatelliteAIError] = useState<string | null>(null);
+  const [satelliteReport, setSatelliteReport] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -687,6 +786,92 @@ export default function SatelliteView({
     } finally {
       setIsLoadingImage(false);
     }
+  };
+
+
+  const handleSatelliteAI = async (
+    questionOverride?: string,
+    intent: "chat" | "report" = "chat",
+  ) => {
+    const question = (questionOverride ?? satelliteAIQuestion).trim();
+    if (!question || !geometry || !boundarySaved || isAskingSatelliteAI || isCreatingSatelliteReport) {
+      return;
+    }
+
+    const history = intent === "chat" ? satelliteAIMessages.slice(-8) : [];
+    if (intent === "chat") {
+      setSatelliteAIMessages((current) => [...current, { role: "user", content: question }]);
+      setSatelliteAIQuestion("");
+    } else {
+      setSatelliteReport(null);
+    }
+    setSatelliteAIError(null);
+    if (intent === "report") setIsCreatingSatelliteReport(true);
+    else setIsAskingSatelliteAI(true);
+
+    try {
+      const response = await apiFetch("/api/satellite/ask", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          farmId,
+          farmName: currentFarmName,
+          question,
+          language: lang,
+          intent,
+          satelliteMode,
+          layer: satelliteMode === "sentinel-2" ? layer : sentinel1Layer,
+          from: dateFrom,
+          to: dateTo,
+          history,
+        }),
+      });
+      const payload = (await response.json().catch(() => ({}))) as {
+        answer?: string;
+        error?: string;
+      };
+      if (!response.ok || !payload.answer) {
+        throw new Error(payload.error || "Satellite AI could not answer right now.");
+      }
+
+      if (intent === "report") {
+        setSatelliteReport(payload.answer);
+      } else {
+        setSatelliteAIMessages((current) => [
+          ...current,
+          { role: "assistant", content: payload.answer as string },
+        ]);
+      }
+    } catch (error) {
+      setSatelliteAIError(
+        error instanceof Error ? error.message : "Satellite AI is temporarily unavailable.",
+      );
+    } finally {
+      setIsAskingSatelliteAI(false);
+      setIsCreatingSatelliteReport(false);
+    }
+  };
+
+  const handleDownloadSatelliteReport = () => {
+    if (!satelliteReport) return;
+    const reportText = [
+      "SENSOTECH — " + currentFarmName,
+      "Satellite field report",
+      "Source: " + (satelliteMode === "sentinel-1" ? "Sentinel-1 GRD" : "Sentinel-2 L2A"),
+      "Layer: " + (satelliteMode === "sentinel-1" ? selectedSentinel1Layer.label : selectedLayer.label),
+      "Date window: " + dateFrom + " to " + dateTo,
+      "",
+      satelliteReport,
+      "",
+      "Note: Satellite observations are field-scale indicators and must be checked on the ground."
+    ].join("\n");
+    const blob = new Blob([reportText], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "SENSOTECH-" + farmId + "-satellite-report.txt";
+    anchor.click();
+    URL.revokeObjectURL(url);
   };
 
   const selectedLayer = SATELLITE_LAYERS.find((item) => item.id === layer) ?? SATELLITE_LAYERS[0];
@@ -1216,6 +1401,158 @@ export default function SatelliteView({
               )}
             </section>
           </div>
+
+
+          <section
+            className="rounded-2xl border p-4 sm:p-5"
+            style={{
+              background: "rgba(4, 20, 9, 0.9)",
+              borderColor: "rgba(74, 222, 128, 0.24)",
+            }}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div
+                  className="flex h-10 w-10 items-center justify-center rounded-xl"
+                  style={{ background: "rgba(74,222,128,0.12)", border: "1px solid rgba(74,222,128,0.25)" }}
+                >
+                  <Sparkles size={19} className="text-green-300" />
+                </div>
+                <div>
+                  <h2 className="text-base font-black text-white">{SATELLITE_AI_COPY[lang].title}</h2>
+                  <p className="mt-1 text-xs text-white/45">{SATELLITE_AI_COPY[lang].subtitle}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => void handleSatelliteAI(SATELLITE_AI_COPY[lang].reportPrompt, "report")}
+                disabled={!geometry || !boundarySaved || isAskingSatelliteAI || isCreatingSatelliteReport}
+                className="flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold text-green-100 transition hover:bg-green-400/10 disabled:cursor-not-allowed disabled:opacity-40"
+                style={{ borderColor: "rgba(74,222,128,0.32)", background: "rgba(74,222,128,0.08)" }}
+              >
+                {isCreatingSatelliteReport ? (
+                  <RefreshCw size={14} className="animate-spin" />
+                ) : (
+                  <ClipboardList size={14} />
+                )}
+                {isCreatingSatelliteReport ? SATELLITE_AI_COPY[lang].creatingReport : SATELLITE_AI_COPY[lang].createReport}
+              </button>
+            </div>
+
+            {!boundarySaved && (
+              <p className="mt-4 rounded-lg border border-amber-300/20 bg-amber-400/5 p-3 text-xs text-amber-100/75">
+                {SATELLITE_AI_COPY[lang].saveBoundary}
+              </p>
+            )}
+
+            {satelliteAIMessages.length > 0 && (
+              <div className="mt-4 max-h-96 space-y-3 overflow-y-auto rounded-xl border p-3" style={{ borderColor: "rgba(255,255,255,0.08)", background: "rgba(0,0,0,0.22)" }}>
+                {satelliteAIMessages.map((message, index) => (
+                  <div
+                    key={index}
+                    className={
+                      message.role === "user"
+                        ? "ml-auto max-w-[92%] whitespace-pre-wrap rounded-xl border border-green-300/20 bg-green-400/10 px-3 py-3 text-sm leading-relaxed text-green-50"
+                        : "mr-auto max-w-[92%] whitespace-pre-wrap rounded-xl border border-white/10 bg-white/[0.04] px-3 py-3 text-sm leading-relaxed text-white/85"
+                    }
+                  >
+                    {message.content}
+                  </div>
+                ))}
+                {isAskingSatelliteAI && (
+                  <div className="mr-auto flex items-center gap-2 rounded-xl bg-white/[0.04] px-3 py-3 text-xs text-green-100/70">
+                    <RefreshCw size={13} className="animate-spin" />
+                    {SATELLITE_AI_COPY[lang].thinking}
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div className="mt-4 flex flex-wrap gap-2">
+              {SATELLITE_AI_COPY[lang].prompts.map((prompt) => (
+                <button
+                  key={prompt}
+                  type="button"
+                  onClick={() => void handleSatelliteAI(prompt, "chat")}
+                  disabled={!geometry || !boundarySaved || isAskingSatelliteAI || isCreatingSatelliteReport}
+                  className="rounded-full border px-3 py-2 text-left text-[11px] text-green-100/80 transition hover:bg-green-400/10 disabled:opacity-40"
+                  style={{ borderColor: "rgba(74,222,128,0.18)", background: "rgba(74,222,128,0.04)" }}
+                >
+                  {prompt}
+                </button>
+              ))}
+            </div>
+
+            <form
+              className="mt-4 flex items-end gap-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void handleSatelliteAI();
+              }}
+            >
+              <textarea
+                value={satelliteAIQuestion}
+                onChange={(event) => setSatelliteAIQuestion(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && !event.shiftKey) {
+                    event.preventDefault();
+                    void handleSatelliteAI();
+                  }
+                }}
+                rows={2}
+                maxLength={1500}
+                placeholder={SATELLITE_AI_COPY[lang].inputPlaceholder}
+                disabled={!geometry || !boundarySaved || isAskingSatelliteAI || isCreatingSatelliteReport}
+                className="min-h-[54px] flex-1 resize-y rounded-xl border px-3 py-3 text-sm text-white outline-none placeholder:text-white/30 focus:border-green-400/50 disabled:opacity-50"
+                style={{ background: "rgba(0,0,0,0.24)", borderColor: "rgba(255,255,255,0.12)" }}
+              />
+              <button
+                type="submit"
+                disabled={!satelliteAIQuestion.trim() || !geometry || !boundarySaved || isAskingSatelliteAI || isCreatingSatelliteReport}
+                className="flex h-[54px] shrink-0 items-center gap-2 rounded-xl px-4 text-xs font-black transition disabled:cursor-not-allowed disabled:opacity-35"
+                style={{ background: "linear-gradient(135deg,#16a34a,#4ade80)", color: "#031207" }}
+              >
+                {isAskingSatelliteAI ? <RefreshCw size={15} className="animate-spin" /> : <Send size={15} />}
+                {isAskingSatelliteAI ? SATELLITE_AI_COPY[lang].thinking : SATELLITE_AI_COPY[lang].send}
+              </button>
+            </form>
+
+            {satelliteAIError && (
+              <p className="mt-3 flex items-start gap-2 text-xs text-red-200">
+                <AlertCircle size={14} className="mt-0.5 shrink-0" />
+                {satelliteAIError}
+              </p>
+            )}
+
+            {satelliteReport && (
+              <div className="mt-5 rounded-xl border p-4" style={{ borderColor: "rgba(74,222,128,0.25)", background: "rgba(74,222,128,0.045)" }}>
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="flex items-center gap-2 text-sm font-black text-green-100">
+                    <FileJson size={15} />
+                    {SATELLITE_AI_COPY[lang].reportTitle}
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={handleDownloadSatelliteReport}
+                    className="flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold text-green-100 hover:bg-green-400/10"
+                    style={{ borderColor: "rgba(74,222,128,0.25)" }}
+                  >
+                    <Download size={13} />
+                    {SATELLITE_AI_COPY[lang].downloadReport}
+                  </button>
+                </div>
+                <p className="mb-3 text-[10px] text-white/40">
+                  {SATELLITE_AI_COPY[lang].reportReady} · {satelliteMode === "sentinel-1" ? selectedSentinel1Layer.label : selectedLayer.label} · {dateFrom} – {dateTo}
+                </p>
+                <div className="whitespace-pre-wrap text-sm leading-relaxed text-white/85">{satelliteReport}</div>
+              </div>
+            )}
+
+            <p className="mt-4 flex items-start gap-2 text-[10px] leading-relaxed text-white/35">
+              <MessageCircle size={12} className="mt-0.5 shrink-0" />
+              AI observations are field-scale guidance only. Satellite imagery cannot confirm an individual plant problem, pest, or disease; verify recommendations with field scouting and soil measurements.
+            </p>
+          </section>
 
           <p className="text-center text-[10px] text-white/30">
             Contains modified Copernicus Sentinel data. Image availability depends on acquisition dates and cloud cover; the selected period is not a guaranteed capture date.
