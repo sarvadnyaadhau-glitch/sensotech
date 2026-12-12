@@ -61,6 +61,14 @@ function readText(value: unknown): string | null {
   return typeof value === "string" && value.trim() ? value.trim() : null;
 }
 
+function normalizeFarmId(value: string): string {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/[_\s-]*farm$/, "")
+    .replace(/[_\s-]+/g, "");
+}
+
 function readTimestamp(value: unknown): Date | null {
   if (typeof value === "number" && Number.isFinite(value)) {
     const milliseconds = value < 1_000_000_000_000 ? value * 1000 : value;
@@ -143,7 +151,7 @@ export function useSensorData(farmId: string): SensorDataState {
           readText(raw.farm_id) ??
           readText(raw.assignedFarmId);
 
-        if (reportedFarmId && reportedFarmId.toLowerCase() !== farmId.toLowerCase()) {
+        if (reportedFarmId && normalizeFarmId(reportedFarmId) !== normalizeFarmId(farmId)) {
           setState(
             emptyState(
               "farm-mismatch",
