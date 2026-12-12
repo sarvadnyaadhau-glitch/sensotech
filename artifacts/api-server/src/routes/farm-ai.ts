@@ -220,7 +220,6 @@ function buildFarmContext(input: Record<string, unknown>) {
         crop: null, fertilizer: null,
       };
   const fresh = canUseSensorValues && isFresh(sensorStatus);
-  const farmId = cleanText(input.farmId, 80);
   return {
     farmId,
     farmName: cleanText(input.farmName, 120) || "Selected farm",
@@ -277,7 +276,9 @@ async function createActionPlan(context: ReturnType<typeof buildFarmContext>, la
     "Soil type: " + context.soilType,
     "Irrigation method: " + context.irrigationMethod,
     "Farm location provided by profile: " + (context.location || "not supplied; this may be profile location, not exact field GPS"),
-    readSensorContext(context.sensorData, context.fresh),
+    context.sensorStatus.isDemoFallback === true
+      ? "The dashboard is displaying temporary demo placeholders only. The sensor has not yet sent a real reading; ignore all displayed demo values."
+      : readSensorContext(context.sensorData, context.fresh),
     weather.summary,
     satellite,
     "Task: Create a simple action plan for the next 3 days. Do not invent exact fertilizer amounts or irrigation timings.",
@@ -286,7 +287,7 @@ async function createActionPlan(context: ReturnType<typeof buildFarmContext>, la
   const response = await ai.models.generateContent({
     model: "gemini-3-flash-preview",
     contents: [{ role: "user", parts: [{ text: userContext }] }],
-    config: { systemInstruction: systemPrompt, responseMimeType: "application/json", maxOutputTokens: 650 },
+    config: { systemInstruction: systemPrompt, responseMimeType: "application/json", maxOutputTokens: 1200 },
   });
   const raw = response.text || "";
   let parsed: unknown;
