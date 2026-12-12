@@ -21,6 +21,14 @@ const QUICK_QUESTIONS: Record<Language, string[]> = {
   mr: ["आता पाणी द्यावे का?", "मातीचे रीडिंग समजावून सांगा", "पिकात काय तपासावे?"],
 };
 
+type RecommendationCard = {
+  status: "ready" | "check" | "hold";
+  title: string;
+  recommendation: string;
+  reason: string;
+  nextStep: string;
+};
+
 function display(value: number | null, suffix = ""): string {
   return value === null ? "—" : `${value}${suffix}`;
 }
@@ -42,6 +50,11 @@ export default function AIAdvisor({
   const [irrigationMethod, setIrrigationMethod] = useState("not-sure");
   const [actionPlan, setActionPlan] = useState<{
     summary: string;
+    recommendations: {
+      crop: RecommendationCard;
+      fertilizer: RecommendationCard;
+      watering: RecommendationCard;
+    };
     actions: Array<{ status: "do" | "check" | "hold"; title: string; timing: string; action: string; reason: string }>;
     important: string;
   } | null>(null);
@@ -55,6 +68,7 @@ export default function AIAdvisor({
 
   const statusText = {
     live: lang === "hi" ? "ताज़ा सेंसर डेटा" : lang === "mr" ? "नवीन सेन्सर डेटा" : "Recent sensor data",
+    demo: lang === "hi" ? "डेमो वैल्यू — असली रीडिंग नहीं" : lang === "mr" ? "डेमो मूल्य — खरी रीडिंग नाही" : "Demo values — not real readings",
     stale: lang === "hi" ? "पुराना डेटा — सलाह के लिए उपयोग नहीं होगा" : lang === "mr" ? "जुना डेटा — सल्ल्यासाठी वापरणार नाही" : "Stale data — not used as current evidence",
     "timestamp-unknown": lang === "hi" ? "समय की जानकारी नहीं" : lang === "mr" ? "वेळेची माहिती नाही" : "Update time unknown",
     "no-data": lang === "hi" ? "सेंसर डेटा नहीं मिला" : lang === "mr" ? "सेन्सर डेटा मिळाला नाही" : "No sensor readings found",
@@ -82,7 +96,7 @@ export default function AIAdvisor({
           language: lang,
           farmId,
           farmName: currentFarmName,
-          cropType: cropTypeInput.trim() || sensor.data.crop,
+          cropType: cropTypeInput.trim() || (sensor.isDemoFallback ? null : sensor.data.crop),
           cropStage,
           soilType,
           irrigationMethod,
@@ -91,6 +105,7 @@ export default function AIAdvisor({
           sensorStatus: {
             status: sensor.status,
             isFresh: sensor.isFresh,
+            isDemoFallback: sensor.isDemoFallback,
             lastUpdatedAt: sensor.lastUpdatedAt?.toISOString() ?? null,
           },
         }),
@@ -126,7 +141,7 @@ export default function AIAdvisor({
           farmId,
           farmName: currentFarmName,
           language: lang,
-          cropType: cropTypeInput.trim() || sensor.data.crop,
+          cropType: cropTypeInput.trim() || (sensor.isDemoFallback ? null : sensor.data.crop),
           cropStage,
           soilType,
           irrigationMethod,
@@ -135,6 +150,7 @@ export default function AIAdvisor({
           sensorStatus: {
             status: sensor.status,
             isFresh: sensor.isFresh,
+            isDemoFallback: sensor.isDemoFallback,
             lastUpdatedAt: sensor.lastUpdatedAt?.toISOString() ?? null,
           },
         }),
@@ -151,6 +167,14 @@ export default function AIAdvisor({
       setPlanning(false);
     }
   };
+
+  const recommendationCards = actionPlan
+    ? [
+        { id: "crop", icon: "🌱", color: "#4ade80", label: lang === "hi" ? "फसल की सिफारिश" : lang === "mr" ? "पीक शिफारस" : "Crop recommendation", card: actionPlan.recommendations.crop },
+        { id: "fertilizer", icon: "🧪", color: "#fde047", label: lang === "hi" ? "कौन-सी खाद डालें?" : lang === "mr" ? "कोणते खत वापरावे?" : "Which fertilizer should I use?", card: actionPlan.recommendations.fertilizer },
+        { id: "watering", icon: "💧", color: "#60a5fa", label: lang === "hi" ? "पानी कब देना चाहिए?" : lang === "mr" ? "पाणी कधी द्यावे?" : "Watering guidance", card: actionPlan.recommendations.watering },
+      ]
+    : [];
 
   const metrics = [
     { label: lang === "hi" ? "नमी" : lang === "mr" ? "ओलावा" : "Moisture", value: display(sensor.data.moisture, "%") },
@@ -201,7 +225,51 @@ export default function AIAdvisor({
               {sensor.lastUpdatedAt.toLocaleString(lang === "hi" ? "hi-IN" : lang === "mr" ? "mr-IN" : "en-IN")}
             </p>
           )}
+          {sensor.isDemoFallback && (
+            <p className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs leading-5 text-amber-100">
+              {lang === "hi"
+                ? "ये केवल स्क्रीन के लिए अस्थायी डेमो नंबर हैं। AI इन्हें असली मिट्टी की जांच नहीं मानेगा। असली सेंसर डेटा आते ही ये अपने-आप हट जाएंगे।"
+                : lang === "mr"
+                  ? "हे फक्त स्क्रीनवरील तात्पुरते डेमो आकडे आहेत. AI त्यांना खरी माती तपासणी मानणार नाही. खरा सेन्सर डेटा आला की हे आपोआप हटतील."
+                  : "These are temporary display-only demo numbers. AI will not treat them as real soil readings. They disappear automatically when the first real sensor values arrive."}
+            </p>
+          )}
         </section>
+
+        {actionPlan && (
+          <section className="space-y-3">
+            <div className="flex items-center justify-between gap-3 px-1">
+              <div>
+                <h2 className="text-lg font-black">{lang === "hi" ? "आपके खेत के लिए AI सुझाव" : lang === "mr" ? "तुमच्या शेतासाठी AI सूचना" : "AI recommendations for your farm"}</h2>
+                <p className="mt-1 text-xs text-white/50">{actionPlan.summary}</p>
+              </div>
+              <span className="shrink-0 rounded-full border border-green-700/40 bg-green-900/20 px-2.5 py-1 text-[10px] text-green-200">SENSOTECH AI</span>
+            </div>
+            <div className="grid gap-3">
+              {recommendationCards.map(({ id, icon, color, label, card }) => (
+                <article key={id} className="rounded-2xl border border-white/10 bg-[#09170c] p-4" style={{ borderLeft: `3px solid ${color}` }}>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/5 text-xl">{icon}</span>
+                      <div className="min-w-0">
+                        <p className="text-xs text-white/45">{label}</p>
+                        <h3 className="font-bold text-white">{card.title}</h3>
+                      </div>
+                    </div>
+                    <span className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold uppercase ${card.status === "ready" ? "bg-green-500/15 text-green-200" : card.status === "hold" ? "bg-amber-500/15 text-amber-200" : "bg-sky-500/15 text-sky-200"}`}>
+                      {card.status === "ready" ? (lang === "hi" ? "तैयार" : lang === "mr" ? "तयार" : "Ready") : card.status === "hold" ? (lang === "hi" ? "रुकें" : lang === "mr" ? "थांबा" : "Wait") : (lang === "hi" ? "जांचें" : lang === "mr" ? "तपासा" : "Check")}
+                    </span>
+                  </div>
+                  <p className="mt-3 text-sm font-semibold leading-6 text-green-100">{card.recommendation}</p>
+                  <div className="mt-3 rounded-xl border border-white/5 bg-black/20 p-3">
+                    <p className="text-xs leading-5 text-white/65">{card.reason}</p>
+                    <p className="mt-2 text-xs font-medium leading-5" style={{ color }}>{card.nextStep}</p>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </section>
+        )}
 
         <section className="rounded-2xl border border-green-800/50 bg-[#09170c] p-4">
           <h2 className="text-lg font-bold">{lang === "hi" ? "अपने खेत के बारे में पूछें" : lang === "mr" ? "तुमच्या शेताबद्दल विचारा" : "Ask about your farm"}</h2>
@@ -261,7 +329,7 @@ export default function AIAdvisor({
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h2 className="text-lg font-bold">{lang === "hi" ? "मेरे खेत का काम प्लान" : lang === "mr" ? "माझ्या शेताचा कृती आराखडा" : "Create farm action plan"}</h2>
-              <p className="mt-1 text-sm text-white/55">{lang === "hi" ? "फसल और उसकी अवस्था बताएं। AI सेंसर, मौसम और उपलब्ध सैटेलाइट रिपोर्ट देखेगा।" : lang === "mr" ? "पीक आणि त्याची अवस्था सांगा. AI सेन्सर, हवामान आणि उपलब्ध सॅटेलाइट अहवाल पाहील." : "Add your crop details. AI checks available sensor readings, the 3-day forecast and this farm's saved satellite report."}</p>
+              <p className="mt-1 text-sm text-white/55">{lang === "hi" ? "फसल और उसकी अवस्था बताएं। AI सेंसर, मौसम और उपलब्ध सैटेलाइट रिपोर्ट देखेगा।" : lang === "mr" ? "पीक आणि त्याची अवस्था सांगा. AI सेन्सर, हवामान आणि उपलब्ध सॅटेलाइट अहवाल पाहील." : "Add crop and field details. AI creates separate crop, fertilizer and watering cards using the available evidence."}</p>
             </div>
             <span className="rounded-full border border-white/10 px-3 py-1 text-[10px] text-white/45">{currentFarmName}</span>
           </div>
@@ -269,7 +337,7 @@ export default function AIAdvisor({
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             <label className="text-xs text-white/65">
               {lang === "hi" ? "फसल" : lang === "mr" ? "पीक" : "Crop"}
-              <input value={cropTypeInput} onChange={(event) => setCropTypeInput(event.target.value)} placeholder={sensor.data.crop || "e.g. Cotton"} maxLength={80} className="mt-1 w-full rounded-xl border border-white/15 bg-black/30 px-3 py-2.5 text-sm text-white outline-none focus:border-green-500" />
+              <input value={cropTypeInput} onChange={(event) => setCropTypeInput(event.target.value)} placeholder={lang === "hi" ? "जैसे कपास" : lang === "mr" ? "उदा. कापूस" : "e.g. Cotton (leave blank to ask AI)"} maxLength={80} className="mt-1 w-full rounded-xl border border-white/15 bg-black/30 px-3 py-2.5 text-sm text-white outline-none focus:border-green-500" />
             </label>
             <label className="text-xs text-white/65">
               {lang === "hi" ? "फसल की अवस्था" : lang === "mr" ? "पिकाची अवस्था" : "Crop stage"}
