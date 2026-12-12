@@ -1,5 +1,6 @@
 import { clerkClient, getAuth } from "@clerk/express";
 import { Router, type Request } from "express";
+import { getSatelliteEvalscript, isSatelliteLayer, type SatelliteLayer } from "../lib/satellite-indices";
 import {
   MAX_PRIVATE_METADATA_BYTES,
   isAllowedSatelliteFarmId,
@@ -29,56 +30,6 @@ interface BoundaryMap {
 
 let cachedAccessToken: string | null = null;
 let cachedTokenExpiresAt = 0;
-
-const TRUE_COLOR_EVALSCRIPT = [
-  "//VERSION=3",
-  "function setup() {",
-  "  return {",
-  "    input: ['B04', 'B03', 'B02', 'SCL'],",
-  "    output: { bands: 4, sampleType: 'AUTO' }",
-  "  };",
-  "}",
-  "function evaluatePixel(sample) {",
-  "  var scl = sample.SCL;",
-  "  if (scl === 0 || scl === 1 || scl === 3 || scl === 8 || scl === 9 || scl === 10 || scl === 11) {",
-  "    return [0, 0, 0, 0];",
-  "  }",
-  "  return [2.5 * sample.B04, 2.5 * sample.B03, 2.5 * sample.B02, 1];",
-  "}",
-].join("\n");
-
-const NDVI_EVALSCRIPT = [
-  "//VERSION=3",
-  "function setup() {",
-  "  return {",
-  "    input: ['B04', 'B08', 'SCL'],",
-  "    output: { bands: 4, sampleType: 'UINT8' }",
-  "  };",
-  "}",
-  "function evaluatePixel(sample) {",
-  "  var scl = sample.SCL;",
-  "  if (scl === 0 || scl === 1 || scl === 3 || scl === 8 || scl === 9 || scl === 10 || scl === 11) {",
-  "    return [0, 0, 0, 0];",
-  "  }",
-  "  var redBand = sample.B04;",
-  "  var nirBand = sample.B08;",
-  "  var denominator = nirBand + redBand;",
-  "  if (!denominator || !isFinite(denominator)) return [0, 0, 0, 0];",
-  "  var ndvi = (nirBand - redBand) / denominator;",
-  "  var red, green, blue;",
-  "  if (ndvi < 0.2) {",
-  "    var t = Math.max(0, Math.min(1, (ndvi + 0.2) / 0.4));",
-  "    red = 150 + 95 * t; green = 65 + 125 * t; blue = 45 + 10 * t;",
-  "  } else if (ndvi < 0.5) {",
-  "    var t = (ndvi - 0.2) / 0.3;",
-  "    red = 245 - 150 * t; green = 190 + 35 * t; blue = 55 - 20 * t;",
-  "  } else {",
-  "    var t = Math.max(0, Math.min(1, (ndvi - 0.5) / 0.4));",
-  "    red = 95 - 70 * t; green = 225 - 45 * t; blue = 35 + 15 * t;",
-  "  }",
-  "  return [Math.round(red), Math.round(green), Math.round(blue), 255];",
-  "}",
-].join("\n");
 
 function getAuthUserId(req: Request): string | null {
   const { userId } = getAuth(req);
@@ -209,7 +160,7 @@ async function getAccessToken(forceRefresh = false): Promise<string> {
 
 async function requestSatelliteImage(
   geometry: SatelliteGeometry,
-  layer: "true-color" | "ndvi",
+  layer: SatelliteLayer,
   from: string,
   to: string,
 ): Promise<Response> {
@@ -245,7 +196,7 @@ async function requestSatelliteImage(
         },
       ],
     },
-    evalscript: layer === "ndvi" ? NDVI_EVALSCRIPT : TRUE_COLOR_EVALSCRIPT,
+    evalscript: getSatelliteEvalscript(layer),
   };
 
   const send = (token: string) =>
@@ -411,8 +362,8 @@ router.post("/preview", async (req, res) => {
     });
     return;
   }
-  if (layer !== "true-color" && layer !== "ndvi") {
-    res.status(400).json({ error: "Layer must be true-color or ndvi." });
+  if (!isSatelliteLayer(layer)) {
+    res.status(400).json({ error: "Unsupported satellite layer." });
     return;
   }
 
