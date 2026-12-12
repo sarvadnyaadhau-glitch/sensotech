@@ -362,6 +362,9 @@ router.post("/ask", async (req, res) => {
     }
     res.json({
       answer: answer.replace(/Sensotech/gi, "SENSOTECH").trim(),
+      confidence: context.fresh
+        ? "recent-device-readings-not-lab-verified"
+        : "general-guidance-no-verified-current-sensor-data",
       dataSources: {
         sensorFresh: context.fresh,
         weatherAvailable: weather.available,
