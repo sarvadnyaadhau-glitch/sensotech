@@ -20,7 +20,54 @@ type Position = [number, number];
 type SatelliteGeometry =
   | { type: "Polygon"; coordinates: Position[][] }
   | { type: "MultiPolygon"; coordinates: Position[][][] };
-type SatelliteLayer = "true-color" | "ndvi";
+const SATELLITE_LAYERS = [
+  { id: "true-color", label: "True colour", description: "Natural RGB", group: "Visual composites", note: "Natural-looking red, green and blue satellite image for visual inspection." },
+  { id: "false-color", label: "False colour", description: "Vegetation in red", group: "Visual composites", note: "Near-infrared composite. Healthy vegetation is usually shown in red; this is not a natural-colour photograph." },
+  { id: "swir-composite", label: "SWIR composite", description: "Surface and moisture patterns", group: "Visual composites", note: "Short-wave infrared composite for broad surface, vegetation-moisture and disturbance patterns. It is not a direct soil-moisture measurement." },
+  { id: "red-edge-composite", label: "Red-edge composite", description: "Crop canopy patterns", group: "Visual composites", note: "Red-edge bands help reveal canopy and vegetation differences. These source bands have 20 m native resolution." },
+
+  { id: "ndvi", label: "NDVI", description: "Vegetation greenness", group: "Crop & vegetation", note: "Normalized Difference Vegetation Index: a broad indicator of green vegetation density and condition, not a direct diagnosis of nutrients, disease or yield." },
+  { id: "gndvi", label: "GNDVI", description: "Green-band vegetation index", group: "Crop & vegetation", note: "Uses the green band instead of red and can provide a complementary canopy-greenness / chlorophyll-sensitive signal." },
+  { id: "ndre", label: "NDRE", description: "Red-edge vegetation index", group: "Crop & vegetation", note: "Red-edge index useful as a complementary canopy and chlorophyll-sensitive indicator, particularly in denser or more mature crops. Native red-edge resolution is 20 m." },
+  { id: "ndre2", label: "NDRE-2", description: "Red-edge band 6 variant", group: "Crop & vegetation", note: "Alternative NDRE using Sentinel-2 band B06. Compare it with NDRE and field observations; native source resolution is 20 m." },
+  { id: "ndre3", label: "NDRE-3", description: "Red-edge band 7 variant", group: "Crop & vegetation", note: "Alternative NDRE using Sentinel-2 band B07. It offers a different red-edge response; native source resolution is 20 m." },
+  { id: "evi", label: "EVI", description: "Enhanced vegetation index", group: "Crop & vegetation", note: "Enhanced Vegetation Index uses blue, red and near-infrared reflectance and can be useful where dense canopy makes NDVI less sensitive." },
+  { id: "evi2", label: "EVI-2", description: "Two-band EVI", group: "Crop & vegetation", note: "Two-band Enhanced Vegetation Index variant that does not require the blue band." },
+  { id: "savi", label: "SAVI", description: "Soil-adjusted vegetation", group: "Crop & vegetation", note: "Soil-Adjusted Vegetation Index reduces background-soil influence, especially where crop cover is sparse." },
+  { id: "osavi", label: "OSAVI", description: "Optimized soil adjustment", group: "Crop & vegetation", note: "Optimized Soil-Adjusted Vegetation Index is designed to reduce soil-brightness effects in partially covered fields." },
+  { id: "msavi", label: "MSAVI-2", description: "Modified soil adjustment", group: "Crop & vegetation", note: "Modified SAVI can be useful during early growth or where much of the soil remains exposed." },
+  { id: "reci", label: "RECI", description: "Red-edge chlorophyll proxy", group: "Crop & vegetation", note: "Red-Edge Chlorophyll Index is sensitive to canopy chlorophyll differences; it is not a laboratory chlorophyll measurement." },
+  { id: "ci-green", label: "CI Green", description: "Green chlorophyll proxy", group: "Crop & vegetation", note: "Green Chlorophyll Index provides a chlorophyll-sensitive vegetation signal, best interpreted alongside crop stage and field observations." },
+  { id: "mtci", label: "MTCI", description: "Red-edge chlorophyll index", group: "Crop & vegetation", note: "MERIS Terrestrial Chlorophyll Index-style red-edge ratio. Sentinel-2 red-edge bands are natively 20 m and the result is a proxy, not a measured chlorophyll concentration." },
+  { id: "mcari", label: "MCARI", description: "Chlorophyll-sensitive index", group: "Crop & vegetation", note: "Modified Chlorophyll Absorption in Reflectance Index is sensitive to leaf-pigment and canopy differences; interpretation depends on crop and canopy structure." },
+  { id: "tcari", label: "TCARI", description: "Transformed chlorophyll index", group: "Crop & vegetation", note: "Transformed Chlorophyll Absorption in Reflectance Index is a spectral indicator, not a direct leaf test. Use with crop-specific calibration." },
+  { id: "nirv", label: "NIRv", description: "Near-infrared vegetation signal", group: "Crop & vegetation", note: "NDVI multiplied by near-infrared reflectance; a canopy/productivity-related proxy, not a measured biomass or yield value." },
+  { id: "arvi", label: "ARVI", description: "Atmosphere-resistant vegetation", group: "Crop & vegetation", note: "Atmospherically Resistant Vegetation Index uses the blue band to reduce some atmospheric effects; clouds and haze can still affect imagery." },
+  { id: "vari", label: "VARI", description: "Visible-band vegetation", group: "Crop & vegetation", note: "Visible Atmospherically Resistant Index uses RGB bands and can help show relative green cover; it is less robust than NIR-based indices." },
+  { id: "sipi", label: "SIPI", description: "Pigment-sensitive ratio", group: "Crop & vegetation", note: "Structure Insensitive Pigment Index is an exploratory pigment-related spectral ratio. Do not interpret it as a direct plant-health score without local calibration." },
+  { id: "dvi", label: "DVI", description: "Difference vegetation index", group: "Crop & vegetation", note: "Difference Vegetation Index is the near-infrared minus red reflectance. Its scale is affected by illumination and reflectance conditions." },
+  { id: "rvi", label: "RVI", description: "Ratio vegetation index", group: "Crop & vegetation", note: "Ratio Vegetation Index is the near-infrared / red ratio. It can complement NDVI but is sensitive to low red-band values." },
+
+  { id: "ndmi", label: "NDMI", description: "Canopy moisture proxy", group: "Moisture & water", note: "Normalized Difference Moisture Index responds to vegetation water content using NIR and SWIR. It does not measure water in the soil." },
+  { id: "msi", label: "MSI", description: "Moisture stress ratio", group: "Moisture & water", note: "Moisture Stress Index is SWIR / NIR; higher values can indicate lower canopy water content or greater moisture stress. It is not a soil-moisture sensor." },
+  { id: "ndwi", label: "NDWI", description: "Open-water indicator", group: "Moisture & water", note: "Green–NIR Normalized Difference Water Index is mainly used to highlight open water and water boundaries, not crop water status." },
+  { id: "mndwi", label: "MNDWI", description: "Modified water index", group: "Moisture & water", note: "Modified NDWI uses green and SWIR to emphasize open water and suppress some built-up / soil background." },
+
+  { id: "bsi", label: "BSI", description: "Bare-soil exposure", group: "Surface & environment", note: "Bare Soil Index highlights exposed soil and low-vegetation surfaces. It does not reveal NPK, pH, salinity or soil fertility." },
+  { id: "ndbi", label: "NDBI", description: "Built-up surface indicator", group: "Surface & environment", note: "Normalized Difference Built-up Index is primarily an urban / built-surface indicator and is included as contextual mapping, not a crop-health metric." },
+  { id: "nbr", label: "NBR", description: "Burn / disturbance indicator", group: "Surface & environment", note: "Normalized Burn Ratio is commonly used for burn and vegetation-disturbance mapping. Changes over time are more informative than a single image." },
+  { id: "nbr2", label: "NBR-2", description: "SWIR disturbance index", group: "Surface & environment", note: "NBR2 uses two SWIR bands and can help examine burn-related and surface-moisture changes." },
+  { id: "ndsi", label: "NDSI", description: "Snow / surface index", group: "Surface & environment", note: "Normalized Difference Snow Index is mainly designed for snow mapping. It is included for completeness but has limited everyday relevance to farms in Maharashtra." },
+] as const;
+
+type SatelliteLayer = (typeof SATELLITE_LAYERS)[number]["id"];
+
+const SATELLITE_LAYER_GROUPS = [
+  { title: "Visual composites", layers: SATELLITE_LAYERS.filter((item) => item.group === "Visual composites") },
+  { title: "Crop & vegetation", layers: SATELLITE_LAYERS.filter((item) => item.group === "Crop & vegetation") },
+  { title: "Moisture & water", layers: SATELLITE_LAYERS.filter((item) => item.group === "Moisture & water") },
+  { title: "Surface & environment", layers: SATELLITE_LAYERS.filter((item) => item.group === "Surface & environment") },
+] as const;
 type ProviderStatus = "checking" | "connected" | "needs-credentials" | "unavailable";
 
 interface SatelliteViewProps {
@@ -587,6 +634,7 @@ export default function SatelliteView({
     }
   };
 
+  const selectedLayer = SATELLITE_LAYERS.find((item) => item.id === layer) ?? SATELLITE_LAYERS[0];
   const outlinePoints = geometry ? getOutlinePoints(geometry) : [];
   const boundaryPointCount = geometry ? geometryPointCount(geometry) : 0;
   const imageryCanBeGenerated =
@@ -655,7 +703,7 @@ export default function SatelliteView({
                 </div>
                 <h2 className="text-lg font-bold text-white">Copernicus Sentinel-2</h2>
                 <p className="mt-1 max-w-2xl text-sm text-white/55">
-                  True-colour satellite imagery and a vegetation greenness (NDVI) layer for the selected farm boundary.
+                  True-colour and false-colour imagery plus crop, canopy-moisture, water and surface analysis layers for the selected farm boundary.
                 </p>
               </div>
               <div
@@ -901,41 +949,43 @@ export default function SatelliteView({
                 Select a layer and date range. The service searches Sentinel-2 L2A scenes and mosaics the least-cloudy available data in that period.
               </p>
 
-              <div className="mt-4 grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setLayer("true-color");
-                    setImageryUrl(null);
-                    setImageryError(null);
-                  }}
-                  className="rounded-xl border p-3 text-left transition"
-                  style={{
-                    borderColor: layer === "true-color" ? "rgba(74,222,128,0.55)" : "rgba(255,255,255,0.1)",
-                    background: layer === "true-color" ? "rgba(74,222,128,0.1)" : "rgba(0,0,0,0.18)",
-                  }}
-                >
-                  <ImageIcon size={18} className="mb-2 text-green-300" />
-                  <span className="block text-xs font-bold text-white">True colour</span>
-                  <span className="text-[10px] text-white/40">Natural RGB view</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setLayer("ndvi");
-                    setImageryUrl(null);
-                    setImageryError(null);
-                  }}
-                  className="rounded-xl border p-3 text-left transition"
-                  style={{
-                    borderColor: layer === "ndvi" ? "rgba(74,222,128,0.55)" : "rgba(255,255,255,0.1)",
-                    background: layer === "ndvi" ? "rgba(74,222,128,0.1)" : "rgba(0,0,0,0.18)",
-                  }}
-                >
-                  <Leaf size={18} className="mb-2 text-green-300" />
-                  <span className="block text-xs font-bold text-white">NDVI</span>
-                  <span className="text-[10px] text-white/40">Vegetation greenness</span>
-                </button>
+              <div className="mt-4 space-y-4">
+                {SATELLITE_LAYER_GROUPS.map((group) => (
+                  <div key={group.title}>
+                    <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.15em] text-green-200/65">{group.title}</p>
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                      {group.layers.map((option) => {
+                        const active = layer === option.id;
+                        return (
+                          <button
+                            key={option.id}
+                            type="button"
+                            onClick={() => {
+                              setLayer(option.id);
+                              setImageryUrl(null);
+                              setImageryError(null);
+                            }}
+                            aria-pressed={active}
+                            title={option.note}
+                            className="rounded-xl border p-3 text-left transition"
+                            style={{
+                              borderColor: active ? "rgba(74,222,128,0.6)" : "rgba(255,255,255,0.1)",
+                              background: active ? "rgba(74,222,128,0.1)" : "rgba(0,0,0,0.18)",
+                            }}
+                          >
+                            <span className="block text-xs font-bold text-white">{option.label}</span>
+                            <span className="mt-1 block text-[10px] leading-relaxed text-white/45">{option.description}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="mt-3 rounded-lg border p-3" style={{ borderColor: "rgba(74,222,128,0.16)", background: "rgba(74,222,128,0.04)" }}>
+                <p className="text-xs font-semibold text-green-100">About {selectedLayer.label}</p>
+                <p className="mt-1 text-[10px] leading-relaxed text-white/55">{selectedLayer.note}</p>
               </div>
 
               <div className="mt-4 grid grid-cols-2 gap-3">
@@ -1003,12 +1053,12 @@ export default function SatelliteView({
                 <div className="mt-4 overflow-hidden rounded-xl border" style={{ borderColor: "rgba(74,222,128,0.28)" }}>
                   <img
                     src={imageryUrl}
-                    alt={layer === "ndvi" ? "Sentinel-2 NDVI vegetation greenness image" : "Sentinel-2 true-colour satellite image"}
+                    alt={`${selectedLayer.label} satellite analysis of ${currentFarmName}`}
                     className="block w-full bg-black object-contain"
                   />
                   <div className="flex flex-wrap items-center justify-between gap-2 p-3" style={{ background: "rgba(0,0,0,0.3)" }}>
                     <div>
-                      <p className="text-xs font-bold text-green-100">{layer === "ndvi" ? "NDVI layer" : "True-colour layer"}</p>
+                      <p className="text-xs font-bold text-green-100">{selectedLayer.label + " layer"}</p>
                       <p className="text-[10px] text-white/45">{imagerySource} · {imageryRange}</p>
                     </div>
                     <span className="rounded-full px-2 py-1 text-[9px] font-semibold text-green-200" style={{ background: "rgba(74,222,128,0.1)" }}>
