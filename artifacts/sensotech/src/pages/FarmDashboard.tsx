@@ -105,7 +105,7 @@ function wmoToWeather(code: number): { icon: string; cond: string } {
 }
 
 const WEATHER_CACHE_PREFIX = "sensotech_weather_v1:";
-const AKOLA_WEATHER_LOCATION = "Akola, Maharashtra, India";
+const AKOLA_WEATHER_LOCATION = "Akola, Maharashtra";
 
 function getCachedWeather(cacheKey: string): { date: string; days: WeatherDay[] } | null {
   try {
