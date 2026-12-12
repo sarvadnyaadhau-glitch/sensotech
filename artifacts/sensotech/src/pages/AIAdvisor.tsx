@@ -176,13 +176,94 @@ export default function AIAdvisor({
     void createActionPlan();
   }, [farmId, lang, sensor.loading, sensor.isDemoFallback, sensor.status, sensor.lastUpdatedAt, createActionPlan]);
 
-  const recommendationCards = actionPlan
-    ? [
-        { id: "crop", icon: "🌱", color: "#4ade80", label: lang === "hi" ? "फसल की सिफारिश" : lang === "mr" ? "पीक शिफारस" : "Crop recommendation", card: actionPlan.recommendations.crop },
-        { id: "fertilizer", icon: "🧪", color: "#fde047", label: lang === "hi" ? "कौन-सी खाद डालें?" : lang === "mr" ? "कोणते खत वापरावे?" : "Which fertilizer should I use?", card: actionPlan.recommendations.fertilizer },
-        { id: "watering", icon: "💧", color: "#60a5fa", label: lang === "hi" ? "पानी कब देना चाहिए?" : lang === "mr" ? "पाणी कधी द्यावे?" : "Watering guidance", card: actionPlan.recommendations.watering },
-      ]
-    : [];
+  const fallbackRecommendations: {
+    crop: RecommendationCard;
+    fertilizer: RecommendationCard;
+    watering: RecommendationCard;
+  } = lang === "hi"
+    ? {
+        crop: {
+          status: "check",
+          title: "फसल की जानकारी चाहिए",
+          recommendation: "कौन-सी फसल लगी है और अभी किस अवस्था में है, बताएं।",
+          reason: "फसल की जानकारी के बिना सही सलाह देना संभव नहीं है।",
+          nextStep: "नीचे फसल का नाम और अवस्था भरें।",
+        },
+        fertilizer: {
+          status: "hold",
+          title: "अभी खाद न चुनें",
+          recommendation: "सिर्फ सेंसर के नंबर देखकर खाद न डालें।",
+          reason: "मिट्टी की जांच और फसल की पक्की जानकारी जरूरी है।",
+          nextStep: "मिट्टी की जांच रिपोर्ट से खाद तय करें।",
+        },
+        watering: {
+          status: "check",
+          title: "जड़ों के पास मिट्टी जांचें",
+          recommendation: "पानी देने से पहले जड़ों के पास मिट्टी की नमी जांचें।",
+          reason: "सेंसर का अपडेट समय अभी पता नहीं है।",
+          nextStep: "खेत की मिट्टी देखकर ही पानी देने का फैसला करें।",
+        },
+      }
+    : lang === "mr"
+      ? {
+          crop: {
+            status: "check",
+            title: "पिकाची माहिती हवी",
+            recommendation: "कोणते पीक लावले आहे आणि ते कोणत्या अवस्थेत आहे ते सांगा.",
+            reason: "पिकाची माहिती नसताना योग्य सल्ला देता येत नाही.",
+            nextStep: "खाली पिकाचे नाव आणि अवस्था भरा.",
+          },
+          fertilizer: {
+            status: "hold",
+            title: "आत्ता खत निवडू नका",
+            recommendation: "फक्त सेन्सरच्या आकड्यांवरून खत टाकू नका.",
+            reason: "मातीची तपासणी आणि पिकाची खात्रीशीर माहिती आवश्यक आहे.",
+            nextStep: "माती परीक्षण अहवालावरून खत ठरवा.",
+          },
+          watering: {
+            status: "check",
+            title: "मुळांजवळील माती तपासा",
+            recommendation: "पाणी देण्यापूर्वी मुळांजवळील मातीतील ओलावा तपासा.",
+            reason: "सेन्सर अपडेटची वेळ सध्या उपलब्ध नाही.",
+            nextStep: "शेतातील माती तपासूनच पाणी देण्याचा निर्णय घ्या.",
+          },
+        }
+      : {
+          crop: {
+            status: "check",
+            title: "Crop details needed",
+            recommendation: "Tell us which crop is planted and its current stage.",
+            reason: "A crop-specific suggestion needs confirmed crop details.",
+            nextStep: "Enter the crop name and stage below.",
+          },
+          fertilizer: {
+            status: "hold",
+            title: "Wait before choosing fertilizer",
+            recommendation: "Do not apply fertilizer based only on sensor numbers.",
+            reason: "A soil test and confirmed crop details are needed.",
+            nextStep: "Use a soil-test report before choosing fertilizer.",
+          },
+          watering: {
+            status: "check",
+            title: "Check soil near the roots",
+            recommendation: "Check soil moisture near the roots before watering.",
+            reason: "The sensor update time is currently unknown.",
+            nextStep: "Check the field soil before deciding to irrigate.",
+          },
+        };
+  const visibleRecommendations = actionPlan?.recommendations ?? fallbackRecommendations;
+  const recommendationSummary = actionPlan?.summary ?? (
+    lang === "hi"
+      ? "अभी केवल शुरुआती जांच दिख रही है। AI सुझाव मिलने पर ये कार्ड अपडेट होंगे।"
+      : lang === "mr"
+        ? "सध्या फक्त प्राथमिक तपासण्या दाखवल्या आहेत. AI सूचना मिळाल्यावर हे कार्ड अपडेट होतील."
+        : "Showing basic checks for now. These cards update when the AI plan is available."
+  );
+  const recommendationCards = [
+    { id: "crop", icon: "🌱", color: "#4ade80", label: lang === "hi" ? "फसल की सिफारिश" : lang === "mr" ? "पीक शिफारस" : "Crop recommendation", card: visibleRecommendations.crop },
+    { id: "fertilizer", icon: "🧪", color: "#fde047", label: lang === "hi" ? "कौन-सी खाद डालें?" : lang === "mr" ? "कोणते खत वापरावे?" : "Which fertilizer should I use?", card: visibleRecommendations.fertilizer },
+    { id: "watering", icon: "💧", color: "#60a5fa", label: lang === "hi" ? "पानी कब देना चाहिए?" : lang === "mr" ? "पाणी कधी द्यावे?" : "Watering guidance", card: visibleRecommendations.watering },
+  ];
 
   const metrics = [
     { label: lang === "hi" ? "नमी" : lang === "mr" ? "ओलावा" : "Moisture", value: display(sensor.data.moisture, "%") },
@@ -244,14 +325,13 @@ export default function AIAdvisor({
           )}
         </section>
 
-        {actionPlan && (
           <section className="space-y-3">
             <div className="flex items-center justify-between gap-3 px-1">
               <div>
                 <h2 className="text-lg font-black">{lang === "hi" ? "आपके खेत के लिए AI सुझाव" : lang === "mr" ? "तुमच्या शेतासाठी AI सूचना" : "AI recommendations for your farm"}</h2>
                 <p className="mt-1 text-xs text-white/50">{actionPlan.summary}</p>
               </div>
-              <span className="shrink-0 rounded-full border border-green-700/40 bg-green-900/20 px-2.5 py-1 text-[10px] text-green-200">SENSOTECH AI</span>
+              <span className="shrink-0 rounded-full border border-green-700/40 bg-green-900/20 px-2.5 py-1 text-[10px] text-green-200">{actionPlan ? "SENSOTECH AI" : planning ? (lang === "hi" ? "तैयार हो रहा है" : lang === "mr" ? "तयार होत आहे" : "Preparing") : (lang === "hi" ? "प्राथमिक जांच" : lang === "mr" ? "प्राथमिक तपासणी" : "Basic checks")}</span>
             </div>
             <div className="grid gap-3">
               {recommendationCards.map(({ id, icon, color, label, card }) => (
@@ -279,7 +359,7 @@ export default function AIAdvisor({
           </section>
         )}
 
-        <section className="rounded-2xl border border-green-800/50 bg-[#09170c] p-4">
+        assName="rounded-2xl border border-green-800/50 bg-[#09170c] p-4">
           <h2 className="text-lg font-bold">{lang === "hi" ? "अपने खेत के बारे में पूछें" : lang === "mr" ? "तुमच्या शेताबद्दल विचारा" : "Ask about your farm"}</h2>
           <p className="mt-1 text-sm text-white/55">
             {lang === "hi"
