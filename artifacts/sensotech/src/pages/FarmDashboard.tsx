@@ -24,7 +24,7 @@ function CircleProgress({
   unit,
   icon,
 }: {
-  value: number;
+  value: number | null;
   max: number;
   color: string;
   label: string;
@@ -33,7 +33,7 @@ function CircleProgress({
 }) {
   const radius = 52;
   const circumference = 2 * Math.PI * radius;
-  const safeValue = Number(value) || 0;
+  const safeValue = value !== null && Number.isFinite(value) ? value : 0;
   const pct = Math.max(0, Math.min(safeValue / max, 1));
   const filled = pct * circumference;
   const gap = circumference - filled;
@@ -66,7 +66,7 @@ function CircleProgress({
         <div className="absolute inset-0 flex flex-col items-center justify-center">
           <span className="text-2xl">{icon}</span>
           <span className="text-white font-black text-lg leading-none mt-0.5">
-            {safeValue}
+            {value === null ? "—" : safeValue}
           </span>
           <span className="text-white/50 text-xs">{unit}</span>
         </div>
@@ -103,41 +103,59 @@ function wmoToWeather(code: number): { icon: string; cond: string } {
   return { icon: "🌤️", cond: "Clear" };
 }
 
-const CACHE_KEY = "akola_weather_cache_v2";
+const WEATHER_CACHE_PREFIX = "sensotech_weather_v1:";
 
-function getCachedWeather(): { date: string; days: WeatherDay[] } | null {
+function getCachedWeather(cacheKey: string): { date: string; days: WeatherDay[] } | null {
   try {
-    const raw = localStorage.getItem(CACHE_KEY);
+    const raw = localStorage.getItem(cacheKey);
     return raw ? JSON.parse(raw) : null;
   } catch {
     return null;
   }
 }
 
-async function fetchAkolaWeather(): Promise<WeatherDay[]> {
+async function fetchFarmWeather(address: string): Promise<WeatherDay[]> {
+  const query = address.trim();
+  if (!query) throw new Error("Add your farm location to view local weather.");
+
   const today = new Date().toISOString().slice(0, 10);
-  const cached = getCachedWeather();
+  const cacheKey = WEATHER_CACHE_PREFIX + query.toLowerCase();
+  const cached = getCachedWeather(cacheKey);
   if (cached && cached.date === today) return cached.days;
 
-  const res = await fetch(
-    "https://api.open-meteo.com/v1/forecast?latitude=20.7002&longitude=77.0082&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=Asia%2FKolkata&forecast_days=5",
-  );
-  if (!res.ok) throw new Error("Weather fetch failed");
-  const data = await res.json();
+  const geocodeUrl =
+    "https://geocoding-api.open-meteo.com/v1/search?name=" +
+    encodeURIComponent(query) +
+    "&count=1&language=en&format=json";
+  const geocodeResponse = await fetch(geocodeUrl);
+  if (!geocodeResponse.ok) throw new Error("Could not find the farm location.");
+  const geocode = await geocodeResponse.json();
+  const place = geocode.results?.[0];
+  if (!place || !Number.isFinite(place.latitude) || !Number.isFinite(place.longitude)) {
+    throw new Error("Could not find the farm location. Update the address in your profile.");
+  }
 
-  // API uses weather_code (new) or weathercode (old) — handle both
+  const forecastUrl =
+    "https://api.open-meteo.com/v1/forecast?latitude=" +
+    encodeURIComponent(String(place.latitude)) +
+    "&longitude=" +
+    encodeURIComponent(String(place.longitude)) +
+    "&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=5";
+  const response = await fetch(forecastUrl);
+  if (!response.ok) throw new Error("Weather forecast is temporarily unavailable.");
+  const data = await response.json();
   const weatherCodes: number[] =
     data.daily.weather_code ?? data.daily.weathercode ?? [];
 
   const days: WeatherDay[] = (data.daily.time as string[]).map((dateStr, i) => {
-    const date = new Date(dateStr);
-    const { icon, cond } = wmoToWeather(weatherCodes[i] ?? 0);
+    const date = new Date(dateStr + "T12:00:00");
+    const { icon, cond } = wmoToWeather(weatherCodes[i] ?? -1);
     const dayLabel =
       i === 0
         ? "Today"
         : i === 1
           ? "Tmrw"
-          : date.toLocaleDateString("en-US", { weekday: "short" });
+          : date.toLocaleDateString("en-IN", { weekday: "short" });
     return {
       dayKey: dayLabel,
       icon,
@@ -149,16 +167,15 @@ async function fetchAkolaWeather(): Promise<WeatherDay[]> {
   });
 
   try {
-    localStorage.setItem(CACHE_KEY, JSON.stringify({ date: today, days }));
+    localStorage.setItem(cacheKey, JSON.stringify({ date: today, days }));
   } catch {
-    /* ignore */
+    /* Local caching is optional. */
   }
-
   return days;
 }
 
 export default function FarmDashboard({
-  farmId: _farmId,
+  farmId,
   profile,
   onBack,
   onAIAdvisor,
@@ -167,8 +184,8 @@ export default function FarmDashboard({
   currentFarmName,
   onMenuNavigate,
 }: FarmDashboardProps) {
-  const { data: sensorData } = useSensorData();
-  const [pumpOn, setPumpOn] = useState(true);
+  const sensor = useSensorData(farmId);
+  const { data: sensorData } = sensor;
   const [weatherDays, setWeatherDays] = useState<WeatherDay[]>([]);
   const [weatherLoading, setWeatherLoading] = useState(true);
 
@@ -176,7 +193,7 @@ export default function FarmDashboard({
     let cancelled = false;
     async function load() {
       try {
-        const days = await fetchAkolaWeather();
+        const days = await fetchFarmWeather(profile.address);
         if (!cancelled) {
           setWeatherDays(days);
           setWeatherLoading(false);
@@ -193,7 +210,6 @@ export default function FarmDashboard({
       new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime() -
       now.getTime();
     const midnightTimer = setTimeout(() => {
-      localStorage.removeItem(CACHE_KEY);
       load();
     }, msUntilMidnight);
 
@@ -201,7 +217,7 @@ export default function FarmDashboard({
       cancelled = true;
       clearTimeout(midnightTimer);
     };
-  }, []);
+  }, [profile.address]);
   const speak = (text: string) => {
     const utter = new SpeechSynthesisUtterance(text);
     utter.lang = lang === "hi" ? "hi-IN" : lang === "mr" ? "mr-IN" : "en-IN";
@@ -356,10 +372,10 @@ export default function FarmDashboard({
               {currentFarmName} {t(lang, "dashboard")}
             </h1>
           </div>
-          <div className="flex items-center gap-1">
-            <div className="w-2 h-2 rounded-full bg-green-400 animate-pulse" />
-            <span className="text-green-400 text-xs">
-              {t(lang, "liveSensors")}
+          <div className="flex max-w-[42%] items-center gap-1.5">
+            <div className={`h-2 w-2 rounded-full ${sensor.isFresh ? "bg-green-400 animate-pulse" : "bg-amber-400"}`} />
+            <span className="text-right text-xs text-white/70">
+              {sensor.isFresh ? t(lang, "liveSensors") : sensor.status === "loading" ? "Checking sensor…" : sensor.message}
             </span>
           </div>
         </div>
@@ -370,11 +386,11 @@ export default function FarmDashboard({
           <div className="mb-5">
             <div className="flex items-center justify-between mb-3">
               <h2 className="text-white font-bold text-base">
-                {t(lang, "weatherAkola")}
+                {lang === "hi" ? "5-दिन का मौसम" : lang === "mr" ? "५-दिवसांचे हवामान" : "5-day weather"}
               </h2>
               <div className="flex items-center gap-1.5">
                 <div className="w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse" />
-                <span className="text-white/40 text-xs">Akola, MH</span>
+                <span className="text-white/40 text-xs">{profile.address}</span>
               </div>
             </div>
             <div className="flex gap-2 overflow-x-auto pb-1">
@@ -443,6 +459,7 @@ export default function FarmDashboard({
             <h2 className="text-white font-bold text-base mb-3">
               {t(lang, "sensorReadings")}
             </h2>
+            <p className="mb-3 text-xs text-white/55">{sensor.message}</p>
             <div
               className="rounded-2xl p-4"
               style={{
@@ -532,27 +549,12 @@ export default function FarmDashboard({
                     {t(lang, "pumpAutoOnOff")}
                   </p>
                   <p className="text-white/50 text-xs mt-0.5">
-                    {pumpOn ? t(lang, "pumpRunning") : t(lang, "pumpStopped")}
+                    {lang === "hi" ? "पंप कंट्रोल अभी कनेक्ट नहीं है" : lang === "mr" ? "पंप नियंत्रण अजून जोडलेले नाही" : "Pump control is not connected"}
                   </p>
                 </div>
-                <button
-                  onClick={() => setPumpOn(!pumpOn)}
-                  className="relative w-16 h-8 rounded-full transition-all duration-300"
-                  style={{
-                    background: pumpOn
-                      ? "linear-gradient(135deg, #16a34a, #4ade80)"
-                      : "rgba(255,255,255,0.1)",
-                    boxShadow: pumpOn
-                      ? "0 0 12px rgba(74, 222, 128, 0.5)"
-                      : "none",
-                    border: "1.5px solid rgba(74, 222, 128, 0.4)",
-                  }}
-                >
-                  <div
-                    className="absolute top-0.5 w-7 h-7 rounded-full bg-white shadow-md transition-all duration-300"
-                    style={{ left: pumpOn ? "calc(100% - 30px)" : "2px" }}
-                  />
-                </button>
+                <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs text-amber-200">
+                  {lang === "hi" ? "केवल जानकारी" : lang === "mr" ? "फक्त माहिती" : "Read-only"}
+                </span>
               </div>
               <div
                 className="flex items-center gap-2 rounded-xl p-3"
@@ -563,11 +565,8 @@ export default function FarmDashboard({
               >
                 <span className="text-green-400">🤖</span>
                 <p className="text-white/60 text-xs">
-                  {t(lang, "systemStatus")}
+                  {lang === "hi" ? "यह स्क्रीन पंप को चालू या बंद नहीं करती।" : lang === "mr" ? "ही स्क्रीन पंप चालू किंवा बंद करत नाही." : "This screen does not switch the physical pump."}
                 </p>
-                <div className="ml-auto">
-                  <div className="w-2 h-2 rounded-full bg-green-400 animate-pulse" />
-                </div>
               </div>
             </div>
           </div>
