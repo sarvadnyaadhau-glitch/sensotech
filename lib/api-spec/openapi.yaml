@@ -133,37 +133,61 @@ components:
       properties:
         question:
           type: string
+          maxLength: 1000
         language:
           type: string
+        farmId:
+          type: string
+        farmName:
+          type: string
+        cropType:
+          type: string
+          nullable: true
+        sensorStatus:
+          type: object
+          properties:
+            status:
+              type: string
+            isFresh:
+              type: boolean
+            lastUpdatedAt:
+              type: string
+              format: date-time
+              nullable: true
         sensorData:
           type: object
           properties:
             moisture:
               type: number
+              nullable: true
             ph:
               type: number
+              nullable: true
             ec:
               type: number
+              nullable: true
             nitrogen:
               type: number
+              nullable: true
+            phosphorus:
+              type: number
+              nullable: true
+            potassium:
+              type: number
+              nullable: true
             temperature:
               type: number
-          required:
-            - moisture
-            - ph
-            - ec
-            - nitrogen
-            - temperature
-        farmName:
-          type: string
-        cropType:
-          type: string
+              nullable: true
+            crop:
+              type: string
+              nullable: true
+            fertilizer:
+              type: string
+              nullable: true
       required:
         - question
         - language
         - sensorData
-        - farmName
-        - cropType
     FarmAIResponse:
       type: object
       properties:
