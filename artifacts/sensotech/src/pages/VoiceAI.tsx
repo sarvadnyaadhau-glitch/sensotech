@@ -1206,16 +1206,16 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, onMenuNavigat
 
         {/* ── Sensor strip ── */}
         <div className="flex items-center gap-1.5 mx-4 mt-2 flex-shrink-0 flex-wrap">
-          <div className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse flex-shrink-0" />
-          <span className="text-white/35 text-xs flex-shrink-0">
-            {ui.sensorLive}:
+          <div className={`h-1.5 w-1.5 flex-shrink-0 rounded-full ${sensor.isFresh ? "bg-green-400 animate-pulse" : "bg-amber-400"}`} />
+          <span className="text-white/55 text-xs flex-shrink-0">
+            {sensor.isFresh ? ui.sensorLive : sensor.message}
           </span>
           {[
-            { label: `\u{1F4A7} ${sensorData.moisture}%`, c: "#60a5fa" },
-            { label: `pH ${sensorData.ph}`, c: "#fde047" },
-            { label: `N ${sensorData.nitrogen}`, c: "#4ade80" },
-            { label: `P ${sensorData.phosphorus}`, c: "#c084fc" },
-            { label: `K ${sensorData.potassium}`, c: "#fb923c" },
+            { label: `\u{1F4A7} ${sensorData.moisture === null ? "—" : sensorData.moisture + "%"}`, c: "#60a5fa" },
+            { label: `pH ${sensorData.ph === null ? "—" : sensorData.ph}`, c: "#fde047" },
+            { label: `N ${sensorData.nitrogen === null ? "—" : sensorData.nitrogen}`, c: "#4ade80" },
+            { label: `P ${sensorData.phosphorus === null ? "—" : sensorData.phosphorus}`, c: "#c084fc" },
+            { label: `K ${sensorData.potassium === null ? "—" : sensorData.potassium}`, c: "#fb923c" },
           ].map((s) => (
             <span
               key={s.label}
