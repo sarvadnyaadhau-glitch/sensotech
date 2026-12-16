@@ -580,7 +580,12 @@ router.post("/ask", async (req, res) => {
     }
 
     const contentType = imageResponse.headers.get("content-type") || "";
-    if (!contentType.toLowerCase().includes("image/png")) {
+    const mimeType = contentType.toLowerCase().includes("image/png")
+      ? "image/png"
+      : contentType.toLowerCase().includes("image/jpeg")
+        ? "image/jpeg"
+        : null;
+    if (!mimeType) {
       res.status(502).json({ error: "Satellite provider returned an unexpected image format." });
       return;
     }
@@ -703,7 +708,7 @@ router.post("/ask", async (req, res) => {
             { text: userContext },
             {
               inlineData: {
-                mimeType: "image/png",
+                mimeType,
                 data: imageBytes.toString("base64"),
               },
             },
@@ -974,7 +979,7 @@ router.post("/nasa-gibs/preview", async (req, res) => {
       return;
     }
     const contentType = response.headers.get("content-type") || "";
-    if (!contentType.toLowerCase().includes("image/")) {
+    if (!contentType.toLowerCase().includes("image/png") && !contentType.toLowerCase().includes("image/jpeg")) {
       const providerMessage = await response.text().catch(() => "");
       req.log.warn({ contentType, providerMessage: providerMessage.slice(0, 400), layer, to }, "NASA GIBS returned a non-image response");
       res.status(502).json({ error: "NASA GIBS returned an unavailable or unsupported image for this date." });
