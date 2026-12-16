@@ -10,6 +10,25 @@ This guide covers the first production integration for farm satellite imagery.
 - 34 Sentinel-2 Level-2A optical layers through the Copernicus Data Space Ecosystem (CDSE) Sentinel Hub Process API: four visual composites and 30 spectral indices.
 - Four Sentinel-1 GRD SAR views (VV, VH, dual-polarization composite and VV/VH ratio) through a separate radar processing pipeline.
 - A least-cloud-cover mosaicking preference over a selected date window of up to 60 days.
+- Public NASA GIBS browse imagery for MODIS Terra, MODIS Aqua and VIIRS SNPP, plus MODIS daytime land-surface temperature. This source does not require API credentials.
+
+## NASA GIBS public imagery (no API key)
+
+The Satellite View also offers a separate **NASA · MODIS / VIIRS** mode. It requests date-specific browse imagery from NASA's public GIBS WMS endpoint and passes the returned image into the same SENSOTECH Satellite AI flow.
+
+Available layers:
+- Landsat 8/9 HLS L30 surface-reflectance browse layer — 30 m.
+- MODIS Terra true colour — 250 m regional optical context.
+- MODIS Aqua true colour — 250 m regional optical context.
+- VIIRS SNPP true colour — coarse daily regional optical context.
+- MODIS Terra NDVI (8-day) — 250 m regional vegetation trend.
+- MODIS Terra daytime land-surface temperature — 1 km regional heat context.
+
+This provider requires no API key or Render secret. The selected date is sent to NASA GIBS; some layers may snap to the nearest available acquisition date. The rendered image is a rectangular region around the saved farm boundary, not a farm-polygon clip, and the boundary is not drawn on the image.
+
+**Critical resolution limitation:** NASA GIBS returns browse visualizations, not raw calibrated bands for SENSOTECH to calculate its own indices. The Landsat 8/9 HLS L30 layer has 30 m source resolution (a one-acre farm contains only about 4–5 nominal pixels). MODIS/VIIRS layers are coarser: a 250 m pixel covers about 6.25 hectares and a 1 km pixel about 100 hectares. SENSOTECH Satellite AI must distinguish the 30 m HLS layer from regional MODIS/VIIRS context and must not diagnose individual plants, nutrients, disease, or irrigation need from browse images. Use Sentinel-2 indices and ground sensor measurements for field-scale checks.
+
+NASA GIBS documentation: https://nasa-gibs.github.io/gibs-api-docs/access-basics/
 
 ## Configure the satellite provider
 

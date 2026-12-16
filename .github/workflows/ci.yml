@@ -7,6 +7,7 @@ on:
   push:
     branches:
       - main
+      - feat/free-satellite-expansion
 
 permissions:
   contents: read
@@ -70,6 +71,9 @@ jobs:
 
       - name: Test Sentinel-1 SAR layer generation
         run: node --experimental-strip-types --test artifacts/api-server/src/lib/satellite-sar.test.mjs
+
+      - name: Test NASA GIBS public satellite catalogue
+        run: node --experimental-strip-types --test artifacts/api-server/src/lib/satellite-nasa.test.mjs
 
       - name: Run typecheck and production builds
         run: pnpm run build
