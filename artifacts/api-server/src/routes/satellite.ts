@@ -615,7 +615,7 @@ router.post("/ask", async (req, res) => {
       satelliteMode === "sentinel-1"
         ? "Layer: " + String(layer) + ". The rendered pixels represent a radar backscatter visualisation (VV/VH), not a photograph."
         : satelliteMode === "nasa-gibs"
-          ? "Layer: " + nasaLayer!.label + ". Native resolution: " + nasaLayer!.resolution + ". " + nasaLayer!.limitation + " The NASA GIBS image is a browse visualization, not calibrated pixel-level farm analytics."
+          ? "Layer: " + nasaLayer!.label + ". Native resolution: " + nasaLayer!.resolution + ". " + nasaLayer!.limitation + " The NASA GIBS image is a browse visualization, not calibrated pixel-level farm analytics. It is a rectangular region around the saved boundary; the farm polygon is not drawn or clipped into the image. Do not claim a visible pattern is inside the exact farm unless the image itself supports that conclusion."
           : "Layer/index: " + String(layer) + ". The rendered pixels represent the selected optical composite or spectral-index visualisation.";
     const systemPrompt = [
       "You are SENSOTECH Satellite AI, a practical farming helper for Indian farmers.",
