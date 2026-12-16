@@ -904,7 +904,8 @@ export default function SatelliteView({
       "",
       satelliteReport,
       "",
-      "Note: Satellite observations are field-scale indicators and must be checked on the ground."
+      "Note: Satellite observations are field-scale indicators and must be checked on the ground.",
+      ...(satelliteMode === "nasa-gibs" ? ["Acknowledgement: We acknowledge the use of imagery provided by services from NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS)."] : [])
     ].join("\n");
     const blob = new Blob([reportText], { type: "text/plain;charset=utf-8" });
     const url = URL.createObjectURL(blob);
@@ -1603,6 +1604,11 @@ export default function SatelliteView({
           <p className="text-center text-[10px] text-white/30">
             Contains modified Copernicus Sentinel data. Image availability depends on acquisition dates and cloud cover; the selected period is not a guaranteed capture date.
           </p>
+          {satelliteMode === "nasa-gibs" && (
+            <p className="text-center text-[10px] text-white/30">
+              We acknowledge the use of imagery provided by services from NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS).
+            </p>
+          )}
         </div>
       </div>
     </main>
