@@ -900,7 +900,7 @@ export default function SatelliteView({
       "Satellite field report",
       "Source: " + (satelliteMode === "sentinel-1" ? "Sentinel-1 GRD" : satelliteMode === "nasa-gibs" ? "NASA GIBS" : "Sentinel-2 L2A"),
       "Layer: " + (satelliteMode === "sentinel-1" ? selectedSentinel1Layer.label : satelliteMode === "nasa-gibs" ? selectedNasaGibsLayer.label : selectedLayer.label),
-      "Date window: " + dateFrom + " to " + dateTo,
+      ...(satelliteMode === "nasa-gibs" ? ["Observation date: " + dateTo] : ["Date window: " + dateFrom + " to " + dateTo]),
       "",
       satelliteReport,
       "",
@@ -1348,28 +1348,30 @@ export default function SatelliteView({
                 <p className="mt-1 text-[10px] leading-relaxed text-white/55">{satelliteMode === "sentinel-2" ? selectedLayer.note : satelliteMode === "sentinel-1" ? selectedSentinel1Layer.note : selectedNasaGibsLayer.note}</p>
               </div>
 
-              <div className="mt-4 grid grid-cols-2 gap-3">
+              <div className={`mt-4 grid ${satelliteMode === "nasa-gibs" ? "grid-cols-1" : "grid-cols-2"} gap-3`}>
+                {satelliteMode !== "nasa-gibs" && (
+                  <label className="block text-xs text-white/55">
+                    From
+                    <input
+                      type="date"
+                      value={dateFrom}
+                      max={dateTo}
+                      onChange={(event) => {
+                        setDateFrom(event.target.value);
+                        setImageryUrl(null);
+                        setImageryError(null);
+                      }}
+                      className="mt-1 w-full rounded-lg border px-2 py-2 text-xs text-white"
+                      style={{ colorScheme: "dark", background: "rgba(0,0,0,0.24)", borderColor: "rgba(255,255,255,0.12)" }}
+                    />
+                  </label>
+                )}
                 <label className="block text-xs text-white/55">
-                  From
-                  <input
-                    type="date"
-                    value={dateFrom}
-                    max={dateTo}
-                    onChange={(event) => {
-                      setDateFrom(event.target.value);
-                      setImageryUrl(null);
-                      setImageryError(null);
-                    }}
-                    className="mt-1 w-full rounded-lg border px-2 py-2 text-xs text-white"
-                    style={{ colorScheme: "dark", background: "rgba(0,0,0,0.24)", borderColor: "rgba(255,255,255,0.12)" }}
-                  />
-                </label>
-                <label className="block text-xs text-white/55">
-                  To
+                  {satelliteMode === "nasa-gibs" ? "Observation date" : "To"}
                   <input
                     type="date"
                     value={dateTo}
-                    min={dateFrom}
+                    min={satelliteMode === "nasa-gibs" ? undefined : dateFrom}
                     max={localDateValue(today)}
                     onChange={(event) => {
                       setDateTo(event.target.value);
@@ -1589,7 +1591,7 @@ export default function SatelliteView({
                   </button>
                 </div>
                 <p className="mb-3 text-[10px] text-white/40">
-                  {SATELLITE_AI_COPY[lang].reportReady} · {satelliteMode === "sentinel-1" ? selectedSentinel1Layer.label : satelliteMode === "nasa-gibs" ? selectedNasaGibsLayer.label : selectedLayer.label} · {dateFrom} – {dateTo}
+                  {SATELLITE_AI_COPY[lang].reportReady} · {satelliteMode === "sentinel-1" ? selectedSentinel1Layer.label : satelliteMode === "nasa-gibs" ? selectedNasaGibsLayer.label : selectedLayer.label} · {satelliteMode === "nasa-gibs" ? dateTo : dateFrom + " – " + dateTo}
                 </p>
                 <div className="whitespace-pre-wrap text-sm leading-relaxed text-white/85">{satelliteReport}</div>
               </div>
@@ -1602,7 +1604,7 @@ export default function SatelliteView({
           </section>
 
           <p className="text-center text-[10px] text-white/30">
-            Contains modified Copernicus Sentinel data. Image availability depends on acquisition dates and cloud cover; the selected period is not a guaranteed capture date.
+            {satelliteMode === "nasa-gibs" ? "NASA GIBS observation date: " + dateTo + ". Some layers snap to the nearest available acquisition date." : "Contains modified Copernicus Sentinel data. Image availability depends on acquisition dates and cloud cover; the selected period is not a guaranteed capture date."}
           </p>
           {satelliteMode === "nasa-gibs" && (
             <p className="text-center text-[10px] text-white/30">
