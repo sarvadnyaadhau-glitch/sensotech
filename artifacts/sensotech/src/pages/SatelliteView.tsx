@@ -1008,7 +1008,7 @@ export default function SatelliteView({
               >
                 {providerStatus === "checking" ? (
                   <RefreshCw size={14} className="animate-spin" />
-                ) : providerStatus === "connected" || (satelliteMode === "nasa-gibs" && providerStatus !== "unavailable" && providerStatus !== "checking") ? (
+                ) : providerStatus === "connected" || (satelliteMode === "nasa-gibs" && providerStatus !== "unavailable") ? (
                   <CheckCircle2 size={14} />
                 ) : (
                   <AlertCircle size={14} />
