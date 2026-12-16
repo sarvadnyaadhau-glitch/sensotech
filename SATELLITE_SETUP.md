@@ -24,7 +24,7 @@ Available layers:
 - MODIS Terra NDVI (8-day) — 250 m regional vegetation trend.
 - MODIS Terra daytime land-surface temperature — 1 km regional heat context.
 
-This provider requires no API key or Render secret. The selected `To` date is used as the NASA GIBS observation date; availability depends on the layer's acquisition and publication calendar.
+This provider requires no API key or Render secret. The selected date is sent to NASA GIBS; some layers may snap to the nearest available acquisition date. The rendered image is a rectangular region around the saved farm boundary, not a farm-polygon clip, and the boundary is not drawn on the image.
 
 **Critical resolution limitation:** NASA GIBS returns browse visualizations, not raw calibrated bands for SENSOTECH to calculate its own indices. The Landsat 8/9 HLS L30 layer has 30 m source resolution (a one-acre farm contains only about 4–5 nominal pixels). MODIS/VIIRS layers are coarser: a 250 m pixel covers about 6.25 hectares and a 1 km pixel about 100 hectares. SENSOTECH Satellite AI must distinguish the 30 m HLS layer from regional MODIS/VIIRS context and must not diagnose individual plants, nutrients, disease, or irrigation need from browse images. Use Sentinel-2 indices and ground sensor measurements for field-scale checks.
 
