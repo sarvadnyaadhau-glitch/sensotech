@@ -1024,7 +1024,7 @@ export default function SatelliteView({
                         : "Setup required"}
               </div>
             </div>
-            {providerMessage && <p className="mt-3 text-xs text-white/45">{providerMessage}</p>}
+            {providerMessage && satelliteMode !== "nasa-gibs" && <p className="mt-3 text-xs text-white/45">{providerMessage}</p>}
           </section>
 
           {providerStatus === "needs-credentials" && satelliteMode !== "nasa-gibs" && (
