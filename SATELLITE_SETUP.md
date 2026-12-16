@@ -17,14 +17,16 @@ This guide covers the first production integration for farm satellite imagery.
 The Satellite View also offers a separate **NASA · MODIS / VIIRS** mode. It requests date-specific browse imagery from NASA's public GIBS WMS endpoint and passes the returned image into the same SENSOTECH Satellite AI flow.
 
 Available layers:
+- Landsat 8/9 HLS L30 surface-reflectance browse layer — 30 m.
 - MODIS Terra true colour — 250 m regional optical context.
 - MODIS Aqua true colour — 250 m regional optical context.
 - VIIRS SNPP true colour — coarse daily regional optical context.
+- MODIS Terra NDVI (8-day) — 250 m regional vegetation trend.
 - MODIS Terra daytime land-surface temperature — 1 km regional heat context.
 
 This provider requires no API key or Render secret. The selected `To` date is used as the NASA GIBS observation date; availability depends on the layer's acquisition and publication calendar.
 
-**Critical resolution limitation:** these are browse visualizations, not calibrated farm-scale raster analytics. A 250 m pixel covers about 6.25 hectares; a 1 km pixel covers about 100 hectares. A small farm may occupy only a fraction of a pixel. SENSOTECH Satellite AI must describe these as regional context and must not diagnose an individual farm, crop row, nutrient shortage, disease, or irrigation need from them. Use Sentinel-2 indices and ground sensor measurements for field-scale checks.
+**Critical resolution limitation:** NASA GIBS returns browse visualizations, not raw calibrated bands for SENSOTECH to calculate its own indices. The Landsat 8/9 HLS L30 layer has 30 m source resolution (a one-acre farm contains only about 4–5 nominal pixels). MODIS/VIIRS layers are coarser: a 250 m pixel covers about 6.25 hectares and a 1 km pixel about 100 hectares. SENSOTECH Satellite AI must distinguish the 30 m HLS layer from regional MODIS/VIIRS context and must not diagnose individual plants, nutrients, disease, or irrigation need from browse images. Use Sentinel-2 indices and ground sensor measurements for field-scale checks.
 
 NASA GIBS documentation: https://nasa-gibs.github.io/gibs-api-docs/access-basics/
 
