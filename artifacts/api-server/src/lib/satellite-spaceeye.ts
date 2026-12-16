@@ -49,7 +49,7 @@ function getFarmVibesConfig() {
   };
 }
 
-function getHeaders(token: string, json = false): HeadersInit {
+function getHeaders(token: string, json = false): Record<string, string> {
   const headers: Record<string, string> = { Accept: "application/json" };
   if (json) headers["Content-Type"] = "application/json";
   // FarmVibes.AI itself documents an unauthenticated REST API. This optional
