@@ -723,7 +723,7 @@ export default function SatelliteView({
         body: JSON.stringify({
           geometry,
           layer,
-          from: dateFrom,
+          from: satelliteMode === "nasa-gibs" ? dateTo : dateFrom,
           to: dateTo,
         }),
       });
@@ -808,7 +808,7 @@ export default function SatelliteView({
       const response = await apiFetch("/api/satellite/nasa-gibs/preview", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ geometry, layer: nasaGibsLayer, from: dateFrom, to: dateTo }),
+        body: JSON.stringify({ geometry, layer: nasaGibsLayer, from: dateTo, to: dateTo }),
       });
       if (!response.ok) {
         const payload = (await response.json().catch(() => ({}))) as { error?: string };
@@ -821,7 +821,7 @@ export default function SatelliteView({
       const blob = await response.blob();
       if (!blob.size) throw new Error("NASA GIBS returned an empty image.");
       setImageryUrl(URL.createObjectURL(blob));
-      setImageryRange(dateTo + " (selected observation date)");
+      setImageryRange(dateTo + " (requested date; nearest available may be used)");
       setImagerySource(response.headers.get("x-satellite-source") || "NASA GIBS");
     } catch (error) {
       setImageryError(error instanceof Error ? error.message : "NASA GIBS imagery is unavailable.");
@@ -900,7 +900,7 @@ export default function SatelliteView({
       "Satellite field report",
       "Source: " + (satelliteMode === "sentinel-1" ? "Sentinel-1 GRD" : satelliteMode === "nasa-gibs" ? "NASA GIBS" : "Sentinel-2 L2A"),
       "Layer: " + (satelliteMode === "sentinel-1" ? selectedSentinel1Layer.label : satelliteMode === "nasa-gibs" ? selectedNasaGibsLayer.label : selectedLayer.label),
-      ...(satelliteMode === "nasa-gibs" ? ["Observation date: " + dateTo] : ["Date window: " + dateFrom + " to " + dateTo]),
+      ...(satelliteMode === "nasa-gibs" ? ["Requested observation date: " + dateTo + " (NASA GIBS may snap to the nearest available acquisition)."] : ["Date window: " + dateFrom + " to " + dateTo]),
       "",
       satelliteReport,
       "",
@@ -1287,7 +1287,7 @@ export default function SatelliteView({
                     color: satelliteMode === "nasa-gibs" ? "#bbf7d0" : "rgba(255,255,255,0.62)",
                   }}
                 >
-                  NASA · MODIS / VIIRS
+                  NASA · Landsat / MODIS / VIIRS
                 </button>
               </div>
 
@@ -1367,7 +1367,7 @@ export default function SatelliteView({
                   </label>
                 )}
                 <label className="block text-xs text-white/55">
-                  {satelliteMode === "nasa-gibs" ? "Observation date" : "To"}
+                  {satelliteMode === "nasa-gibs" ? "Requested date" : "To"}
                   <input
                     type="date"
                     value={dateTo}
@@ -1591,7 +1591,7 @@ export default function SatelliteView({
                   </button>
                 </div>
                 <p className="mb-3 text-[10px] text-white/40">
-                  {SATELLITE_AI_COPY[lang].reportReady} · {satelliteMode === "sentinel-1" ? selectedSentinel1Layer.label : satelliteMode === "nasa-gibs" ? selectedNasaGibsLayer.label : selectedLayer.label} · {satelliteMode === "nasa-gibs" ? dateTo : dateFrom + " – " + dateTo}
+                  {SATELLITE_AI_COPY[lang].reportReady} · {satelliteMode === "sentinel-1" ? selectedSentinel1Layer.label : satelliteMode === "nasa-gibs" ? selectedNasaGibsLayer.label : selectedLayer.label} · {satelliteMode === "nasa-gibs" ? dateTo + " (requested)" : dateFrom + " – " + dateTo}
                 </p>
                 <div className="whitespace-pre-wrap text-sm leading-relaxed text-white/85">{satelliteReport}</div>
               </div>
@@ -1604,7 +1604,7 @@ export default function SatelliteView({
           </section>
 
           <p className="text-center text-[10px] text-white/30">
-            {satelliteMode === "nasa-gibs" ? "NASA GIBS observation date: " + dateTo + ". Some layers snap to the nearest available acquisition date." : "Contains modified Copernicus Sentinel data. Image availability depends on acquisition dates and cloud cover; the selected period is not a guaranteed capture date."}
+            {satelliteMode === "nasa-gibs" ? "NASA GIBS requested date: " + dateTo + ". The service may snap to the nearest available acquisition date." : "Contains modified Copernicus Sentinel data. Image availability depends on acquisition dates and cloud cover; the selected period is not a guaranteed capture date."}
           </p>
           {satelliteMode === "nasa-gibs" && (
             <p className="text-center text-[10px] text-white/30">
