@@ -10,6 +10,23 @@ This guide covers the first production integration for farm satellite imagery.
 - 34 Sentinel-2 Level-2A optical layers through the Copernicus Data Space Ecosystem (CDSE) Sentinel Hub Process API: four visual composites and 30 spectral indices.
 - Four Sentinel-1 GRD SAR views (VV, VH, dual-polarization composite and VV/VH ratio) through a separate radar processing pipeline.
 - A least-cloud-cover mosaicking preference over a selected date window of up to 60 days.
+- Public NASA GIBS browse imagery for MODIS Terra, MODIS Aqua and VIIRS SNPP, plus MODIS daytime land-surface temperature. This source does not require API credentials.
+
+## NASA GIBS public imagery (no API key)
+
+The Satellite View also offers a separate **NASA · MODIS / VIIRS** mode. It requests date-specific browse imagery from NASA's public GIBS WMS endpoint and passes the returned image into the same SENSOTECH Satellite AI flow.
+
+Available layers:
+- MODIS Terra true colour — 250 m regional optical context.
+- MODIS Aqua true colour — 250 m regional optical context.
+- VIIRS SNPP true colour — coarse daily regional optical context.
+- MODIS Terra daytime land-surface temperature — 1 km regional heat context.
+
+This provider requires no API key or Render secret. The selected `To` date is used as the NASA GIBS observation date; availability depends on the layer's acquisition and publication calendar.
+
+**Critical resolution limitation:** these are browse visualizations, not calibrated farm-scale raster analytics. A 250 m pixel covers about 6.25 hectares; a 1 km pixel covers about 100 hectares. A small farm may occupy only a fraction of a pixel. SENSOTECH Satellite AI must describe these as regional context and must not diagnose an individual farm, crop row, nutrient shortage, disease, or irrigation need from them. Use Sentinel-2 indices and ground sensor measurements for field-scale checks.
+
+NASA GIBS documentation: https://nasa-gibs.github.io/gibs-api-docs/access-basics/
 
 ## Configure the satellite provider
 
