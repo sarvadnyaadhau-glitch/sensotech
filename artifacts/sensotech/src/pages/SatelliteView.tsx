@@ -521,6 +521,23 @@ export default function SatelliteView({
   const [isCreatingSatelliteReport, setIsCreatingSatelliteReport] = useState(false);
   const [satelliteAIError, setSatelliteAIError] = useState<string | null>(null);
   const [satelliteReport, setSatelliteReport] = useState<string | null>(null);
+  const [spaceEyeServiceStatus, setSpaceEyeServiceStatus] = useState<{
+    configured: boolean;
+    reachable: boolean;
+    workflowAvailable: boolean;
+    message?: string;
+  } | null>(null);
+  const [spaceEyeRun, setSpaceEyeRun] = useState<{
+    id: string;
+    status: string;
+    outputSinks: string[];
+    hasOutput: boolean;
+    message: string;
+  } | null>(null);
+  const [isCheckingSpaceEye, setIsCheckingSpaceEye] = useState(false);
+  const [isStartingSpaceEye, setIsStartingSpaceEye] = useState(false);
+  const [isRefreshingSpaceEye, setIsRefreshingSpaceEye] = useState(false);
+  const [spaceEyeError, setSpaceEyeError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -827,6 +844,104 @@ export default function SatelliteView({
       setImageryError(error instanceof Error ? error.message : "NASA GIBS imagery is unavailable.");
     } finally {
       setIsLoadingImage(false);
+    }
+  };
+
+  const handleCheckSpaceEyeService = async () => {
+    setIsCheckingSpaceEye(true);
+    setSpaceEyeError(null);
+    try {
+      const response = await apiFetch("/api/satellite/spaceeye/status");
+      const payload = (await response.json().catch(() => ({}))) as {
+        configured?: boolean;
+        reachable?: boolean;
+        workflowAvailable?: boolean;
+        message?: string;
+        error?: string;
+      };
+      if (!response.ok) throw new Error(payload.error || "Could not check the SpaceEye service.");
+      setSpaceEyeServiceStatus({
+        configured: Boolean(payload.configured),
+        reachable: Boolean(payload.reachable),
+        workflowAvailable: Boolean(payload.workflowAvailable),
+        message: payload.message,
+      });
+    } catch (error) {
+      setSpaceEyeError(error instanceof Error ? error.message : "SpaceEye connection check failed.");
+    } finally {
+      setIsCheckingSpaceEye(false);
+    }
+  };
+
+  const handleStartSpaceEye = async () => {
+    if (!geometry || !boundarySaved) return;
+    setIsStartingSpaceEye(true);
+    setSpaceEyeError(null);
+    try {
+      const response = await apiFetch("/api/satellite/spaceeye/runs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          farmId,
+          farmName: currentFarmName,
+          from: dateFrom,
+          to: dateTo,
+        }),
+      });
+      const payload = (await response.json().catch(() => ({}))) as {
+        id?: string;
+        status?: string;
+        outputSinks?: string[];
+        hasOutput?: boolean;
+        message?: string;
+        error?: string;
+      };
+      if (!response.ok || !payload.id) {
+        throw new Error(payload.error || "SpaceEye could not start processing.");
+      }
+      setSpaceEyeRun({
+        id: payload.id,
+        status: payload.status || "queued",
+        outputSinks: Array.isArray(payload.outputSinks) ? payload.outputSinks : [],
+        hasOutput: Boolean(payload.hasOutput),
+        message: payload.message || "SpaceEye processing was submitted.",
+      });
+    } catch (error) {
+      setSpaceEyeError(error instanceof Error ? error.message : "SpaceEye processing could not be started.");
+    } finally {
+      setIsStartingSpaceEye(false);
+    }
+  };
+
+  const handleRefreshSpaceEyeRun = async () => {
+    if (!spaceEyeRun?.id) return;
+    setIsRefreshingSpaceEye(true);
+    setSpaceEyeError(null);
+    try {
+      const query = new URLSearchParams({ farmId });
+      const response = await apiFetch(
+        "/api/satellite/spaceeye/runs/" + encodeURIComponent(spaceEyeRun.id) + "?" + query.toString(),
+      );
+      const payload = (await response.json().catch(() => ({}))) as {
+        id?: string;
+        status?: string;
+        outputSinks?: string[];
+        hasOutput?: boolean;
+        message?: string;
+        error?: string;
+      };
+      if (!response.ok) throw new Error(payload.error || "Could not refresh the SpaceEye run.");
+      setSpaceEyeRun((current) => current ? {
+        ...current,
+        status: payload.status || current.status,
+        outputSinks: Array.isArray(payload.outputSinks) ? payload.outputSinks : current.outputSinks,
+        hasOutput: Boolean(payload.hasOutput),
+        message: payload.message || current.message,
+      } : current);
+    } catch (error) {
+      setSpaceEyeError(error instanceof Error ? error.message : "SpaceEye status is unavailable.");
+    } finally {
+      setIsRefreshingSpaceEye(false);
     }
   };
 
@@ -1450,6 +1565,140 @@ export default function SatelliteView({
               )}
             </section>
           </div>
+
+
+
+          <section
+            className="rounded-2xl border p-4 sm:p-5"
+            style={{
+              background: "rgba(4, 20, 9, 0.86)",
+              borderColor: "rgba(74, 222, 128, 0.24)",
+            }}
+          >
+            <div className="flex items-center gap-3">
+              <div
+                className="flex h-10 w-10 items-center justify-center rounded-xl"
+                style={{ background: "rgba(74,222,128,0.12)", border: "1px solid rgba(74,222,128,0.25)" }}
+              >
+                <Satellite size={19} className="text-green-300" />
+              </div>
+              <div>
+                <h2 className="text-base font-black text-white">Microsoft SpaceEye · Cloud-free optical reconstruction</h2>
+                <p className="mt-1 text-xs text-white/45">FarmVibes.AI workflow · Sentinel-1 SAR + Sentinel-2 optical inputs</p>
+              </div>
+            </div>
+
+            <p className="mt-3 text-xs leading-relaxed text-white/60">
+              SpaceEye combines cloud-independent Sentinel-1 radar with Sentinel-2 optical history to create AI-reconstructed cloud-free optical imagery for the selected farm and date window. Reconstructed pixels are model outputs, not direct observations for every day.
+            </p>
+
+            <div className="mt-4 grid grid-cols-2 gap-3">
+              <label className="block text-xs text-white/55">
+                From
+                <input
+                  type="date"
+                  value={dateFrom}
+                  max={dateTo}
+                  onChange={(event) => {
+                    setDateFrom(event.target.value);
+                    setSpaceEyeRun(null);
+                    setSpaceEyeError(null);
+                  }}
+                  className="mt-1 w-full rounded-lg border px-2 py-2 text-xs text-white"
+                  style={{ colorScheme: "dark", background: "rgba(0,0,0,0.24)", borderColor: "rgba(255,255,255,0.12)" }}
+                />
+              </label>
+              <label className="block text-xs text-white/55">
+                To
+                <input
+                  type="date"
+                  value={dateTo}
+                  min={dateFrom}
+                  max={localDateValue(today)}
+                  onChange={(event) => {
+                    setDateTo(event.target.value);
+                    setSpaceEyeRun(null);
+                    setSpaceEyeError(null);
+                  }}
+                  className="mt-1 w-full rounded-lg border px-2 py-2 text-xs text-white"
+                  style={{ colorScheme: "dark", background: "rgba(0,0,0,0.24)", borderColor: "rgba(255,255,255,0.12)" }}
+                />
+              </label>
+            </div>
+
+            <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => void handleCheckSpaceEyeService()}
+                disabled={isCheckingSpaceEye}
+                className="rounded-xl border px-3 py-3 text-xs font-bold text-green-100 transition disabled:opacity-40"
+                style={{ borderColor: "rgba(74,222,128,0.28)", background: "rgba(74,222,128,0.06)" }}
+              >
+                {isCheckingSpaceEye ? "Checking FarmVibes.AI…" : "Check SpaceEye connection"}
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleStartSpaceEye()}
+                disabled={!geometry || !boundarySaved || isStartingSpaceEye || (spaceEyeServiceStatus !== null && !spaceEyeServiceStatus.workflowAvailable)}
+                className="rounded-xl px-3 py-3 text-xs font-black transition disabled:cursor-not-allowed disabled:opacity-35"
+                style={{ background: "linear-gradient(135deg,#16a34a,#4ade80)", color: "#031207" }}
+              >
+                {isStartingSpaceEye ? "Submitting SpaceEye job…" : "Generate cloud-free imagery"}
+              </button>
+            </div>
+
+            {spaceEyeServiceStatus && (
+              <p className="mt-3 text-[11px] text-white/55">
+                {spaceEyeServiceStatus.workflowAvailable
+                  ? "Connected · SpaceEye workflow available"
+                  : !spaceEyeServiceStatus.configured
+                    ? "Not configured · FarmVibes.AI API URL is missing"
+                    : !spaceEyeServiceStatus.reachable
+                      ? "Configured · FarmVibes.AI is unreachable"
+                      : "Connected · SpaceEye workflow is missing from this cluster"}
+                {spaceEyeServiceStatus.message ? " — " + spaceEyeServiceStatus.message : ""}
+              </p>
+            )}
+
+            {!geometry || !boundarySaved ? (
+              <p className="mt-3 text-[11px] text-amber-100/70">Save this farm's boundary before submitting a SpaceEye job.</p>
+            ) : null}
+
+            {spaceEyeError && (
+              <p className="mt-3 flex items-start gap-2 text-xs text-red-200">
+                <AlertCircle size={14} className="mt-0.5 shrink-0" />
+                {spaceEyeError}
+              </p>
+            )}
+
+            {spaceEyeRun && (
+              <div className="mt-4 rounded-xl border p-3" style={{ borderColor: "rgba(74,222,128,0.22)", background: "rgba(0,0,0,0.2)" }}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-bold text-green-100">SpaceEye run · {spaceEyeRun.status}</p>
+                    <p className="mt-1 break-all text-[10px] text-white/40">Run ID: {spaceEyeRun.id}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void handleRefreshSpaceEyeRun()}
+                    disabled={isRefreshingSpaceEye}
+                    className="rounded-lg border px-3 py-2 text-[10px] font-bold text-green-100 disabled:opacity-40"
+                    style={{ borderColor: "rgba(74,222,128,0.28)" }}
+                  >
+                    {isRefreshingSpaceEye ? "Refreshing…" : "Refresh status"}
+                  </button>
+                </div>
+                <p className="mt-2 text-[11px] leading-relaxed text-white/55">{spaceEyeRun.message}</p>
+                {spaceEyeRun.outputSinks.length > 0 && (
+                  <p className="mt-2 text-[10px] text-white/45">Output datasets: {spaceEyeRun.outputSinks.join(", ")}</p>
+                )}
+              </div>
+            )}
+
+            <p className="mt-3 text-[10px] leading-relaxed text-amber-100/65">
+              Important: FarmVibes.AI stores generated raster assets on its own cluster. This connection currently submits jobs and reads status; SENSOTECH image preview needs a shared or object-storage delivery endpoint before the resulting TIFF can appear here. Validate reconstructed imagery against actual Sentinel-2 scenes and field observations before deriving crop recommendations.
+            </p>
+          </section>
 
 
           <section
