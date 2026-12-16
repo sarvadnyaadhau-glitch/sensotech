@@ -1413,7 +1413,7 @@ export default function SatelliteView({
                   />
                   <div className="flex flex-wrap items-center justify-between gap-2 p-3" style={{ background: "rgba(0,0,0,0.3)" }}>
                     <div>
-                      <p className="text-xs font-bold text-green-100">{(satelliteMode === "sentinel-2" ? selectedLayer.label : selectedSentinel1Layer.label) + " layer"}</p>
+                      <p className="text-xs font-bold text-green-100">{(satelliteMode === "sentinel-2" ? selectedLayer.label : satelliteMode === "sentinel-1" ? selectedSentinel1Layer.label : selectedNasaGibsLayer.label) + " layer"}</p>
                       <p className="text-[10px] text-white/45">{imagerySource} · {imageryRange}</p>
                     </div>
                     <span className="rounded-full px-2 py-1 text-[9px] font-semibold text-green-200" style={{ background: "rgba(74,222,128,0.1)" }}>
@@ -1584,7 +1584,7 @@ export default function SatelliteView({
                   </button>
                 </div>
                 <p className="mb-3 text-[10px] text-white/40">
-                  {SATELLITE_AI_COPY[lang].reportReady} · {satelliteMode === "sentinel-1" ? selectedSentinel1Layer.label : selectedLayer.label} · {dateFrom} – {dateTo}
+                  {SATELLITE_AI_COPY[lang].reportReady} · {satelliteMode === "sentinel-1" ? selectedSentinel1Layer.label : satelliteMode === "nasa-gibs" ? selectedNasaGibsLayer.label : selectedLayer.label} · {dateFrom} – {dateTo}
                 </p>
                 <div className="whitespace-pre-wrap text-sm leading-relaxed text-white/85">{satelliteReport}</div>
               </div>
