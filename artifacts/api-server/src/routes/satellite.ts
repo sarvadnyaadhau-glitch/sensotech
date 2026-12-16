@@ -4,6 +4,7 @@ import { ai, isAIConfigured } from "@workspace/integrations-gemini-ai";
 import { getSatelliteEvalscript, isSatelliteLayer, type SatelliteLayer } from "../lib/satellite-indices";
 import { getSentinel1Evalscript, isSentinel1Layer, type Sentinel1Layer } from "../lib/satellite-sar";
 import { getNasaGibsLayer, isNasaGibsLayer, requestNasaGibsImage, type NasaGibsLayer } from "../lib/satellite-nasa";
+import { checkSpaceEyeService, getSpaceEyeRun, isSpaceEyeRunId, SPACE_EYE_WORKFLOW, submitSpaceEyeRun } from "../lib/satellite-spaceeye";
 import {
   MAX_PRIVATE_METADATA_BYTES,
   isAllowedSatelliteFarmId,
@@ -1002,6 +1003,163 @@ router.post("/nasa-gibs/preview", async (req, res) => {
   } catch (error) {
     req.log.error({ err: error }, "NASA GIBS preview failed");
     res.status(502).json({ error: "NASA GIBS imagery is temporarily unavailable. Please retry." });
+  }
+});
+
+router.get("/spaceeye/status", async (req, res) => {
+  if (!getAuthUserId(req)) {
+    res.status(401).json({ error: "Authentication required." });
+    return;
+  }
+  try {
+    const service = await checkSpaceEyeService();
+    res.json({
+      ...service,
+      workflow: SPACE_EYE_WORKFLOW,
+      resultPreviewAvailable: false,
+      message: service.workflowAvailable
+        ? "FarmVibes.AI SpaceEye workflow is reachable."
+        : service.configured
+          ? "FarmVibes.AI is reachable, but the SpaceEye workflow is not available."
+          : "Configure FARMVIBES_AI_API_URL on the SENSOTECH API server.",
+    });
+  } catch (error) {
+    req.log.error({ err: error }, "SpaceEye service status check failed");
+    res.status(503).json({ error: "SpaceEye service configuration is invalid." });
+  }
+});
+
+router.post("/spaceeye/runs", async (req, res) => {
+  const userId = getAuthUserId(req);
+  if (!userId) {
+    res.status(401).json({ error: "Authentication required." });
+    return;
+  }
+
+  const farmId = req.body?.farmId;
+  const from = req.body?.from;
+  const to = req.body?.to;
+  const farmName =
+    typeof req.body?.farmName === "string"
+      ? req.body.farmName.trim().slice(0, 80)
+      : "Selected farm";
+
+  if (!validateFarmId(farmId)) {
+    res.status(400).json({ error: "A valid farm is required." });
+    return;
+  }
+
+  try {
+    if (!(await canAccessSatelliteFarm(userId, farmId))) {
+      res.status(403).json({ error: "This farm is not assigned to your account." });
+      return;
+    }
+  } catch {
+    res.status(502).json({ error: "Could not verify farm access. Please retry." });
+    return;
+  }
+
+  if (!validDate(from) || !validDate(to) || from > to || to > new Date().toISOString().slice(0, 10)) {
+    res.status(400).json({ error: "Choose a valid SpaceEye date range ending today or earlier." });
+    return;
+  }
+  const rangeDays =
+    (Date.parse(to + "T00:00:00Z") - Date.parse(from + "T00:00:00Z")) /
+    86_400_000;
+  if (rangeDays > 30) {
+    res.status(400).json({ error: "SpaceEye runs are limited to 30 days per request to control compute and memory use." });
+    return;
+  }
+
+  try {
+    const { boundaries } = await getUserBoundaryMap(userId);
+    const savedBoundary = boundaries[farmId];
+    if (!savedBoundary) {
+      res.status(409).json({ error: "Save this farm's boundary before starting SpaceEye processing." });
+      return;
+    }
+
+    const run = await submitSpaceEyeRun(
+      savedBoundary.geometry,
+      from,
+      to,
+      farmName || "Selected farm",
+    );
+    res.status(202).json({
+      ...run,
+      source: "Microsoft FarmVibes.AI · SpaceEye",
+      previewAvailable: false,
+      message: "SpaceEye processing has been queued. The output raster remains in the FarmVibes.AI asset store until an output-delivery endpoint is configured.",
+    });
+  } catch (error) {
+    const code = error instanceof Error ? error.message : "";
+    if (code === "SPACE_EYE_NOT_CONFIGURED" || code === "SPACE_EYE_INVALID_API_URL") {
+      res.status(503).json({ error: "SpaceEye is not configured. Set FARMVIBES_AI_API_URL on the SENSOTECH API server." });
+      return;
+    }
+    if (code === "SPACE_EYE_SERVICE_UNREACHABLE") {
+      res.status(503).json({ error: "The configured FarmVibes.AI service cannot be reached." });
+      return;
+    }
+    if (code === "SPACE_EYE_WORKFLOW_UNAVAILABLE") {
+      res.status(503).json({ error: "The connected FarmVibes.AI cluster does not have the SpaceEye workflow installed." });
+      return;
+    }
+    req.log.error({ err: error }, "SpaceEye workflow submission failed");
+    res.status(502).json({ error: "SpaceEye could not accept this farm processing request." });
+  }
+});
+
+router.get("/spaceeye/runs/:runId", async (req, res) => {
+  const userId = getAuthUserId(req);
+  if (!userId) {
+    res.status(401).json({ error: "Authentication required." });
+    return;
+  }
+
+  const farmId = req.query.farmId;
+  if (!validateFarmId(farmId)) {
+    res.status(400).json({ error: "A valid farm is required." });
+    return;
+  }
+  try {
+    if (!(await canAccessSatelliteFarm(userId, farmId))) {
+      res.status(403).json({ error: "This farm is not assigned to your account." });
+      return;
+    }
+  } catch {
+    res.status(502).json({ error: "Could not verify farm access. Please retry." });
+    return;
+  }
+
+  const runId = req.params.runId;
+  if (!isSpaceEyeRunId(runId)) {
+    res.status(400).json({ error: "Invalid SpaceEye run identifier." });
+    return;
+  }
+
+  try {
+    const run = await getSpaceEyeRun(runId);
+    res.json({
+      ...run,
+      source: "Microsoft FarmVibes.AI · SpaceEye",
+      previewAvailable: false,
+      message: run.hasOutput
+        ? "SpaceEye produced output assets in the FarmVibes.AI cluster. Configure shared or object storage to display the raster in SENSOTECH."
+        : "SpaceEye is still processing or has not published output assets.",
+    });
+  } catch (error) {
+    const code = error instanceof Error ? error.message : "";
+    if (code === "SPACE_EYE_NOT_CONFIGURED" || code === "SPACE_EYE_INVALID_API_URL") {
+      res.status(503).json({ error: "SpaceEye is not configured on the SENSOTECH API server." });
+      return;
+    }
+    if (code.startsWith("SPACE_EYE_STATUS_FAILED_")) {
+      res.status(502).json({ error: "Could not retrieve SpaceEye run status from FarmVibes.AI." });
+      return;
+    }
+    req.log.error({ err: error }, "SpaceEye run status lookup failed");
+    res.status(502).json({ error: "SpaceEye run status is temporarily unavailable." });
   }
 });
 
