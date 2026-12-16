@@ -698,7 +698,7 @@ router.post("/ask", async (req, res) => {
             "Farm: " + farmName,
             "Satellite source: " + sourceName,
             "Selected layer ID: " + String(layer),
-            "Date range: " + from + " to " + to
+            dateDescription
           ].join("\\n");
 
     const response = await ai.models.generateContent({
