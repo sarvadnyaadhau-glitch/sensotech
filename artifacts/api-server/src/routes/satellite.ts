@@ -603,7 +603,7 @@ router.post("/ask", async (req, res) => {
     const answerLanguage = languageNames[language] || "English";
     const nasaLayer = satelliteMode === "nasa-gibs" ? getNasaGibsLayer(layer as NasaGibsLayer) : null;
     const dateDescription = satelliteMode === "nasa-gibs"
-      ? "Observation date: " + to + "."
+      ? "Requested observation date: " + to + ". NASA GIBS may snap to the nearest available acquisition date."
       : "Date window: " + from + " to " + to + ".";
     const sourceName =
       satelliteMode === "sentinel-1"
