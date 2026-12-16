@@ -993,19 +993,19 @@ export default function SatelliteView({
                 className="flex items-center gap-2 rounded-full px-3 py-2 text-xs font-semibold"
                 style={{
                   background:
-                    providerStatus === "connected"
+                    providerStatus === "connected" || (satelliteMode === "nasa-gibs" && providerStatus !== "unavailable" && providerStatus !== "checking")
                       ? "rgba(34,197,94,0.12)"
                       : "rgba(250,204,21,0.09)",
                   border:
-                    providerStatus === "connected"
+                    providerStatus === "connected" || (satelliteMode === "nasa-gibs" && providerStatus !== "unavailable" && providerStatus !== "checking")
                       ? "1px solid rgba(74,222,128,0.3)"
                       : "1px solid rgba(250,204,21,0.22)",
-                  color: providerStatus === "connected" ? "#86efac" : "#fde68a",
+                  color: providerStatus === "connected" || (satelliteMode === "nasa-gibs" && providerStatus !== "unavailable" && providerStatus !== "checking") ? "#86efac" : "#fde68a",
                 }}
               >
                 {providerStatus === "checking" ? (
                   <RefreshCw size={14} className="animate-spin" />
-                ) : providerStatus === "connected" ? (
+                ) : providerStatus === "connected" || (satelliteMode === "nasa-gibs" && providerStatus !== "unavailable" && providerStatus !== "checking") ? (
                   <CheckCircle2 size={14} />
                 ) : (
                   <AlertCircle size={14} />
@@ -1013,10 +1013,12 @@ export default function SatelliteView({
                 {providerStatus === "checking"
                   ? "Checking connection"
                   : providerStatus === "connected"
-                    ? "Provider connected"
-                    : providerStatus === "unavailable"
-                      ? "API unavailable"
-                      : "Setup required"}
+                    ? "Copernicus connected"
+                    : satelliteMode === "nasa-gibs" && providerStatus !== "unavailable"
+                      ? "NASA GIBS available · free"
+                      : providerStatus === "unavailable"
+                        ? "API unavailable"
+                        : "Setup required"}
               </div>
             </div>
             {providerMessage && <p className="mt-3 text-xs text-white/45">{providerMessage}</p>}
