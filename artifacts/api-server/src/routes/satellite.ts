@@ -602,6 +602,9 @@ router.post("/ask", async (req, res) => {
     };
     const answerLanguage = languageNames[language] || "English";
     const nasaLayer = satelliteMode === "nasa-gibs" ? getNasaGibsLayer(layer as NasaGibsLayer) : null;
+    const dateDescription = satelliteMode === "nasa-gibs"
+      ? "Observation date: " + to + "."
+      : "Date window: " + from + " to " + to + ".";
     const sourceName =
       satelliteMode === "sentinel-1"
         ? "Copernicus Sentinel-1 GRD radar"
@@ -628,7 +631,7 @@ router.post("/ask", async (req, res) => {
       "- If the image cannot answer the question, say that clearly in one sentence and give only the single most useful thing to check next.",
       "- Ask at most one short follow-up question, and only when an essential detail is missing.",
       "FARM AND IMAGE CONTEXT:",
-      "Farm: " + farmName + ". Data source: " + sourceName + ". Date window: " + from + " to " + to + ".",
+      "Farm: " + farmName + ". Data source: " + sourceName + ". " + dateDescription,
       layerContext,
       "Analyse the supplied satellite PNG and answer only what the farmer asked. Describe broad field patterns that are actually visible. Never invent exact locations, plant counts, crop variety, measurements, or image observations.",
       "EVIDENCE AND SAFETY:",
@@ -686,7 +689,7 @@ router.post("/ask", async (req, res) => {
             "Farm: " + farmName,
             "Satellite source: " + sourceName,
             "AUTHORITATIVE selected layer ID: " + String(layer),
-            "Date range: " + from + " to " + to,
+            dateDescription,
             "Describe only what can actually be inferred from the attached image. Do not rename or replace the selected layer. Do not write metadata in the report body.",
             "Use the exact four report headings required by the system instructions. Keep the report very short and easy for a farmer to understand."
           ].join("\\n")
