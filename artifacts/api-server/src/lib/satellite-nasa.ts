@@ -13,7 +13,7 @@ export const NASA_GIBS_LAYERS = [
     description: "Daily regional optical context",
     resolution: "250 m",
     limitation: "A 250 m pixel covers 6.25 hectares. Small farms may occupy only part of one pixel; use this for regional context, not field-level diagnosis.",
-    format: "image/png",
+    format: "image/jpeg",
   },
   {
     id: "modis-aqua-true-color",
@@ -22,7 +22,7 @@ export const NASA_GIBS_LAYERS = [
     description: "Afternoon regional optical context",
     resolution: "250 m",
     limitation: "A 250 m pixel covers 6.25 hectares. Small farms may occupy only part of one pixel; use this for regional context, not field-level diagnosis.",
-    format: "image/png",
+    format: "image/jpeg",
   },
   {
     id: "viirs-snpp-true-color",
@@ -31,7 +31,7 @@ export const NASA_GIBS_LAYERS = [
     description: "Daily regional optical context",
     resolution: "375 m",
     limitation: "This coarse browse image is useful for regional context only. It cannot resolve individual small farms or diagnose crop stress within a field.",
-    format: "image/png",
+    format: "image/jpeg",
   },
   {
     id: "landsat-8-9-hls-l30",
@@ -40,7 +40,7 @@ export const NASA_GIBS_LAYERS = [
     description: "30 m · Harmonized surface reflectance",
     resolution: "30 m",
     limitation: "HLS L30 is a 30 m harmonized surface-reflectance product derived from Landsat 8/9. A 30 m pixel covers 900 m², so a one-acre field contains only about 4–5 pixels. Use it for broad field patterns, not plant-level diagnosis or exact fertilizer decisions.",
-    format: "image/png",
+    format: "image/jpeg",
   },
   {
     id: "modis-terra-ndvi-8day",
@@ -49,7 +49,7 @@ export const NASA_GIBS_LAYERS = [
     description: "250 m · Regional vegetation trend",
     resolution: "250 m",
     limitation: "This 8-day NDVI product is regional context. A 250 m pixel covers 6.25 hectares and is too coarse to diagnose most small farms individually.",
-    format: "image/png",
+    format: "image/jpeg",
   },
   {
     id: "modis-terra-land-surface-temp",
@@ -140,7 +140,7 @@ export async function requestNasaGibsImage(
     ].join(","),
     WIDTH: String(width),
     HEIGHT: String(height),
-    FORMAT: "image/png",
+    FORMAT: definition.format,
     TRANSPARENT: "FALSE",
     TIME: date,
   });
@@ -148,7 +148,7 @@ export async function requestNasaGibsImage(
   return fetch(
     "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?" + query.toString(),
     {
-      headers: { Accept: "image/png" },
+      headers: { Accept: definition.format },
       signal: AbortSignal.timeout(45_000),
     },
   );
