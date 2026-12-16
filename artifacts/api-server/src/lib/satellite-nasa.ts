@@ -64,7 +64,7 @@ export const NASA_GIBS_LAYERS = [
 
 export type NasaGibsLayer = (typeof NASA_GIBS_LAYERS)[number]["id"];
 
-const LAYER_BY_ID = new Map(
+const LAYER_BY_ID: Map<string, (typeof NASA_GIBS_LAYERS)[number]> = new Map(
   NASA_GIBS_LAYERS.map((layer) => [layer.id, layer] as const),
 );
 
