@@ -3,6 +3,7 @@ import { Router, type Request } from "express";
 import { ai, isAIConfigured } from "@workspace/integrations-gemini-ai";
 import { getSatelliteEvalscript, isSatelliteLayer, type SatelliteLayer } from "../lib/satellite-indices";
 import { getSentinel1Evalscript, isSentinel1Layer, type Sentinel1Layer } from "../lib/satellite-sar";
+import { getNasaGibsLayer, isNasaGibsLayer, requestNasaGibsImage, type NasaGibsLayer } from "../lib/satellite-nasa";
 import {
   MAX_PRIVATE_METADATA_BYTES,
   isAllowedSatelliteFarmId,
@@ -318,6 +319,7 @@ router.get("/status", (_req, res) => {
   res.json({
     provider: "Copernicus Data Space Ecosystem",
     collection: "Sentinel-2 L2A + Sentinel-1 GRD",
+    freeProviders: ["NASA GIBS MODIS Terra/Aqua and VIIRS browse imagery"],
     configured,
     requiredEnvironmentVariables: configured
       ? []
@@ -507,11 +509,12 @@ router.post("/ask", async (req, res) => {
     return;
   }
   if (
-    (satelliteMode !== "sentinel-1" && satelliteMode !== "sentinel-2") ||
+    (satelliteMode !== "sentinel-1" && satelliteMode !== "sentinel-2" && satelliteMode !== "nasa-gibs") ||
     (satelliteMode === "sentinel-1" && !isSentinel1Layer(layer)) ||
-    (satelliteMode === "sentinel-2" && !isSatelliteLayer(layer))
+    (satelliteMode === "sentinel-2" && !isSatelliteLayer(layer)) ||
+    (satelliteMode === "nasa-gibs" && !isNasaGibsLayer(layer))
   ) {
-    res.status(400).json({ error: "Choose a valid Sentinel-1 or Sentinel-2 layer." });
+    res.status(400).json({ error: "Choose a valid Sentinel-1, Sentinel-2, or NASA GIBS layer." });
     return;
   }
   if (!validDate(from) || !validDate(to) || from > to) {
@@ -549,7 +552,9 @@ router.post("/ask", async (req, res) => {
     const imageResponse =
       satelliteMode === "sentinel-1"
         ? await requestSentinel1Image(savedBoundary.geometry, layer as Sentinel1Layer, from, to)
-        : await requestSatelliteImage(savedBoundary.geometry, layer as SatelliteLayer, from, to);
+        : satelliteMode === "nasa-gibs"
+          ? await requestNasaGibsImage(savedBoundary.geometry, layer as NasaGibsLayer, to)
+          : await requestSatelliteImage(savedBoundary.geometry, layer as SatelliteLayer, from, to);
 
     if (!imageResponse.ok) {
       const providerMessage = await imageResponse.text().catch(() => "");
@@ -591,14 +596,19 @@ router.post("/ask", async (req, res) => {
       mr: "Marathi",
     };
     const answerLanguage = languageNames[language] || "English";
+    const nasaLayer = satelliteMode === "nasa-gibs" ? getNasaGibsLayer(layer as NasaGibsLayer) : null;
     const sourceName =
       satelliteMode === "sentinel-1"
         ? "Copernicus Sentinel-1 GRD radar"
-        : "Copernicus Sentinel-2 L2A optical";
+        : satelliteMode === "nasa-gibs"
+          ? "NASA GIBS · " + nasaLayer!.label
+          : "Copernicus Sentinel-2 L2A optical";
     const layerContext =
       satelliteMode === "sentinel-1"
         ? "Layer: " + String(layer) + ". The rendered pixels represent a radar backscatter visualisation (VV/VH), not a photograph."
-        : "Layer/index: " + String(layer) + ". The rendered pixels represent the selected optical composite or spectral-index visualisation.";
+        : satelliteMode === "nasa-gibs"
+          ? "Layer: " + nasaLayer!.label + ". Native resolution: " + nasaLayer!.resolution + ". " + nasaLayer!.limitation + " The NASA GIBS image is a browse visualization, not calibrated pixel-level farm analytics."
+          : "Layer/index: " + String(layer) + ". The rendered pixels represent the selected optical composite or spectral-index visualisation.";
     const systemPrompt = [
       "You are SENSOTECH Satellite AI, a practical farming helper for Indian farmers.",
       "LANGUAGE AND READING LEVEL:",
@@ -621,6 +631,7 @@ router.post("/ask", async (req, res) => {
       "- Colour differences do not prove disease, pest attack, nutrient shortage, or that pesticide/fertiliser must be applied.",
       "- Sentinel-2 vegetation and moisture indices are clues about the crop canopy; they do not directly measure root-zone soil water, NPK, pH, or EC.",
       "- Sentinel-1 VV/VH radar responds to crop structure, surface roughness, moisture, and viewing angle. It is not a direct soil-moisture or nutrient test.",
+      "- NASA MODIS/VIIRS browse imagery is coarse-resolution regional context. Never claim it resolves an individual small farm when the native pixel is larger than the farm.",
       "- Never claim a problem is confirmed from satellite imagery alone. Never prescribe a chemical or dose.",
       "- For watering questions, advise checking soil moisture near the roots before deciding to irrigate.",
       "- For pest/disease questions, say that the satellite image cannot confirm it and ask for a close-up plant photo or field inspection only when relevant.",
@@ -926,6 +937,62 @@ router.post("/sentinel-1/preview", async (req, res) => {
       error:
         "Sentinel-1 radar imagery is temporarily unavailable. Please try again later.",
     });
+  }
+});
+
+router.post("/nasa-gibs/preview", async (req, res) => {
+  const geometry = normalizeSatelliteGeometry(req.body?.geometry);
+  const layer = req.body?.layer;
+  const from = req.body?.from;
+  const to = req.body?.to;
+
+  if (!geometry) {
+    res.status(400).json({ error: "A valid farm-sized GeoJSON boundary is required." });
+    return;
+  }
+  if (!isNasaGibsLayer(layer)) {
+    res.status(400).json({ error: "Unsupported NASA GIBS layer." });
+    return;
+  }
+  if (!validDate(from) || !validDate(to) || from > to || to > new Date().toISOString().slice(0, 10)) {
+    res.status(400).json({ error: "Choose a valid date range ending today or earlier." });
+    return;
+  }
+  const rangeDays = (Date.parse(to + "T00:00:00Z") - Date.parse(from + "T00:00:00Z")) / 86_400_000;
+  if (rangeDays > MAX_DATE_RANGE_DAYS) {
+    res.status(400).json({ error: "Choose a date range of 60 days or less." });
+    return;
+  }
+
+  try {
+    const response = await requestNasaGibsImage(geometry, layer, to);
+    if (!response.ok) {
+      const providerMessage = await response.text().catch(() => "");
+      req.log.warn({ providerStatus: response.status, providerMessage: providerMessage.slice(0, 400), layer, to }, "NASA GIBS image request failed");
+      res.status(response.status === 429 ? 429 : 502).json({ error: "NASA GIBS could not return this layer for the selected date. Try another date or layer." });
+      return;
+    }
+    const contentType = response.headers.get("content-type") || "";
+    if (!contentType.toLowerCase().includes("image/")) {
+      const providerMessage = await response.text().catch(() => "");
+      req.log.warn({ contentType, providerMessage: providerMessage.slice(0, 400), layer, to }, "NASA GIBS returned a non-image response");
+      res.status(502).json({ error: "NASA GIBS returned an unavailable or unsupported image for this date." });
+      return;
+    }
+    const image = Buffer.from(await response.arrayBuffer());
+    if (!image.length || image.length > MAX_IMAGE_BYTES) {
+      res.status(502).json({ error: "NASA GIBS image was empty or exceeded the image limit." });
+      return;
+    }
+    res.setHeader("Content-Type", contentType);
+    res.setHeader("Cache-Control", "private, max-age=300");
+    res.setHeader("X-Satellite-Source", "NASA GIBS · " + getNasaGibsLayer(layer).label);
+    res.setHeader("X-Satellite-Layer", layer);
+    res.setHeader("X-Satellite-Date-Range", to);
+    res.send(image);
+  } catch (error) {
+    req.log.error({ err: error }, "NASA GIBS preview failed");
+    res.status(502).json({ error: "NASA GIBS imagery is temporarily unavailable. Please retry." });
   }
 });
 
