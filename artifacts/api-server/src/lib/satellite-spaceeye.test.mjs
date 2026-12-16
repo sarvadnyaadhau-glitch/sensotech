@@ -18,11 +18,11 @@ const geometry = {
       [77.0, 20.7],
     ],
   ],
-} as const;
+};
 
 test("builds a FarmVibes SpaceEye run from a farm boundary and date window", () => {
   const payload = buildSpaceEyeRunPayload(
-    geometry as never,
+    geometry,
     "2026-11-01",
     "2026-11-14",
     "Mauli Farm",
