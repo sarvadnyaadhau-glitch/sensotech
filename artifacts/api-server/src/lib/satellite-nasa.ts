@@ -46,8 +46,8 @@ export const NASA_GIBS_LAYERS = [
 
 export type NasaGibsLayer = (typeof NASA_GIBS_LAYERS)[number]["id"];
 
-const LAYER_BY_ID = new Map<string, (typeof NASA_GIBS_LAYERS)[number]>(
-  NASA_GIBS_LAYERS.map((layer) => [layer.id, layer]),
+const LAYER_BY_ID = new Map(
+  NASA_GIBS_LAYERS.map((layer) => [layer.id, layer] as const),
 );
 
 export function isNasaGibsLayer(value: unknown): value is NasaGibsLayer {
@@ -64,11 +64,21 @@ function getBounds(geometry: SatelliteGeometry) {
   const positions = polygons.flat(2);
   const longitudes = positions.map((position) => position[0]);
   const latitudes = positions.map((position) => position[1]);
+  const rawMinLongitude = Math.min(...longitudes);
+  const rawMaxLongitude = Math.max(...longitudes);
+  const rawMinLatitude = Math.min(...latitudes);
+  const rawMaxLatitude = Math.max(...latitudes);
+  // GIBS browse layers are coarse. Include a small surrounding region so a
+  // small farm is not rendered as one stretched pixel with no local context.
+  const centerLongitude = (rawMinLongitude + rawMaxLongitude) / 2;
+  const centerLatitude = (rawMinLatitude + rawMaxLatitude) / 2;
+  const longitudeSpan = Math.max(rawMaxLongitude - rawMinLongitude, 0.06);
+  const latitudeSpan = Math.max(rawMaxLatitude - rawMinLatitude, 0.06);
   return {
-    minLongitude: Math.min(...longitudes),
-    minLatitude: Math.min(...latitudes),
-    maxLongitude: Math.max(...longitudes),
-    maxLatitude: Math.max(...latitudes),
+    minLongitude: centerLongitude - longitudeSpan / 2,
+    minLatitude: centerLatitude - latitudeSpan / 2,
+    maxLongitude: centerLongitude + longitudeSpan / 2,
+    maxLatitude: centerLatitude + latitudeSpan / 2,
   };
 }
 
