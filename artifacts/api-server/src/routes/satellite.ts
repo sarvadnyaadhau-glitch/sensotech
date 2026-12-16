@@ -632,6 +632,7 @@ router.post("/ask", async (req, res) => {
       "- Sentinel-2 vegetation and moisture indices are clues about the crop canopy; they do not directly measure root-zone soil water, NPK, pH, or EC.",
       "- Sentinel-1 VV/VH radar responds to crop structure, surface roughness, moisture, and viewing angle. It is not a direct soil-moisture or nutrient test.",
       "- NASA MODIS/VIIRS browse imagery is coarse-resolution regional context. Never claim it resolves an individual small farm when the native pixel is larger than the farm.",
+      "- NASA HLS L30 is a 30 m Landsat 8/9-derived browse layer. A small farm may contain only a few nominal pixels; describe broad patterns only and never make plant-level claims.",
       "- Never claim a problem is confirmed from satellite imagery alone. Never prescribe a chemical or dose.",
       "- For watering questions, advise checking soil moisture near the roots before deciding to irrigate.",
       "- For pest/disease questions, say that the satellite image cannot confirm it and ask for a close-up plant photo or field inspection only when relevant.",
