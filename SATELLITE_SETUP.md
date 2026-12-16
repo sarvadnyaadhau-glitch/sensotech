@@ -8,7 +8,8 @@ This guide covers the first production integration for farm satellite imagery.
 - Manual GPS boundary entry using one latitude, longitude pair per line.
 - Boundary validation, preview, and account-level persistence.
 - 34 Sentinel-2 Level-2A optical layers through the Copernicus Data Space Ecosystem (CDSE) Sentinel Hub Process API: four visual composites and 30 spectral indices.
-- Four Sentinel-1 GRD SAR views (VV, VH, dual-polarization composite and VV/VH ratio) through a separate radar processing pipeline.
+- Four Sentinel-1 GRD SAR views (VV, VH, dual-polarization composite and VV/VH ratio) through the existing Copernicus Sentinel Hub Process API pipeline.
+- An optional Microsoft FarmVibes.AI SpaceEye workflow bridge that submits cloud-removal jobs using Sentinel-1 SAR + Sentinel-2 optical inputs and lets the signed-in farm owner check run status.
 - A least-cloud-cover mosaicking preference over a selected date window of up to 60 days.
 - Public NASA GIBS browse imagery for MODIS Terra, MODIS Aqua and VIIRS SNPP, plus MODIS daytime land-surface temperature. This source does not require API credentials.
 
@@ -75,6 +76,79 @@ For large farm catalogs, detailed parcel geometry, history, or high-frequency ed
 4. Sentinel-2 requests L2A optical data and prefers the least-cloudy overlapping tile. Sentinel-1 requests IW dual-polarization GRD (VV+VH), high-resolution pixel spacing, orthorectified terrain-corrected gamma-0 backscatter, and a 3×3 Lee speckle filter. Acquisition availability varies; cloud cover does not block radar acquisition.
 
 The app displays the layer name, source and requested date window with each result. The output is a processed image preview, not a live video feed. A layer may return an error or low-quality image if the required bands are unavailable for the selected acquisition window.
+
+## Microsoft SpaceEye cloud removal (FarmVibes.AI)
+
+SENSOTECH now includes a backend bridge to the Microsoft FarmVibes.AI workflow `data_ingestion/spaceeye/spaceeye`. This is not a public Microsoft imagery API or a simple tile layer. FarmVibes.AI runs a geospatial workflow that fetches Sentinel-1 and Sentinel-2 inputs, preprocesses them, computes cloud/shadow masks, and runs SpaceEye inference to produce AI-reconstructed cloud-free optical rasters for the region and time range.
+
+### What is connected in SENSOTECH
+
+- **Sentinel-1 SAR** remains available as its own radar preview (VV, VH, VV/VH composite and ratio) through the existing Copernicus Process API connection.
+- **SpaceEye job submission** uses the saved farm boundary from the authenticated user's Clerk private metadata. The browser cannot submit an arbitrary farm geometry to this workflow.
+- **Run tracking** reads the FarmVibes workflow status and output sink names.
+- Requests are limited to a maximum 30-day window to reduce memory and compute pressure.
+- The current bridge does not yet stream FarmVibes TIFF assets into the SENSOTECH image viewer. FarmVibes.AI stores generated assets in its own cluster storage, so an authenticated shared/object-storage delivery path is required before a raster can be previewed in SENSOTECH.
+
+### 1. Prepare a FarmVibes.AI host
+
+FarmVibes.AI's documented local-cluster requirements are a Linux machine (Ubuntu 20.04 is recommended), at least 16 GB RAM (32 GB recommended), 4 CPU cores and 512 GB storage (2 TB recommended), plus Docker, Git, Git LFS, curl and Python 3.8+. SpaceEye processing can consume substantial memory; large regions and long date windows can fail due to abnormal process termination.
+
+Official quickstart: https://microsoft.github.io/farmvibes-ai/docfiles/markdown/QUICKSTART.html
+
+From an Ubuntu terminal:
+
+```bash
+git clone https://github.com/microsoft/farmvibes-ai.git
+cd farmvibes-ai
+git lfs install
+git lfs pull
+pip install ./src/vibe_core
+farmvibes-ai local setup
+farmvibes-ai local status
+```
+
+The local setup command can take a while and downloads/configures the cluster and workflow images. Do not run it on a low-storage system. Follow Microsoft's current quickstart and troubleshooting guides if the cluster does not start.
+
+### 2. Add the required Planetary Computer secret
+
+FarmVibes.AI documents the Planetary Computer API key as required for its Sentinel-1 preprocessing workflow and SpaceEye workflow. Register for a key at https://planetarycomputer.microsoft.com/ and add it to the FarmVibes cluster (not to the SENSOTECH browser app):
+
+```bash
+farmvibes-ai local add-secret pc-sub-key "<PLANETARY_COMPUTER_API_KEY>"
+```
+
+The secret name `pc-sub-key` is the key referenced by the documented SpaceEye preprocessing workflow. Add the secret again if the FarmVibes cluster is destroyed and recreated.
+
+Official secret guide: https://microsoft.github.io/farmvibes-ai/docfiles/markdown/SECRETS.html
+
+### 3. Connect the SENSOTECH API server
+
+Set these server-side environment variables on the SENSOTECH API service:
+
+- `FARMVIBES_AI_API_URL` — FarmVibes.AI cluster base URL, without the `/v0` suffix. The bridge calls `/v0/workflows` and `/v0/runs`.
+- `FARMVIBES_AI_API_TOKEN` — optional bearer token only when an authenticated reverse proxy is placed in front of the FarmVibes API. FarmVibes.AI's documented REST API does not itself define bearer authentication.
+
+For local development, the SENSOTECH API process must be able to reach the local FarmVibes service URL printed by `farmvibes-ai local status`. A private local-cluster IP is not reachable from the deployed Render API.
+
+For production, run FarmVibes.AI on a dedicated reachable Linux host or AKS cluster and place the REST API behind HTTPS and an authenticated reverse proxy/private network. **Do not expose the unauthenticated FarmVibes REST API directly to the public internet.** Configure the proxy token in `FARMVIBES_AI_API_TOKEN`. Never place this token or any provider secret in a `VITE_*` frontend variable, source file, GitHub commit, or browser request.
+
+### 4. Run SpaceEye in SENSOTECH
+
+1. Configure and start the FarmVibes.AI cluster, add the Planetary Computer secret, and make its API reachable from the SENSOTECH API server.
+2. Add `FARMVIBES_AI_API_URL` (and the optional proxy token) to the server environment, then restart/redeploy that API service.
+3. Open **Satellite View** and save the selected farm's boundary.
+4. Use the **Microsoft SpaceEye · Cloud-free optical reconstruction** panel and check the service connection.
+5. Choose a date range of up to 30 days and submit the run. Use **Refresh status** to check whether the workflow is queued, running, done or failed.
+
+The generated image is model-reconstructed for cloudy intervals; it is not a new optical satellite observation. Validate it against actual Sentinel-2 acquisitions and field scouting before using derived indices in agronomic recommendations.
+
+### Output-delivery limitation
+
+A completed FarmVibes.AI run exposes output rasters as assets in the FarmVibes cluster. The standard client documentation describes these assets as local paths (for example, `file:///data/cache/...`). The current SENSOTECH bridge intentionally returns run metadata and output sink names only; it does not expose local file paths or pretend that a browser preview is available. To display the generated TIFF, configure a supported shared volume or object-storage export and add a server-side authenticated asset proxy.
+
+FarmVibes.AI workflow: https://microsoft.github.io/farmvibes-ai/docfiles/markdown/workflow_yaml/data_ingestion/spaceeye/spaceeye.html  
+REST API: https://microsoft.github.io/farmvibes-ai/docfiles/markdown/REST_API.html  
+Run output / asset model: https://microsoft.github.io/farmvibes-ai/docfiles/markdown/CLIENT.html
 
 ## Available layer catalogue
 
