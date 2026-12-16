@@ -49,7 +49,7 @@ export const NASA_GIBS_LAYERS = [
     description: "250 m · Regional vegetation trend",
     resolution: "250 m",
     limitation: "This 8-day NDVI product is regional context. A 250 m pixel covers 6.25 hectares and is too coarse to diagnose most small farms individually.",
-    format: "image/jpeg",
+    format: "image/png",
   },
   {
     id: "modis-terra-land-surface-temp",
