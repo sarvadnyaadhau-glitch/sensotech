@@ -8,6 +8,7 @@ on:
     branches:
       - main
       - feat/free-satellite-expansion
+      - feat/open-meteo-satellite-crop-weather
 
 permissions:
   contents: read
