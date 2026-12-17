@@ -23,7 +23,7 @@ Authentication is required. Forecast days must be an integer from 3 through 7. T
 
 ## Credentials and commercial use
 
-The server defaults to Open-Meteo's public API endpoints when `OPEN_METEO_API_KEY` is not configured. Open-Meteo states that its free API is limited to non-commercial use. Before SENSOTECH is used commercially, select an Open-Meteo plan that explicitly grants commercial use and add its API key as the Render API service secret `OPEN_METEO_API_KEY`. The service automatically switches to the customer forecast and geocoding endpoints when that secret is present. Never put the key in frontend code or commit it to the repository.
+The server defaults to Open-Meteo's public API endpoints only outside production for development and non-commercial evaluation. Production mode refuses to call the public endpoints when `OPEN_METEO_API_KEY` is missing. Open-Meteo states that its free API is limited to non-commercial use. Before deploying SENSOTECH commercially, select an Open-Meteo plan that explicitly grants commercial use and add its API key as the Render API service secret `OPEN_METEO_API_KEY`. The service automatically switches to the customer forecast and geocoding endpoints when that secret is present. Never put the key in frontend code or commit it to the repository.
 
 ## Interpretation and safety
 
