@@ -160,3 +160,18 @@ Use satellite indicators together with SENSOTECH's calibrated physical soil-sens
 - **No usable image:** Widen the date window (within 60 days) or choose a different period with lower cloud cover.
 - **Boundary storage limit:** Simplify the polygon. Do not upload a high-resolution survey trace as thousands of vertices.
 - **API unavailable:** Check the Render sensotech service health and deploy logs.
+
+## OpenStreetMap farm location context
+
+Satellite View includes an interactive OpenStreetMap embed for the saved farm boundary. The map is centred on the boundary's calculated centre and zoomed to include the surrounding area. It helps farmers orient themselves using roads, settlements, waterways and mapped places.
+
+- The embed uses OpenStreetMap's official `https://www.openstreetmap.org/export/embed.html` map view. No SENSOTECH API key or extra map-library dependency is required.
+- The map is a roads-and-places base map, not satellite imagery, a cadastral survey, or a verified overlay of the uploaded farm polygon. The marker identifies the approximate farm-boundary centre.
+- Visible attribution links to OpenStreetMap contributors and the Open Database License (ODbL). A Report a map issue link is provided.
+- Tile access is through the embedded OpenStreetMap site in the user's browser. Do not proxy tiles through the SENSOTECH API, bulk-download them, prefetch map regions, or offer offline tile downloads from the community tile servers.
+- The standard OpenStreetMap tile service is best-effort and has no service-level guarantee. For high-volume or commercial production usage requiring predictable availability, choose a hosted OSM-derived tile provider with suitable commercial terms or self-host tiles.
+
+Official references:
+- Tile usage policy: https://operations.osmfoundation.org/policies/tiles/
+- Copyright and ODbL attribution: https://www.openstreetmap.org/copyright
+- OSM export/embed guide: https://wiki.openstreetmap.org/wiki/Export

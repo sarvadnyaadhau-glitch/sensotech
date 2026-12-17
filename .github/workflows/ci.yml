@@ -9,6 +9,7 @@ on:
       - main
       - feat/free-satellite-expansion
       - feat/open-meteo-satellite-crop-weather
+      - feat/openstreetmap-farm-context
 
 permissions:
   contents: read

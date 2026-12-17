@@ -537,6 +537,71 @@ function getGeometryWeatherCenter(
   };
 }
 
+function getOpenStreetMapContext(
+  geometry: SatelliteGeometry,
+): { embedUrl: string; mapUrl: string; latitude: number; longitude: number } | null {
+  const centre = getGeometryWeatherCenter(geometry);
+  if (!centre) return null;
+
+  const polygons =
+    geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates;
+  const points = polygons.flatMap((polygon) => polygon.flat());
+  if (!points.length) return null;
+
+  const longitudes = points.map((point) => point[0]);
+  const latitudes = points.map((point) => point[1]);
+  const longitudeSpan = Math.max(...longitudes) - Math.min(...longitudes);
+  const latitudeSpan = Math.max(...latitudes) - Math.min(...latitudes);
+  const padding = Math.max(longitudeSpan, latitudeSpan, 0.002) * 0.65;
+
+  const minLongitude = Math.max(-180, Math.min(...longitudes) - padding);
+  const maxLongitude = Math.min(180, Math.max(...longitudes) + padding);
+  const minLatitude = Math.max(-85, Math.min(...latitudes) - padding);
+  const maxLatitude = Math.min(85, Math.max(...latitudes) + padding);
+  const bounds = [
+    minLongitude,
+    minLatitude,
+    maxLongitude,
+    maxLatitude,
+  ].map((value) => value.toFixed(6));
+
+  const embedUrl = new URL("https://www.openstreetmap.org/export/embed.html");
+  embedUrl.searchParams.set("bbox", bounds.join(","));
+  embedUrl.searchParams.set("layer", "mapnik");
+  embedUrl.searchParams.set(
+    "marker",
+    centre.latitude.toFixed(6) + "," + centre.longitude.toFixed(6),
+  );
+
+  const mapUrl = new URL("https://www.openstreetmap.org/");
+  mapUrl.searchParams.set("mlat", centre.latitude.toFixed(6));
+  mapUrl.searchParams.set("mlon", centre.longitude.toFixed(6));
+  const mapSpan = Math.max(
+    longitudeSpan * Math.cos((centre.latitude * Math.PI) / 180),
+    latitudeSpan,
+    0.0001,
+  );
+  const zoom = Math.max(
+    10,
+    Math.min(18, Math.floor(Math.log2(360 / mapSpan) - 1)),
+  );
+  mapUrl.hash =
+    "map/" +
+    zoom +
+    "/" +
+    centre.latitude.toFixed(6) +
+    "/" +
+    centre.longitude.toFixed(6);
+
+  return {
+    embedUrl: embedUrl.toString(),
+    mapUrl: mapUrl.toString(),
+    latitude: centre.latitude,
+    longitude: centre.longitude,
+  };
+}
+
+
 export default function SatelliteView({
   currentFarmName,
   farmId,
@@ -583,6 +648,10 @@ export default function SatelliteView({
   const [weatherError, setWeatherError] = useState<string | null>(null);
   const weatherCenter = useMemo(
     () => (geometry ? getGeometryWeatherCenter(geometry) : null),
+    [geometry],
+  );
+  const openStreetMapContext = useMemo(
+    () => (geometry ? getOpenStreetMapContext(geometry) : null),
     [geometry],
   );
 
@@ -1553,6 +1622,92 @@ export default function SatelliteView({
               )}
             </section>
           </div>
+
+
+          <section
+            className="rounded-2xl border p-4 sm:p-5"
+            style={{
+              background: "rgba(4, 20, 9, 0.9)",
+              borderColor: "rgba(96, 165, 250, 0.24)",
+            }}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div
+                  className="flex h-10 w-10 items-center justify-center rounded-xl"
+                  style={{ background: "rgba(96,165,250,0.12)", border: "1px solid rgba(96,165,250,0.25)" }}
+                >
+                  <MapPin size={19} className="text-sky-300" />
+                </div>
+                <div>
+                  <h2 className="text-base font-black text-white">Farm location map · OpenStreetMap</h2>
+                  <p className="mt-1 text-xs text-white/45">Roads, villages, waterways and nearby places</p>
+                </div>
+              </div>
+              {openStreetMapContext && (
+                <a
+                  href={openStreetMapContext.mapUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="rounded-lg border border-sky-300/20 px-3 py-2 text-[11px] font-semibold text-sky-100 transition hover:bg-sky-300/10"
+                >
+                  Open full map <ExternalLink size={12} className="ml-1 inline" />
+                </a>
+              )}
+            </div>
+
+            {!boundarySaved || !openStreetMapContext ? (
+              <p className="mt-4 text-sm text-white/55">
+                Save this farm's boundary to open its location on OpenStreetMap.
+              </p>
+            ) : (
+              <>
+                <div className="mt-4 overflow-hidden rounded-xl border border-white/10 bg-black/20">
+                  <iframe
+                    title={"OpenStreetMap location of " + currentFarmName}
+                    src={openStreetMapContext.embedUrl}
+                    loading="lazy"
+                    className="block h-[300px] w-full border-0 sm:h-[360px]"
+                    allowFullScreen
+                  />
+                </div>
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[10px] text-white/45">
+                  <span>
+                    Farm centre: {openStreetMapContext.latitude.toFixed(5)}, {openStreetMapContext.longitude.toFixed(5)}
+                  </span>
+                  <a
+                    href="https://www.openstreetmap.org/fixthemap"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-sky-200/70 underline underline-offset-2"
+                  >
+                    Report a map issue
+                  </a>
+                </div>
+                <p className="mt-2 text-[10px] leading-relaxed text-white/40">
+                  Map data{" "}
+                  <a
+                    href="https://www.openstreetmap.org/copyright"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-sky-200/75 underline underline-offset-2"
+                  >
+                    © OpenStreetMap contributors
+                  </a>{" "}
+                  · licensed under the{" "}
+                  <a
+                    href="https://opendatacommons.org/licenses/odbl/"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-sky-200/75 underline underline-offset-2"
+                  >
+                    ODbL
+                  </a>
+                  . This is a roads-and-places base map with a farm-centre marker, not satellite imagery or a surveyed farm-boundary overlay.
+                </p>
+              </>
+            )}
+          </section>
 
 
           <section
