@@ -992,8 +992,15 @@ export default function SatelliteView({
       const blob = await response.blob();
       if (!blob.size) throw new Error("NASA GIBS returned an empty image.");
       setImageryUrl(URL.createObjectURL(blob));
-      const acquiredDate = response.headers.get("x-satellite-date-range");
-      setImageryRange(nasaOpenLayer === "ecostress-iss-thermal" ? "ECOSTRESS acquisition " + (acquiredDate || "date unavailable") : dateTo + " (requested date; nearest available may be used)");
+      const acquiredDate = response.headers.get("x-satellite-date-range") || dateTo;
+      const nasaDateAdjusted = response.headers.get("x-satellite-date-adjusted") === "true";
+      setImageryRange(
+        nasaOpenLayer === "ecostress-iss-thermal"
+          ? "ECOSTRESS acquisition " + acquiredDate
+          : nasaDateAdjusted
+            ? acquiredDate + " (NASA processing buffer; selected " + dateTo + ")"
+            : acquiredDate + " (NASA GIBS date)",
+      );
       setImagerySource(response.headers.get("x-satellite-source") || "NASA GIBS");
     } catch (error) {
       setImageryError(error instanceof Error ? error.message : "NASA GIBS imagery is unavailable.");
@@ -1511,7 +1518,7 @@ export default function SatelliteView({
         );
       })}
     </div>
-    <p className="rounded-lg border border-amber-300/15 bg-amber-400/5 p-3 text-[10px] leading-relaxed text-amber-100/75">MODIS/VIIRS provide coarse regional context (250 m–1 km). ECOSTRESS is an irregular 70 m ISS thermal observation; it shows surface skin temperature, not air or leaf temperature. Clouds can obscure it, and the browse preview is not a calibrated farm temperature map. For field-scale crop analysis, use Sentinel-2 and ground sensor readings.</p>
+    <p className="rounded-lg border border-amber-300/15 bg-amber-400/5 p-3 text-[10px] leading-relaxed text-amber-100/75">NASA imagery can be delayed while scenes are processed. For recent dates, SENSOTECH automatically requests a date five days earlier and displays the date actually requested. MODIS/VIIRS provide coarse regional context (250 m–1 km). ECOSTRESS is an irregular 70 m ISS thermal observation; it shows surface skin temperature, not air or leaf temperature. Clouds can obscure it, and the browse preview is not a calibrated farm temperature map. For field-scale crop analysis, use Sentinel-2 and ground sensor readings.</p>
   </div>
 )}
 
