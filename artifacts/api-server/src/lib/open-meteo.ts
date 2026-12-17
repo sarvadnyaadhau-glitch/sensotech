@@ -71,7 +71,12 @@ interface OpenMeteoRawResponse {
 }
 
 const FORECAST_CACHE_TTL_MS = 15 * 60 * 1000;
+const GEOCODE_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 const forecastCache = new Map<string, { expiresAt: number; value: OpenMeteoForecast }>();
+const geocodeCache = new Map<string, {
+  expiresAt: number;
+  value: { name: string; latitude: number; longitude: number; timezone: string };
+}>();
 
 function numberOrNull(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
@@ -116,6 +121,10 @@ export async function geocodeOpenMeteoLocation(location: string): Promise<{
   if (!query) throw new Error("OPEN_METEO_LOCATION_REQUIRED");
 
   const hosts = getOpenMeteoHosts();
+  const cacheKey = query.toLowerCase();
+  const cached = geocodeCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) return cached.value;
+
   const url = new URL(hosts.geocodingHost);
   url.searchParams.set("name", query);
   url.searchParams.set("count", "1");
@@ -137,12 +146,17 @@ export async function geocodeOpenMeteoLocation(location: string): Promise<{
     throw new Error("OPEN_METEO_LOCATION_NOT_FOUND");
   }
 
-  return {
+  const result = {
     name: [place.name, place.admin1, place.country].filter(Boolean).join(", ") || query,
     latitude: place.latitude as number,
     longitude: place.longitude as number,
     timezone: place.timezone || "auto",
   };
+  geocodeCache.set(cacheKey, {
+    expiresAt: Date.now() + GEOCODE_CACHE_TTL_MS,
+    value: result,
+  });
+  return result;
 }
 
 export async function fetchOpenMeteoForecast(
@@ -156,6 +170,7 @@ export async function fetchOpenMeteoForecast(
     throw new Error("OPEN_METEO_INVALID_FORECAST_DAYS");
   }
 
+  const hosts = getOpenMeteoHosts();
   const cacheKey = [
     latitude.toFixed(3),
     longitude.toFixed(3),
@@ -169,7 +184,6 @@ export async function fetchOpenMeteoForecast(
     };
   }
 
-  const hosts = getOpenMeteoHosts();
   const url = new URL(hosts.forecastHost);
   url.searchParams.set("latitude", String(latitude));
   url.searchParams.set("longitude", String(longitude));
