@@ -323,8 +323,9 @@ function getImageDimensions(geometry: SatelliteGeometry) {
 }
 
 /**
- * Request a date-specific NASA GIBS WMS image for the saved farm boundary.
- * GIBS is a public visualization service and does not require an API key.
+ * Request the newest published NASA GIBS WMS image on or before the chosen
+ * upper date for the saved farm boundary. The imageDate returned to callers
+ * is taken from the layer's live GetCapabilities time extent.
  */
 export async function requestNasaGibsImage(
   geometry: SatelliteGeometry,
