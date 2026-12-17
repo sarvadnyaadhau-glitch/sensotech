@@ -3,7 +3,7 @@ import { Router, type Request } from "express";
 import { ai, isAIConfigured } from "@workspace/integrations-gemini-ai";
 import { getSatelliteEvalscript, isSatelliteLayer, type SatelliteLayer } from "../lib/satellite-indices";
 import { getSentinel1Evalscript, isSentinel1Layer, type Sentinel1Layer } from "../lib/satellite-sar";
-import { getNasaGibsLayer, isNasaGibsLayer, requestNasaGibsImage, type NasaGibsLayer } from "../lib/satellite-nasa";
+import { getNasaGibsLayer, getNasaGibsRequestDate, isNasaGibsLayer, requestNasaGibsImage, type NasaGibsLayer } from "../lib/satellite-nasa";
 import { isEcostressLayer, requestEcostressPreview } from "../lib/satellite-ecostress";
 import { fetchOpenMeteoForecast, formatOpenMeteoFarmContext } from "../lib/open-meteo";
 import {
@@ -618,6 +618,7 @@ router.post("/ask", async (req, res) => {
     })();
 
     let ecostressAcquisitionDate: string | null = null;
+    let nasaGibsRequestDate: string | null = null;
     let imageResponse: Response;
     if (satelliteMode === "nasa-gibs" && isEcostressLayer(layer)) {
       const ecostressResult = await requestEcostressPreview(savedBoundary.geometry, to);
@@ -631,10 +632,11 @@ router.post("/ask", async (req, res) => {
         to,
       );
     } else if (satelliteMode === "nasa-gibs") {
+      nasaGibsRequestDate = getNasaGibsRequestDate(to);
       imageResponse = await requestNasaGibsImage(
         savedBoundary.geometry,
         layer as NasaGibsLayer,
-        to,
+        nasaGibsRequestDate,
       );
     } else {
       imageResponse = await requestSatelliteImage(
@@ -695,7 +697,7 @@ router.post("/ask", async (req, res) => {
     const dateDescription = isEcostress
       ? "ECOSTRESS acquisition date: " + (ecostressAcquisitionDate ?? to) + ". The requested date was " + to + "; the latest matching observation within the previous 60 days was selected."
       : satelliteMode === "nasa-gibs"
-        ? "Requested observation date: " + to + ". NASA GIBS may snap to the nearest available acquisition date."
+        ? "User-selected date: " + to + ". NASA GIBS request date: " + (nasaGibsRequestDate ?? to) + (nasaGibsRequestDate && nasaGibsRequestDate !== to ? ". The newest five days are skipped to allow near-real-time data processing." : ".") + " The displayed image is a browse visualization."
         : "Date window: " + from + " to " + to + ".";
     const sourceName =
       satelliteMode === "sentinel-1"
@@ -1083,13 +1085,15 @@ router.post("/nasa-gibs/preview", async (req, res) => {
   try {
     const isEcostress = layer === "ecostress-iss-thermal";
     let response: Response;
+    let nasaGibsRequestDate: string | null = null;
     let ecostressGranule: { granuleId: string; acquisitionDate: string } | null = null;
     if (isEcostress) {
       const result = await requestEcostressPreview(geometry, to);
       response = result.response;
       ecostressGranule = result.granule;
     } else {
-      response = await requestNasaGibsImage(geometry, layer, to);
+      nasaGibsRequestDate = getNasaGibsRequestDate(to);
+      response = await requestNasaGibsImage(geometry, layer, nasaGibsRequestDate);
     }
     if (!response.ok) {
       const providerMessage = await response.text().catch(() => "");
@@ -1113,7 +1117,11 @@ router.post("/nasa-gibs/preview", async (req, res) => {
     res.setHeader("Cache-Control", "private, max-age=300");
     res.setHeader("X-Satellite-Source", layer === "ecostress-iss-thermal" ? "NASA ECOSTRESS · ISS thermal" : "NASA GIBS · " + getNasaGibsLayer(layer).label);
     res.setHeader("X-Satellite-Layer", layer);
-    res.setHeader("X-Satellite-Date-Range", ecostressGranule?.acquisitionDate ?? to);
+    res.setHeader("X-Satellite-Date-Range", ecostressGranule?.acquisitionDate ?? nasaGibsRequestDate ?? to);
+    if (nasaGibsRequestDate) {
+      res.setHeader("X-Satellite-Requested-Date", to);
+      res.setHeader("X-Satellite-Date-Adjusted", String(nasaGibsRequestDate !== to));
+    }
     if (ecostressGranule) res.setHeader("X-Satellite-Granule", ecostressGranule.granuleId);
     res.send(image);
   } catch (error) {
