@@ -3,7 +3,7 @@ import { Router, type Request } from "express";
 import { ai, isAIConfigured } from "@workspace/integrations-gemini-ai";
 import { getSatelliteEvalscript, isSatelliteLayer, type SatelliteLayer } from "../lib/satellite-indices";
 import { getSentinel1Evalscript, isSentinel1Layer, type Sentinel1Layer } from "../lib/satellite-sar";
-import { getNasaGibsLayer, getNasaGibsRequestDate, isNasaGibsLayer, requestNasaGibsImage, type NasaGibsLayer } from "../lib/satellite-nasa";
+import { findLatestNasaGibsDate, getNasaGibsLayer, isNasaGibsLayer, requestNasaGibsImage, type NasaGibsLayer } from "../lib/satellite-nasa";
 import { isEcostressLayer, requestEcostressPreview } from "../lib/satellite-ecostress";
 import { fetchOpenMeteoForecast, formatOpenMeteoFarmContext } from "../lib/open-meteo";
 import {
@@ -618,7 +618,7 @@ router.post("/ask", async (req, res) => {
     })();
 
     let ecostressAcquisitionDate: string | null = null;
-    let nasaGibsRequestDate: string | null = null;
+    let nasaGibsImageDate: string | null = null;
     let imageResponse: Response;
     if (satelliteMode === "nasa-gibs" && isEcostressLayer(layer)) {
       const ecostressResult = await requestEcostressPreview(savedBoundary.geometry, to);
@@ -632,12 +632,13 @@ router.post("/ask", async (req, res) => {
         to,
       );
     } else if (satelliteMode === "nasa-gibs") {
-      nasaGibsRequestDate = getNasaGibsRequestDate(to);
-      imageResponse = await requestNasaGibsImage(
+      const nasaResult = await requestNasaGibsImage(
         savedBoundary.geometry,
         layer as NasaGibsLayer,
-        nasaGibsRequestDate,
+        to,
       );
+      imageResponse = nasaResult.response;
+      nasaGibsImageDate = nasaResult.imageDate;
     } else {
       imageResponse = await requestSatelliteImage(
         savedBoundary.geometry,
@@ -697,7 +698,7 @@ router.post("/ask", async (req, res) => {
     const dateDescription = isEcostress
       ? "ECOSTRESS acquisition date: " + (ecostressAcquisitionDate ?? to) + ". The requested date was " + to + "; the latest matching observation within the previous 60 days was selected."
       : satelliteMode === "nasa-gibs"
-        ? "User-selected date: " + to + ". NASA GIBS request date: " + (nasaGibsRequestDate ?? to) + (nasaGibsRequestDate && nasaGibsRequestDate !== to ? ". The newest five days are skipped to allow near-real-time data processing." : ".") + " The displayed image is a browse visualization."
+        ? "User selected an upper date limit of " + to + ". NASA GIBS latest available catalogue date used for this image: " + (nasaGibsImageDate ?? to) + ". The latest published date on or before the selected limit was requested."
         : "Date window: " + from + " to " + to + ".";
     const sourceName =
       satelliteMode === "sentinel-1"
@@ -1085,15 +1086,16 @@ router.post("/nasa-gibs/preview", async (req, res) => {
   try {
     const isEcostress = layer === "ecostress-iss-thermal";
     let response: Response;
-    let nasaGibsRequestDate: string | null = null;
+    let nasaGibsImageDate: string | null = null;
     let ecostressGranule: { granuleId: string; acquisitionDate: string } | null = null;
     if (isEcostress) {
       const result = await requestEcostressPreview(geometry, to);
       response = result.response;
       ecostressGranule = result.granule;
     } else {
-      nasaGibsRequestDate = getNasaGibsRequestDate(to);
-      response = await requestNasaGibsImage(geometry, layer, nasaGibsRequestDate);
+      const nasaResult = await requestNasaGibsImage(geometry, layer, to);
+      response = nasaResult.response;
+      nasaGibsImageDate = nasaResult.imageDate;
     }
     if (!response.ok) {
       const providerMessage = await response.text().catch(() => "");
@@ -1117,16 +1119,25 @@ router.post("/nasa-gibs/preview", async (req, res) => {
     res.setHeader("Cache-Control", "private, max-age=300");
     res.setHeader("X-Satellite-Source", layer === "ecostress-iss-thermal" ? "NASA ECOSTRESS · ISS thermal" : "NASA GIBS · " + getNasaGibsLayer(layer).label);
     res.setHeader("X-Satellite-Layer", layer);
-    res.setHeader("X-Satellite-Date-Range", ecostressGranule?.acquisitionDate ?? nasaGibsRequestDate ?? to);
-    if (nasaGibsRequestDate) {
+    res.setHeader("X-Satellite-Date-Range", ecostressGranule?.acquisitionDate ?? nasaGibsImageDate ?? to);
+    if (nasaGibsImageDate) {
       res.setHeader("X-Satellite-Requested-Date", to);
-      res.setHeader("X-Satellite-Date-Adjusted", String(nasaGibsRequestDate !== to));
+      res.setHeader("X-Satellite-Date-Adjusted", String(nasaGibsImageDate !== to));
     }
     if (ecostressGranule) res.setHeader("X-Satellite-Granule", ecostressGranule.granuleId);
     res.send(image);
   } catch (error) {
     if (error instanceof Error && error.message === "ECOSTRESS_NO_SCENE") {
       res.status(404).json({ error: "No ECOSTRESS observation with a browse preview was found for this farm in the 60 days up to the selected date. Try an earlier date." });
+      return;
+    }
+    if (error instanceof Error && error.message === "NASA_GIBS_NO_AVAILABLE_DATE") {
+      res.status(404).json({ error: "NASA has no published image for this layer on or before the selected date. Choose another layer or an earlier date." });
+      return;
+    }
+    if (error instanceof Error && error.message.startsWith("NASA_GIBS_CAPABILITIES_")) {
+      req.log.error({ err: error }, "NASA GIBS availability catalogue failed");
+      res.status(502).json({ error: "NASA image availability could not be checked. Please retry shortly." });
       return;
     }
     req.log.error({ err: error }, "NASA imagery preview failed");
