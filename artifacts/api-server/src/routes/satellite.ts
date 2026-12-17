@@ -515,7 +515,7 @@ router.post("/ask", async (req, res) => {
     (satelliteMode === "sentinel-2" && !isSatelliteLayer(layer)) ||
     (satelliteMode === "nasa-gibs" && !isNasaGibsLayer(layer) && !isEcostressLayer(layer))
   ) {
-    res.status(400).json({ error: "Choose a valid Sentinel-1, Sentinel-2, or NASA GIBS layer." });
+    res.status(400).json({ error: "Choose a valid Sentinel-1, Sentinel-2, or NASA open-imagery layer." });
     return;
   }
   if (!validDate(from) || !validDate(to) || from > to) {
@@ -853,7 +853,7 @@ router.post("/ask", async (req, res) => {
     );
     const message =
       error instanceof Error && error.message === "ECOSTRESS_NO_SCENE"
-        ? "No ECOSTRESS observation with a browse preview was found for this farm in the 30 days up to the selected date. Try an earlier date."
+        ? "No ECOSTRESS observation with a browse preview was found for this farm in the 60 days up to the selected date. Try an earlier date."
         : error instanceof Error && error.message.startsWith("ECOSTRESS_CMR_SEARCH_FAILED_")
           ? "NASA Earthdata could not complete the ECOSTRESS scene search. Please retry."
           : error instanceof Error && error.message === "SATELLITE_PROVIDER_NOT_CONFIGURED"
@@ -994,7 +994,7 @@ router.post("/nasa-gibs/preview", async (req, res) => {
     return;
   }
   if (!isNasaGibsLayer(layer) && !isEcostressLayer(layer)) {
-    res.status(400).json({ error: "Unsupported NASA GIBS layer." });
+    res.status(400).json({ error: "Unsupported NASA open-imagery layer." });
     return;
   }
   if (!validDate(from) || !validDate(to) || from > to || to > new Date().toISOString().slice(0, 10)) {
