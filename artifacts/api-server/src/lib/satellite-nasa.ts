@@ -65,25 +65,180 @@ export const NASA_GIBS_LAYERS = [
 export type NasaGibsLayer = (typeof NASA_GIBS_LAYERS)[number]["id"];
 
 /**
- * GIBS near-real-time layers can lag the current UTC date while scenes are
- * acquired, processed and published. Avoid requesting the newest five days
- * for optical browse layers; older dates explicitly selected by the user are
- * preserved unchanged.
+ * NASA GIBS publishes the available time extent for every time-varying layer
+ * in WMS GetCapabilities. Use that catalogue instead of assuming a fixed
+ * publication delay, so SENSOTECH can request the newest published date.
  */
-export const NASA_GIBS_RECENT_DATA_LAG_DAYS = 5;
+const GIBS_WMS_URL = "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi";
+const GIBS_CAPABILITIES_TTL_MS = 15 * 60 * 1000;
 
-export function getNasaGibsRequestDate(
-  requestedDate: string,
-  now: Date = new Date(),
-): string {
-  const safeLatest = new Date(
-    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
-  );
-  safeLatest.setUTCDate(safeLatest.getUTCDate() - NASA_GIBS_RECENT_DATA_LAG_DAYS);
-  const safeLatestDate = safeLatest.toISOString().slice(0, 10);
-  return requestedDate > safeLatestDate ? safeLatestDate : requestedDate;
+let capabilitiesCache: { xml: string; expiresAt: number } | null = null;
+let capabilitiesRequest: Promise<string> | null = null;
+
+interface GibsLayerTimeNode {
+  name: string | null;
+  extents: string[];
+  defaults: string[];
+  parent: GibsLayerTimeNode | null;
 }
 
+function decodeXmlText(value: string): string {
+  return value
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'");
+}
+
+function getLatestDateFromExtent(extent: string, notAfter: string): string | null {
+  let latest: string | null = null;
+  const tokens = extent.split(",").map((part) => part.trim()).filter(Boolean);
+
+  for (const token of tokens) {
+    const parts = token.split("/");
+    if (parts.length === 1) {
+      const date = parts[0].match(/^\d{4}-\d{2}-\d{2}/)?.[0];
+      if (date && date <= notAfter && (!latest || date > latest)) latest = date;
+      continue;
+    }
+
+    const start = parts[0].match(/^\d{4}-\d{2}-\d{2}/)?.[0];
+    const end = parts[1].match(/^\d{4}-\d{2}-\d{2}/)?.[0];
+    if (!start || !end || start > end || start > notAfter) continue;
+
+    let candidate: string;
+    if (end <= notAfter) {
+      candidate = end;
+    } else {
+      const period = parts[2] ?? "";
+      const stepMatch = period.match(/^P(?:(\d+)D)?$/i);
+      if (stepMatch) {
+        const stepDays = Math.max(1, Number(stepMatch[1] || 1));
+        const startMs = Date.parse(start + "T00:00:00Z");
+        const limitMs = Date.parse(notAfter + "T00:00:00Z");
+        const steps = Math.floor((limitMs - startMs) / (stepDays * 86_400_000));
+        candidate = new Date(startMs + steps * stepDays * 86_400_000)
+          .toISOString()
+          .slice(0, 10);
+      } else {
+        candidate = start;
+      }
+    }
+
+    if (candidate <= notAfter && (!latest || candidate > latest)) latest = candidate;
+  }
+
+  return latest;
+}
+
+/** Parse a WMS GetCapabilities document and return the layer's newest date. */
+export function parseLatestGibsLayerDate(
+  xml: string,
+  layerId: string,
+  notAfter: string,
+): string | null {
+  const stack: GibsLayerTimeNode[] = [];
+  let target: GibsLayerTimeNode | null = null;
+  const tokenPattern =
+    /<Layer\b[^>]*>|<\/Layer\s*>|<(?:\w+:)?Name\b[^>]*>[\s\S]*?<\/(?:\w+:)?Name\s*>|<(?:\w+:)?Extent\b([^>]*)>([\s\S]*?)<\/(?:\w+:)?Extent\s*>/gi;
+
+  for (const match of xml.matchAll(tokenPattern)) {
+    const token = match[0];
+    if (/^<Layer\b/i.test(token)) {
+      stack.push({
+        name: null,
+        extents: [],
+        defaults: [],
+        parent: stack.length ? stack[stack.length - 1] : null,
+      });
+      continue;
+    }
+    if (/^<\/Layer/i.test(token)) {
+      const node = stack.pop();
+      if (node?.name === layerId) {
+        target = node;
+        break;
+      }
+      continue;
+    }
+    const current = stack[stack.length - 1];
+    if (!current) continue;
+
+    if (/^<(?:\w+:)?Name\b/i.test(token)) {
+      const name = token.replace(/^<[\s\S]*?>/, "").replace(/<\/[\s\S]*$/, "");
+      current.name = decodeXmlText(name.trim());
+      continue;
+    }
+
+    const attributes = match[1] ?? "";
+    if (!/\bname\s*=\s*(['"])time\1/i.test(attributes)) continue;
+    const value = decodeXmlText((match[2] ?? "").trim());
+    if (value) current.extents.push(value);
+    const defaultMatch = attributes.match(/\bdefault\s*=\s*(['"])(.*?)\1/i);
+    if (defaultMatch?.[2]) current.defaults.push(decodeXmlText(defaultMatch[2]));
+  }
+
+  if (!target) return null;
+  const values: string[] = [];
+  let node: GibsLayerTimeNode | null = target;
+  while (node) {
+    values.push(...node.extents, ...node.defaults);
+    node = node.parent;
+  }
+
+  let latest: string | null = null;
+  for (const value of values) {
+    const date = getLatestDateFromExtent(value, notAfter);
+    if (date && (!latest || date > latest)) latest = date;
+  }
+  return latest;
+}
+
+async function fetchGibsCapabilities(): Promise<string> {
+  if (capabilitiesCache && capabilitiesCache.expiresAt > Date.now()) {
+    return capabilitiesCache.xml;
+  }
+  if (capabilitiesRequest) return capabilitiesRequest;
+
+  capabilitiesRequest = (async () => {
+    const query = new URLSearchParams({
+      SERVICE: "WMS",
+      VERSION: "1.1.1",
+      REQUEST: "GetCapabilities",
+    });
+    const response = await fetch(GIBS_WMS_URL + "?" + query.toString(), {
+      headers: { Accept: "application/xml,text/xml" },
+      signal: AbortSignal.timeout(30_000),
+    });
+    if (!response.ok) throw new Error("NASA_GIBS_CAPABILITIES_FAILED_" + response.status);
+    const xml = await response.text();
+    if (!/<(?:\w+:)?WMS_Capabilities\b|<WMT_MS_Capabilities\b/i.test(xml)) {
+      throw new Error("NASA_GIBS_CAPABILITIES_INVALID");
+    }
+    capabilitiesCache = {
+      xml,
+      expiresAt: Date.now() + GIBS_CAPABILITIES_TTL_MS,
+    };
+    return xml;
+  })();
+
+  try {
+    return await capabilitiesRequest;
+  } finally {
+    capabilitiesRequest = null;
+  }
+}
+
+export async function findLatestNasaGibsDate(
+  layer: NasaGibsLayer,
+  notAfter: string,
+): Promise<string> {
+  const xml = await fetchGibsCapabilities();
+  const latest = parseLatestGibsLayerDate(xml, getNasaGibsLayer(layer).layerId, notAfter);
+  if (!latest) throw new Error("NASA_GIBS_NO_AVAILABLE_DATE");
+  return latest;
+}
 
 const LAYER_BY_ID: Map<string, (typeof NASA_GIBS_LAYERS)[number]> = new Map(
   NASA_GIBS_LAYERS.map((layer) => [layer.id, layer] as const),
@@ -141,10 +296,10 @@ function getImageDimensions(geometry: SatelliteGeometry) {
 export async function requestNasaGibsImage(
   geometry: SatelliteGeometry,
   layer: NasaGibsLayer,
-  date: string,
-): Promise<Response> {
+  notAfter: string,
+): Promise<{ response: Response; imageDate: string }> {
   const definition = getNasaGibsLayer(layer);
-  const effectiveDate = getNasaGibsRequestDate(date);
+  const imageDate = await findLatestNasaGibsDate(layer, notAfter);
   const bounds = getBounds(geometry);
   const { width, height } = getImageDimensions(geometry);
   const query = new URLSearchParams({
@@ -164,14 +319,12 @@ export async function requestNasaGibsImage(
     HEIGHT: String(height),
     FORMAT: definition.format,
     TRANSPARENT: "FALSE",
-    TIME: effectiveDate,
+    TIME: imageDate,
   });
 
-  return fetch(
-    "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?" + query.toString(),
-    {
-      headers: { Accept: definition.format },
-      signal: AbortSignal.timeout(45_000),
-    },
-  );
+  const response = await fetch(GIBS_WMS_URL + "?" + query.toString(), {
+    headers: { Accept: definition.format },
+    signal: AbortSignal.timeout(45_000),
+  });
+  return { response, imageDate };
 }
