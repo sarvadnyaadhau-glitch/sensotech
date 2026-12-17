@@ -626,7 +626,7 @@ router.post("/ask", async (req, res) => {
     const isEcostress = satelliteMode === "nasa-gibs" && layer === "ecostress-iss-thermal";
     const nasaLayer = satelliteMode === "nasa-gibs" && !isEcostress ? getNasaGibsLayer(layer as NasaGibsLayer) : null;
     const dateDescription = isEcostress
-      ? "ECOSTRESS acquisition date: " + (ecostressAcquisitionDate ?? to) + ". The requested date was " + to + "; the latest matching observation within the previous 30 days was selected."
+      ? "ECOSTRESS acquisition date: " + (ecostressAcquisitionDate ?? to) + ". The requested date was " + to + "; the latest matching observation within the previous 60 days was selected."
       : satelliteMode === "nasa-gibs"
         ? "Requested observation date: " + to + ". NASA GIBS may snap to the nearest available acquisition date."
         : "Date window: " + from + " to " + to + ".";
