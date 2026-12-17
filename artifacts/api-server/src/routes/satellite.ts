@@ -4,7 +4,7 @@ import { ai, isAIConfigured } from "@workspace/integrations-gemini-ai";
 import { getSatelliteEvalscript, isSatelliteLayer, type SatelliteLayer } from "../lib/satellite-indices";
 import { getSentinel1Evalscript, isSentinel1Layer, type Sentinel1Layer } from "../lib/satellite-sar";
 import { getNasaGibsLayer, isNasaGibsLayer, requestNasaGibsImage, type NasaGibsLayer } from "../lib/satellite-nasa";
-import { requestEcostressPreview } from "../lib/satellite-ecostress";
+import { isEcostressLayer, requestEcostressPreview } from "../lib/satellite-ecostress";
 import {
   MAX_PRIVATE_METADATA_BYTES,
   isAllowedSatelliteFarmId,
@@ -513,7 +513,7 @@ router.post("/ask", async (req, res) => {
     (satelliteMode !== "sentinel-1" && satelliteMode !== "sentinel-2" && satelliteMode !== "nasa-gibs") ||
     (satelliteMode === "sentinel-1" && !isSentinel1Layer(layer)) ||
     (satelliteMode === "sentinel-2" && !isSatelliteLayer(layer)) ||
-    (satelliteMode === "nasa-gibs" && !isNasaGibsLayer(layer))
+    (satelliteMode === "nasa-gibs" && !isNasaGibsLayer(layer) && !isEcostressLayer(layer))
   ) {
     res.status(400).json({ error: "Choose a valid Sentinel-1, Sentinel-2, or NASA GIBS layer." });
     return;
@@ -552,7 +552,7 @@ router.post("/ask", async (req, res) => {
 
     let ecostressAcquisitionDate: string | null = null;
     let imageResponse: Response;
-    if (satelliteMode === "nasa-gibs" && layer === "ecostress-iss-thermal") {
+    if (satelliteMode === "nasa-gibs" && isEcostressLayer(layer)) {
       const ecostressResult = await requestEcostressPreview(savedBoundary.geometry, to);
       imageResponse = ecostressResult.response;
       ecostressAcquisitionDate = ecostressResult.granule.acquisitionDate;
@@ -624,7 +624,7 @@ router.post("/ask", async (req, res) => {
     };
     const answerLanguage = languageNames[language] || "English";
     const isEcostress = satelliteMode === "nasa-gibs" && layer === "ecostress-iss-thermal";
-    const nasaLayer = satelliteMode === "nasa-gibs" ? getNasaGibsLayer(layer as NasaGibsLayer) : null;
+    const nasaLayer = satelliteMode === "nasa-gibs" && !isEcostress ? getNasaGibsLayer(layer as NasaGibsLayer) : null;
     const dateDescription = isEcostress
       ? "ECOSTRESS acquisition date: " + (ecostressAcquisitionDate ?? to) + ". The requested date was " + to + "; the latest matching observation within the previous 30 days was selected."
       : satelliteMode === "nasa-gibs"
@@ -993,7 +993,7 @@ router.post("/nasa-gibs/preview", async (req, res) => {
     res.status(400).json({ error: "A valid farm-sized GeoJSON boundary is required." });
     return;
   }
-  if (!isNasaGibsLayer(layer)) {
+  if (!isNasaGibsLayer(layer) && !isEcostressLayer(layer)) {
     res.status(400).json({ error: "Unsupported NASA GIBS layer." });
     return;
   }
@@ -1045,7 +1045,7 @@ router.post("/nasa-gibs/preview", async (req, res) => {
     res.send(image);
   } catch (error) {
     if (error instanceof Error && error.message === "ECOSTRESS_NO_SCENE") {
-      res.status(404).json({ error: "No ECOSTRESS observation with a browse preview was found for this farm in the 30 days up to the selected date. Try an earlier date." });
+      res.status(404).json({ error: "No ECOSTRESS observation with a browse preview was found for this farm in the 60 days up to the selected date. Try an earlier date." });
       return;
     }
     req.log.error({ err: error }, "NASA imagery preview failed");
