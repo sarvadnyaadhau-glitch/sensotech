@@ -37,7 +37,7 @@ Satellite View includes **NASA ECOSTRESS · ISS thermal LST** as a separate NASA
 
 - Product: `ECO_L2T_LSTE.003` (Collection 3, tiled Level-2 land-surface temperature and emissivity).
 - Native grid: 70 m; each tile is approximately 109.8 km square.
-- Discovery: the API queries NASA CMR for granules intersecting the saved farm boundary's bounding box, within the 30 days up to the selected date.
+- Discovery: the API queries NASA CMR for granules intersecting the saved farm boundary's bounding box, within the 60 days up to the selected date.
 - Preview: it chooses the newest matching granule and fetches its public LP DAAC PNG browse image.
 - The displayed acquisition date is the actual ECOSTRESS granule date, not just the requested date.
 
