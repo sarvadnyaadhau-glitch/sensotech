@@ -932,12 +932,19 @@ router.post("/ask", async (req, res) => {
         ? "No ECOSTRESS observation with a browse preview was found for this farm in the 60 days up to the selected date. Try an earlier date."
         : error instanceof Error && error.message.startsWith("ECOSTRESS_CMR_SEARCH_FAILED_")
           ? "NASA Earthdata could not complete the ECOSTRESS scene search. Please retry."
-          : error instanceof Error && error.message === "SATELLITE_PROVIDER_NOT_CONFIGURED"
-            ? "Copernicus satellite credentials are not configured."
-            : error instanceof Error && error.message === "SATELLITE_AUTH_FAILED"
-              ? "Copernicus authentication failed. Check the server-side connection."
-              : "Satellite AI is temporarily unavailable. Please retry.";
-    res.status(error instanceof Error && error.message === "ECOSTRESS_NO_SCENE" ? 404 : 502).json({ error: message });
+          : error instanceof Error && error.message === "NASA_GIBS_NO_AVAILABLE_DATE"
+            ? "NASA has no published image for this layer on or before the selected date. Choose another layer or an earlier date."
+            : error instanceof Error && error.message.startsWith("NASA_GIBS_CAPABILITIES_")
+              ? "NASA image availability could not be checked. Please retry shortly."
+              : error instanceof Error && error.message === "SATELLITE_PROVIDER_NOT_CONFIGURED"
+                ? "Copernicus satellite credentials are not configured."
+                : error instanceof Error && error.message === "SATELLITE_AUTH_FAILED"
+                  ? "Copernicus authentication failed. Check the server-side connection."
+                  : "Satellite AI is temporarily unavailable. Please retry.";
+    const notFound =
+      error instanceof Error &&
+      (error.message === "ECOSTRESS_NO_SCENE" || error.message === "NASA_GIBS_NO_AVAILABLE_DATE");
+    res.status(notFound ? 404 : 502).json({ error: message });
   }
 });
 
