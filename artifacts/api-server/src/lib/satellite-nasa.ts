@@ -64,6 +64,27 @@ export const NASA_GIBS_LAYERS = [
 
 export type NasaGibsLayer = (typeof NASA_GIBS_LAYERS)[number]["id"];
 
+/**
+ * GIBS near-real-time layers can lag the current UTC date while scenes are
+ * acquired, processed and published. Avoid requesting the newest five days
+ * for optical browse layers; older dates explicitly selected by the user are
+ * preserved unchanged.
+ */
+export const NASA_GIBS_RECENT_DATA_LAG_DAYS = 5;
+
+export function getNasaGibsRequestDate(
+  requestedDate: string,
+  now: Date = new Date(),
+): string {
+  const safeLatest = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
+  );
+  safeLatest.setUTCDate(safeLatest.getUTCDate() - NASA_GIBS_RECENT_DATA_LAG_DAYS);
+  const safeLatestDate = safeLatest.toISOString().slice(0, 10);
+  return requestedDate > safeLatestDate ? safeLatestDate : requestedDate;
+}
+
+
 const LAYER_BY_ID: Map<string, (typeof NASA_GIBS_LAYERS)[number]> = new Map(
   NASA_GIBS_LAYERS.map((layer) => [layer.id, layer] as const),
 );
@@ -123,6 +144,7 @@ export async function requestNasaGibsImage(
   date: string,
 ): Promise<Response> {
   const definition = getNasaGibsLayer(layer);
+  const effectiveDate = getNasaGibsRequestDate(date);
   const bounds = getBounds(geometry);
   const { width, height } = getImageDimensions(geometry);
   const query = new URLSearchParams({
@@ -142,7 +164,7 @@ export async function requestNasaGibsImage(
     HEIGHT: String(height),
     FORMAT: definition.format,
     TRANSPARENT: "FALSE",
-    TIME: date,
+    TIME: effectiveDate,
   });
 
   return fetch(
