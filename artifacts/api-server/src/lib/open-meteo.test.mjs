@@ -121,3 +121,21 @@ test("rejects invalid coordinates without making a request", async (t) => {
   );
   assert.equal(requestCount, 0);
 });
+
+test("blocks public Open-Meteo use in production without a commercial key", async (t) => {
+  const originalNodeEnv = process.env.NODE_ENV;
+  delete process.env.OPEN_METEO_API_KEY;
+  process.env.NODE_ENV = "production";
+  t.after(() => {
+    globalThis.fetch = originalFetch;
+    if (originalApiKey === undefined) delete process.env.OPEN_METEO_API_KEY;
+    else process.env.OPEN_METEO_API_KEY = originalApiKey;
+    if (originalNodeEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = originalNodeEnv;
+  });
+
+  await assert.rejects(
+    () => fetchOpenMeteoForecast(20.8, 77.1),
+    /OPEN_METEO_COMMERCIAL_KEY_REQUIRED/,
+  );
+});
