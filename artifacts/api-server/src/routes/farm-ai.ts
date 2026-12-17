@@ -1,6 +1,7 @@
 import { clerkClient, getAuth } from "@clerk/express";
 import { Router } from "express";
 import { ai, isAIConfigured } from "@workspace/integrations-gemini-ai";
+import { fetchOpenMeteoForecastForLocation, formatOpenMeteoFarmContext } from "../lib/open-meteo";
 
 const router = Router();
 const SATELLITE_CONTEXT_KEY = "sensotechSatelliteAdvisorContextV1";
@@ -228,59 +229,24 @@ async function getSatelliteContext(userId: string, farmId: string): Promise<stri
 }
 
 async function getWeatherContext(location: string): Promise<{ summary: string; available: boolean }> {
-  if (!location) return { summary: "Weather forecast unavailable: farm location was not supplied.", available: false };
-  try {
-    const geocodeUrl =
-      "https://geocoding-api.open-meteo.com/v1/search?name=" +
-      encodeURIComponent(location) +
-      "&count=1&language=en&format=json&countryCode=IN";
-    const geocodeResponse = await fetch(geocodeUrl, { signal: AbortSignal.timeout(10_000) });
-    if (!geocodeResponse.ok) throw new Error("geocoding failed");
-    const geocode = (await geocodeResponse.json()) as {
-      results?: Array<{ name?: string; admin1?: string; latitude?: number; longitude?: number; country?: string }>;
-    };
-    const place = geocode.results?.[0];
-    if (!place || !Number.isFinite(place.latitude) || !Number.isFinite(place.longitude)) {
-      return { summary: "Weather forecast unavailable: the supplied location could not be matched.", available: false };
-    }
-    const url =
-      "https://api.open-meteo.com/v1/forecast?latitude=" +
-      encodeURIComponent(String(place.latitude)) +
-      "&longitude=" +
-      encodeURIComponent(String(place.longitude)) +
-      "&daily=precipitation_sum,precipitation_probability_max,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=3";
-    const response = await fetch(url, { signal: AbortSignal.timeout(12_000) });
-    if (!response.ok) throw new Error("forecast failed");
-    const forecast = (await response.json()) as {
-      daily?: {
-        time?: string[];
-        precipitation_sum?: number[];
-        precipitation_probability_max?: number[];
-        temperature_2m_max?: number[];
-        temperature_2m_min?: number[];
-      };
-    };
-    const daily = forecast.daily;
-    if (!daily?.time?.length) throw new Error("forecast empty");
-    const rows = daily.time.slice(0, 3).map((date, index) => {
-      const rain = daily.precipitation_sum?.[index];
-      const probability = daily.precipitation_probability_max?.[index];
-      const high = daily.temperature_2m_max?.[index];
-      const low = daily.temperature_2m_min?.[index];
-      return [
-        date,
-        "rain " + (Number.isFinite(rain) ? String(rain) + " mm" : "unknown"),
-        "rain chance " + (Number.isFinite(probability) ? String(probability) + "%" : "unknown"),
-        "temperature " + (Number.isFinite(low) ? String(low) + "°C" : "unknown") + " to " + (Number.isFinite(high) ? String(high) + "°C" : "unknown"),
-      ].join("; ");
-    });
-    const placeName = [place.name, place.admin1, place.country].filter(Boolean).join(", ");
+  if (!location) {
     return {
-      summary: "Open-Meteo forecast for matched location " + placeName + ":\n" + rows.join("\n") + "\nForecast fetched at " + new Date().toISOString() + ". This is a forecast, not a guarantee of rainfall at the field.",
+      summary: "Weather forecast unavailable: farm location was not supplied.",
+      available: false,
+    };
+  }
+
+  try {
+    const forecast = await fetchOpenMeteoForecastForLocation(location, 5);
+    return {
+      summary: formatOpenMeteoFarmContext(forecast),
       available: true,
     };
   } catch {
-    return { summary: "Weather forecast unavailable right now. Do not make a weather-based irrigation claim.", available: false };
+    return {
+      summary: "Open-Meteo forecast unavailable right now. Do not make a weather-based irrigation claim.",
+      available: false,
+    };
   }
 }
 
@@ -344,7 +310,9 @@ async function createActionPlan(context: ReturnType<typeof buildFarmContext>, la
     "Watering card: use recent device moisture only as an uncalibrated indicator; ask the farmer to check soil at root depth. Do not give a fixed schedule, time, minutes, litres, or pump command.",
     "Never claim an NPK deficiency from raw device numbers. Do not calculate or prescribe fertilizer/chemical/pesticide doses, concentrations, litres per plant, irrigation duration, or pump schedules from uncalibrated data.",
     "If the farmer asks for fertilizer amount, explain that a lab soil test, crop, area, crop stage and locally approved recommendation are required before an exact dose.",
-    "Use the actual 3-day forecast only as a planning clue. A forecast is not proof that rain will fall on the farm. If unavailable, say weather cannot be used.",
+    "Use the Open-Meteo forecast only as a planning clue. A forecast is not proof that rain will fall on the farm.",
+    "Open-Meteo shallow-soil moisture and soil temperature are gridded model estimates, not measurements from this field or confirmed root-zone moisture. Never override a fresh SENSOTECH sensor reading with them.",
+    "ET0 is FAO reference evapotranspiration, not actual crop evapotranspiration or a direct irrigation prescription. Do not convert it into irrigation litres or runtime without crop coefficient, crop stage, area, irrigation efficiency and field validation.",
     "Satellite information is an earlier AI interpretation for the selected farm. It is not a current image or confirmed diagnosis. Mention the observation date. Never infer plant-level pests, diseases, NPK, or root-zone moisture from it.",
     "If crop or crop stage is missing, ask for it in the important field and keep actions limited to checks rather than prescriptions.",
     "The actions array may be empty. Never invent extra actions just to fill the list; the three recommendation cards are the required output.",
