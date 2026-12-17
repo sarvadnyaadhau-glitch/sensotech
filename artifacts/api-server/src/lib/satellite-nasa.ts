@@ -107,26 +107,59 @@ function getLatestDateFromExtent(extent: string, notAfter: string): string | nul
     const end = parts[1].match(/^\d{4}-\d{2}-\d{2}/)?.[0];
     if (!start || !end || start > end || start > notAfter) continue;
 
-    let candidate: string;
-    if (end <= notAfter) {
-      candidate = end;
-    } else {
-      const period = parts[2] ?? "";
-      const stepMatch = period.match(/^P(?:(\d+)D)?$/i);
-      if (stepMatch) {
-        const stepDays = Math.max(1, Number(stepMatch[1] || 1));
-        const startMs = Date.parse(start + "T00:00:00Z");
+    let candidate = end <= notAfter ? end : start;
+    if (end > notAfter && parts[2]) {
+      const period = parts[2].match(
+        /^P(?:(\d+)Y)?(?:(\d+)M)?(?:(\d+)W)?(?:(\d+)D)?$/i,
+      );
+      if (period && period.slice(1).some((part) => Number(part || 0) > 0)) {
+        const yearsPerStep = Number(period[1] || 0);
+        const monthsPerStep = Number(period[2] || 0);
+        const daysPerStep = Number(period[3] || 0) * 7 + Number(period[4] || 0);
+        const startDate = new Date(start + "T00:00:00Z");
+        const originalDay = startDate.getUTCDate();
+        const startMonth = startDate.getUTCFullYear() * 12 + startDate.getUTCMonth();
         const limitMs = Date.parse(notAfter + "T00:00:00Z");
-        const steps = Math.floor((limitMs - startMs) / (stepDays * 86_400_000));
-        candidate = new Date(startMs + steps * stepDays * 86_400_000)
-          .toISOString()
-          .slice(0, 10);
-      } else {
-        candidate = start;
+
+        if (yearsPerStep === 0 && monthsPerStep === 0 && daysPerStep > 0) {
+          const elapsedDays = Math.floor(
+            (limitMs - startDate.getTime()) / 86_400_000,
+          );
+          const steps = Math.floor(elapsedDays / daysPerStep);
+          candidate = new Date(
+            startDate.getTime() + steps * daysPerStep * 86_400_000,
+          ).toISOString().slice(0, 10);
+        } else {
+          // For month/year cadence, calculate each date from the original
+          // start anchor so month-end clamping does not accumulate drift.
+          for (let step = 1; step <= 100_000; step += 1) {
+            const totalMonths =
+              startMonth + step * (yearsPerStep * 12 + monthsPerStep);
+            const year = Math.floor(totalMonths / 12);
+            const month = totalMonths % 12;
+            const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+            const date = new Date(
+              Date.UTC(
+                year,
+                month,
+                Math.min(originalDay, daysInMonth) + step * daysPerStep,
+              ),
+            ).toISOString().slice(0, 10);
+            if (date > notAfter || date > end) break;
+            candidate = date;
+          }
+        }
       }
     }
 
-    if (candidate <= notAfter && (!latest || candidate > latest)) latest = candidate;
+    if (
+      candidate >= start &&
+      candidate <= end &&
+      candidate <= notAfter &&
+      (!latest || candidate > latest)
+    ) {
+      latest = candidate;
+    }
   }
 
   return latest;
