@@ -3,7 +3,7 @@ import { Router, type Request } from "express";
 import { ai, isAIConfigured } from "@workspace/integrations-gemini-ai";
 import { getSatelliteEvalscript, isSatelliteLayer, type SatelliteLayer } from "../lib/satellite-indices";
 import { getSentinel1Evalscript, isSentinel1Layer, type Sentinel1Layer } from "../lib/satellite-sar";
-import { findLatestNasaGibsDate, getNasaGibsLayer, isNasaGibsLayer, requestNasaGibsImage, type NasaGibsLayer } from "../lib/satellite-nasa";
+import { getNasaGibsLayer, isNasaGibsLayer, requestNasaGibsImage, type NasaGibsLayer } from "../lib/satellite-nasa";
 import { isEcostressLayer, requestEcostressPreview } from "../lib/satellite-ecostress";
 import { fetchOpenMeteoForecast, formatOpenMeteoFarmContext } from "../lib/open-meteo";
 import {
