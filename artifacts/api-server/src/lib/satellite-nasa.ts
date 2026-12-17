@@ -43,16 +43,6 @@ export const NASA_GIBS_LAYERS = [
     format: "image/jpeg",
   },
   {
-    // This entry is resolved through NASA CMR + LP DAAC, not through NASA GIBS WMS.
-    id: "ecostress-iss-thermal",
-    layerId: "ECO_L2T_LSTE.003",
-    label: "ECOSTRESS · ISS thermal LST",
-    description: "70 m · Instantaneous land-surface temperature",
-    resolution: "70 m",
-    limitation: "NASA ECOSTRESS measures instantaneous land-surface (skin) temperature from the International Space Station at 70 m. Overpass times and coverage are irregular, and thermal infrared cannot see through clouds. This is a public browse PNG preview, not a calibrated pixel-value analysis or air/leaf temperature. Use the displayed acquisition date and confirm with field observations.",
-    format: "image/png",
-  },
-  {
     id: "modis-terra-ndvi-8day",
     layerId: "MODIS_Terra_NDVI_8Day",
     label: "MODIS Terra · NDVI (8-day)",
