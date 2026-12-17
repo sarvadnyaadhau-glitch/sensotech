@@ -79,6 +79,9 @@ function numberOrNull(value: unknown): number | null {
 
 function getOpenMeteoHosts() {
   const apiKey = process.env.OPEN_METEO_API_KEY?.trim();
+  if (!apiKey && process.env.NODE_ENV === "production") {
+    throw new Error("OPEN_METEO_COMMERCIAL_KEY_REQUIRED");
+  }
   return {
     apiKey,
     forecastHost: apiKey
