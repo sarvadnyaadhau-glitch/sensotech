@@ -14,7 +14,6 @@ test("registers unique public NASA GIBS layers", () => {
     "modis-aqua-true-color",
     "viirs-snpp-true-color",
     "landsat-8-9-hls-l30",
-    "ecostress-iss-thermal",
     "modis-terra-ndvi-8day",
     "modis-terra-land-surface-temp",
   ]);
