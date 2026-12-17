@@ -15,7 +15,7 @@ This guide covers the first production integration for farm satellite imagery.
 
 ## NASA GIBS public imagery (no API key)
 
-The Satellite View also offers a separate **NASA · MODIS / VIIRS** mode. It requests date-specific browse imagery from NASA's public GIBS WMS endpoint and passes the returned image into the same SENSOTECH Satellite AI flow.
+The Satellite View also offers a separate **NASA open-imagery** mode. Landsat/MODIS/VIIRS use NASA GIBS; ECOSTRESS uses the CMR/LP DAAC preview path described below. It requests date-specific browse imagery from NASA's public GIBS WMS endpoint and passes the returned image into the same SENSOTECH Satellite AI flow.
 
 Available layers:
 - Landsat 8/9 HLS L30 surface-reflectance browse layer — 30 m.
