@@ -2,7 +2,12 @@ import type { SatelliteGeometry } from "./satellite-geometry";
 
 export const ECOSTRESS_COLLECTION = "ECO_L2T_LSTE";
 export const ECOSTRESS_VERSION = "003";
-export const ECOSTRESS_LOOKBACK_DAYS = 30;
+export const ECOSTRESS_LAYER_ID = "ecostress-iss-thermal";
+
+export function isEcostressLayer(value: unknown): value is typeof ECOSTRESS_LAYER_ID {
+  return value === ECOSTRESS_LAYER_ID;
+}
+export const ECOSTRESS_LOOKBACK_DAYS = 60;
 
 const CMR_GRANULE_SEARCH = "https://cmr.earthdata.nasa.gov/search/granules.umm_json";
 const LP_DAAC_BROWSE_HOST = "data.lpdaac.earthdatacloud.nasa.gov";
