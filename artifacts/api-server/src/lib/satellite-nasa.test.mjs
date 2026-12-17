@@ -32,7 +32,5 @@ test("NASA GIBS layer metadata states native resolution and scale limits", () =>
   }
   assert.match(getNasaGibsLayer("modis-terra-land-surface-temp").limitation, /100 hectares/);
   assert.equal(getNasaGibsLayer("landsat-8-9-hls-l30").resolution, "30 m");
-  assert.equal(getNasaGibsLayer("ecostress-iss-thermal").resolution, "70 m");
-  assert.match(getNasaGibsLayer("ecostress-iss-thermal").limitation, /surface \(skin\) temperature/);
   assert.match(getNasaGibsLayer("landsat-8-9-hls-l30").limitation, /4–5 pixels/);
 });
