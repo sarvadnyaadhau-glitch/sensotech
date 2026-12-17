@@ -3,6 +3,7 @@ import { Leaf, Mic, Phone } from "lucide-react";
 import { t, type Language } from "@/lib/translations";
 import { useSensorData } from "@/lib/useSensorData";
 import { apiFetch } from "@/lib/api-url";
+import { formatWeatherNumber, getOpenMeteoForecastForLocation, type OpenMeteoForecast } from "@/lib/open-meteo";
 import AppSidebar, { type SidebarDestination } from "@/components/AppSidebar";
 
 interface FarmDashboardProps {
@@ -82,10 +83,13 @@ function CircleProgress({
 interface WeatherDay {
   dayKey: string;
   icon: string;
-  high: number;
-  low: number;
+  high: number | null;
+  low: number | null;
   cond: string;
   isToday: boolean;
+  rainMm: number | null;
+  rainProbability: number | null;
+  et0Mm: number | null;
 }
 
 function wmoToWeather(code: number): { icon: string; cond: string } {
@@ -99,82 +103,34 @@ function wmoToWeather(code: number): { icon: string; cond: string } {
   if (code >= 71 && code <= 77) return { icon: "❄️", cond: "Snow" };
   if (code >= 80 && code <= 82) return { icon: "🌧️", cond: "Showers" };
   if (code === 85 || code === 86) return { icon: "🌨️", cond: "Snow" };
-  if (code === 95) return { icon: "⛈️", cond: "Storm" };
-  if (code === 96 || code === 99) return { icon: "⛈️", cond: "Storm" };
+  if (code === 95 || code === 96 || code === 99) return { icon: "⛈️", cond: "Storm" };
   return { icon: "❔", cond: "Unknown" };
 }
 
-const WEATHER_CACHE_PREFIX = "sensotech_weather_v1:";
 const AKOLA_WEATHER_LOCATION = "Akola, Maharashtra";
 
-function getCachedWeather(cacheKey: string): { date: string; days: WeatherDay[] } | null {
-  try {
-    const raw = localStorage.getItem(cacheKey);
-    return raw ? JSON.parse(raw) : null;
-  } catch {
-    return null;
-  }
-}
-
-async function fetchFarmWeather(address: string): Promise<WeatherDay[]> {
-  const addressParts = address.split(",").map((part) => part.trim()).filter(Boolean);
-  const query = addressParts.length >= 2 ? addressParts.slice(-2).join(", ") : address.trim();
-  if (!query) throw new Error("Add your farm location to view local weather.");
-
-  const today = new Date().toISOString().slice(0, 10);
-  const cacheKey = WEATHER_CACHE_PREFIX + query.toLowerCase();
-  const cached = getCachedWeather(cacheKey);
-  if (cached && cached.date === today) return cached.days;
-
-  const geocodeUrl =
-    "https://geocoding-api.open-meteo.com/v1/search?name=" +
-    encodeURIComponent(query) +
-    "&count=1&language=en&format=json&countryCode=IN";
-  const geocodeResponse = await fetch(geocodeUrl);
-  if (!geocodeResponse.ok) throw new Error("Could not find the farm location.");
-  const geocode = await geocodeResponse.json();
-  const place = geocode.results?.[0];
-  if (!place || !Number.isFinite(place.latitude) || !Number.isFinite(place.longitude)) {
-    throw new Error("Could not find the farm location. Update the address in your profile.");
-  }
-
-  const forecastUrl =
-    "https://api.open-meteo.com/v1/forecast?latitude=" +
-    encodeURIComponent(String(place.latitude)) +
-    "&longitude=" +
-    encodeURIComponent(String(place.longitude)) +
-    "&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=5";
-  const response = await fetch(forecastUrl);
-  if (!response.ok) throw new Error("Weather forecast is temporarily unavailable.");
-  const data = await response.json();
-  const weatherCodes: number[] =
-    data.daily.weather_code ?? data.daily.weathercode ?? [];
-
-  const days: WeatherDay[] = (data.daily.time as string[]).map((dateStr, i) => {
-    const date = new Date(dateStr + "T12:00:00");
-    const { icon, cond } = wmoToWeather(weatherCodes[i] ?? -1);
-    const dayLabel =
-      i === 0
+function mapOpenMeteoDays(forecast: OpenMeteoForecast): WeatherDay[] {
+  return forecast.daily.map((day, index) => {
+    const date = new Date(day.date + "T12:00:00");
+    const label =
+      index === 0
         ? "Today"
-        : i === 1
+        : index === 1
           ? "Tmrw"
           : date.toLocaleDateString("en-IN", { weekday: "short" });
+    const condition = wmoToWeather(day.weatherCode ?? -1);
     return {
-      dayKey: dayLabel,
-      icon,
-      high: Math.round(data.daily.temperature_2m_max[i] as number),
-      low: Math.round(data.daily.temperature_2m_min[i] as number),
-      cond,
-      isToday: i === 0,
+      dayKey: label,
+      icon: condition.icon,
+      high: day.temperatureMaxC,
+      low: day.temperatureMinC,
+      cond: condition.cond,
+      isToday: index === 0,
+      rainMm: day.precipitationMm,
+      rainProbability: day.precipitationProbabilityMax,
+      et0Mm: day.et0Mm,
     };
   });
-
-  try {
-    localStorage.setItem(cacheKey, JSON.stringify({ date: today, days }));
-  } catch {
-    /* Local caching is optional. */
-  }
-  return days;
 }
 
 export default function FarmDashboard({
@@ -190,31 +146,36 @@ export default function FarmDashboard({
 }: FarmDashboardProps) {
   const sensor = useSensorData(farmId, allowLegacyMauliFeed);
   const { data: sensorData } = sensor;
-  const [weatherDays, setWeatherDays] = useState<WeatherDay[]>([]);
+  const [weatherForecast, setWeatherForecast] = useState<OpenMeteoForecast | null>(null);
   const [weatherLoading, setWeatherLoading] = useState(true);
+  const [weatherError, setWeatherError] = useState(false);
+  const weatherDays = weatherForecast ? mapOpenMeteoDays(weatherForecast) : [];
 
   useEffect(() => {
     let cancelled = false;
     async function load() {
+      if (!cancelled) {
+        setWeatherLoading(true);
+        setWeatherError(false);
+      }
       try {
-        const days = await fetchFarmWeather(AKOLA_WEATHER_LOCATION);
-        if (!cancelled) {
-          setWeatherDays(days);
-          setWeatherLoading(false);
-        }
+        const forecast = await getOpenMeteoForecastForLocation(AKOLA_WEATHER_LOCATION, 5);
+        if (!cancelled) setWeatherForecast(forecast);
       } catch {
+        if (!cancelled) setWeatherError(true);
+      } finally {
         if (!cancelled) setWeatherLoading(false);
       }
     }
-    load();
+    void load();
 
-    // Refresh at midnight so the rolling window advances automatically
+    // Refresh at midnight so the rolling window advances automatically.
     const now = new Date();
     const msUntilMidnight =
       new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime() -
       now.getTime();
     const midnightTimer = setTimeout(() => {
-      load();
+      void load();
     }, msUntilMidnight);
 
     return () => {
@@ -399,7 +360,7 @@ export default function FarmDashboard({
               </h2>
               <div className="flex items-center gap-1.5">
                 <div className="w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse" />
-                <span className="text-white/40 text-xs">Akola, Maharashtra</span>
+                <span className="text-white/40 text-xs">{weatherForecast?.location.name || "Akola, Maharashtra"}</span>
               </div>
             </div>
             <div className="flex gap-2 overflow-x-auto pb-1">
@@ -445,9 +406,9 @@ export default function FarmDashboard({
                       </p>
                       <div className="text-2xl mb-1">{day.icon}</div>
                       <p className="text-white font-bold text-sm">
-                        {day.high}°
+                        {formatWeatherNumber(day.high, "°")}
                       </p>
-                      <p className="text-white/40 text-xs">{day.low}°</p>
+                      <p className="text-white/40 text-xs">{formatWeatherNumber(day.low, "°")}</p>
                       <p
                         className="text-xs mt-1"
                         style={{
@@ -461,6 +422,58 @@ export default function FarmDashboard({
                     </div>
                   ))}
             </div>
+            {weatherForecast && (
+              <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {[
+                  {
+                    label: "Rain expected",
+                    value: formatWeatherNumber(weatherForecast.daily[0]?.precipitationMm ?? null, " mm"),
+                    detail: "Today · forecast",
+                  },
+                  {
+                    label: "Rain probability",
+                    value: formatWeatherNumber(weatherForecast.daily[0]?.precipitationProbabilityMax ?? null, "%"),
+                    detail: "Today's maximum",
+                  },
+                  {
+                    label: "Reference ET₀",
+                    value: formatWeatherNumber(weatherForecast.daily[0]?.et0Mm ?? null, " mm"),
+                    detail: "FAO reference · daily",
+                  },
+                  {
+                    label: "Air humidity",
+                    value: formatWeatherNumber(weatherForecast.current.relativeHumidityPercent, "%"),
+                    detail: "Current model snapshot",
+                  },
+                  {
+                    label: "Surface soil temp",
+                    value: formatWeatherNumber(weatherForecast.soilEstimate.temperature0cmC, "°C"),
+                    detail: "Model estimate · 0 cm",
+                  },
+                  {
+                    label: "Shallow soil moisture",
+                    value: formatWeatherNumber(weatherForecast.soilEstimate.moisture0to7cm, " m³/m³"),
+                    detail: "Model estimate · 0–7 cm",
+                  },
+                ].map((metric) => (
+                  <div key={metric.label} className="rounded-xl border border-white/10 bg-black/20 px-3 py-2.5">
+                    <p className="text-[10px] text-white/45">{metric.label}</p>
+                    <p className="mt-1 text-base font-bold text-white">{metric.value}</p>
+                    <p className="text-[9px] text-white/35">{metric.detail}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+            {weatherError && !weatherLoading && (
+              <p className="mt-2 text-xs text-amber-100/65">
+                Live weather data is unavailable right now. No values are being estimated in the dashboard.
+              </p>
+            )}
+            {weatherForecast && (
+              <p className="mt-2 text-[9px] leading-relaxed text-white/35">
+                Weather data by Open-Meteo.com. ET₀ is reference evapotranspiration; shallow-soil values are gridded model estimates, not SENSOTECH sensor readings.
+              </p>
+            )}
           </div>
 
           {/* Sensor Charts - Large */}
