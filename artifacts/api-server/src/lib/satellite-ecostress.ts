@@ -94,6 +94,7 @@ export function buildEcostressSearchUrl(
     version: ECOSTRESS_VERSION,
     bounding_box: [bounds.west, bounds.south, bounds.east, bounds.north].join(","),
     temporal: startDate + "," + endDate,
+    browsable: "true",
     page_size: "100",
   });
   return CMR_GRANULE_SEARCH + "?" + query.toString();
