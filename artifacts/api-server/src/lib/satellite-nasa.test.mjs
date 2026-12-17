@@ -5,7 +5,6 @@ import {
   parseLatestGibsLayerDate,
   isNasaGibsLayer,
   NASA_GIBS_LAYERS,
-  NASA_GIBS_RECENT_DATA_LAG_DAYS,
 } from "./satellite-nasa.ts";
 
 test("registers unique public NASA GIBS layers", () => {
