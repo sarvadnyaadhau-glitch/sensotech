@@ -84,16 +84,16 @@ const SENTINEL1_LAYERS = [
 
 type Sentinel1Layer = (typeof SENTINEL1_LAYERS)[number]["id"];
 
-const NASA_GIBS_LAYERS = [
+const NASA_OPEN_LAYERS = [
   { id: "modis-terra-true-color", label: "MODIS Terra · True colour", description: "250 m · Daily regional context", note: "NASA GIBS browse imagery. A 250 m pixel covers 6.25 hectares; small farms may occupy only part of one pixel. Do not use this for field-level diagnosis." },
   { id: "modis-aqua-true-color", label: "MODIS Aqua · True colour", description: "250 m · Daily regional context", note: "NASA GIBS browse imagery. A 250 m pixel covers 6.25 hectares; small farms may occupy only part of one pixel. Do not use this for field-level diagnosis." },
   { id: "viirs-snpp-true-color", label: "VIIRS SNPP · True colour", description: "375 m · Daily regional context", note: "Coarse regional browse imagery; it cannot resolve individual small farms or diagnose crop stress within a field." },
   { id: "landsat-8-9-hls-l30", label: "Landsat 8/9 · HLS L30", description: "30 m · Harmonized surface reflectance", note: "NASA HLS L30 is a 30 m harmonized surface-reflectance product derived from Landsat 8/9. A 30 m pixel covers 900 m², so a one-acre field contains only about 4–5 pixels. Use for broad field patterns, not plant-level diagnosis or exact fertilizer decisions." },
-  { id: "ecostress-iss-thermal", label: "ECOSTRESS · ISS thermal LST", description: "70 m · Instantaneous surface temperature", note: "NASA ECOSTRESS measures instantaneous land-surface (skin) temperature from the International Space Station at 70 m. Overpass times and coverage are irregular, and thermal infrared cannot see through clouds. This is a tile-level public browse PNG preview, not calibrated pixel-value analysis or air/leaf temperature. The latest matching observation within 30 days of the selected date is used." },
+  { id: "ecostress-iss-thermal", label: "ECOSTRESS · ISS thermal LST", description: "70 m · Instantaneous surface temperature", note: "NASA ECOSTRESS measures instantaneous land-surface (skin) temperature from the International Space Station at 70 m. Overpass times and coverage are irregular, and thermal infrared cannot see through clouds. This is a tile-level public browse PNG preview, not calibrated pixel-value analysis or air/leaf temperature. The latest matching observation within 60 days of the selected date is used." },
   { id: "modis-terra-ndvi-8day", label: "MODIS Terra · NDVI (8-day)", description: "250 m · Regional vegetation trend", note: "This 8-day NDVI product is regional context. A 250 m pixel covers 6.25 hectares and is too coarse to diagnose most small farms individually." },
   { id: "modis-terra-land-surface-temp", label: "MODIS Terra · Daytime surface temperature", description: "1 km · Regional heat pattern", note: "A 1 km pixel covers 100 hectares. This is regional land-surface heat context, not crop-leaf temperature or farm soil temperature." },
 ] as const;
-type NasaGibsLayer = (typeof NASA_GIBS_LAYERS)[number]["id"];
+type NasaOpenLayer = (typeof NASA_OPEN_LAYERS)[number]["id"];
 
 interface SatelliteAIMessage {
   role: "user" | "assistant";
@@ -506,7 +506,7 @@ export default function SatelliteView({
   const [providerStatus, setProviderStatus] = useState<ProviderStatus>("checking");
   const [providerMessage, setProviderMessage] = useState("");
   const [satelliteMode, setSatelliteMode] = useState<"sentinel-2" | "sentinel-1" | "nasa-gibs">("sentinel-2");
-  const [nasaGibsLayer, setNasaGibsLayer] = useState<NasaGibsLayer>("modis-terra-true-color");
+  const [nasaOpenLayer, setNasaOpenLayer] = useState<NasaOpenLayer>("modis-terra-true-color");
   const [sentinel1Layer, setSentinel1Layer] = useState<Sentinel1Layer>("vv-backscatter");
   const [layer, setLayer] = useState<SatelliteLayer>("true-color");
   const [dateFrom, setDateFrom] = useState(localDateValue(thirtyDaysAgo));
@@ -809,7 +809,7 @@ export default function SatelliteView({
       const response = await apiFetch("/api/satellite/nasa-gibs/preview", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ geometry, layer: nasaGibsLayer, from: dateTo, to: dateTo }),
+        body: JSON.stringify({ geometry, layer: nasaOpenLayer, from: dateTo, to: dateTo }),
       });
       if (!response.ok) {
         const payload = (await response.json().catch(() => ({}))) as { error?: string };
@@ -823,7 +823,7 @@ export default function SatelliteView({
       if (!blob.size) throw new Error("NASA GIBS returned an empty image.");
       setImageryUrl(URL.createObjectURL(blob));
       const acquiredDate = response.headers.get("x-satellite-date-range");
-      setImageryRange(nasaGibsLayer === "ecostress-iss-thermal" ? "ECOSTRESS acquisition " + (acquiredDate || "date unavailable") : dateTo + " (requested date; nearest available may be used)");
+      setImageryRange(nasaOpenLayer === "ecostress-iss-thermal" ? "ECOSTRESS acquisition " + (acquiredDate || "date unavailable") : dateTo + " (requested date; nearest available may be used)");
       setImagerySource(response.headers.get("x-satellite-source") || "NASA GIBS");
     } catch (error) {
       setImageryError(error instanceof Error ? error.message : "NASA GIBS imagery is unavailable.");
@@ -863,7 +863,7 @@ export default function SatelliteView({
           language: lang,
           intent,
           satelliteMode,
-          layer: satelliteMode === "sentinel-2" ? layer : satelliteMode === "sentinel-1" ? sentinel1Layer : nasaGibsLayer,
+          layer: satelliteMode === "sentinel-2" ? layer : satelliteMode === "sentinel-1" ? sentinel1Layer : nasaOpenLayer,
           from: dateFrom,
           to: dateTo,
           history,
@@ -900,14 +900,14 @@ export default function SatelliteView({
     const reportText = [
       "SENSOTECH — " + currentFarmName,
       "Satellite field report",
-      "Source: " + (satelliteMode === "sentinel-1" ? "Sentinel-1 GRD" : satelliteMode === "nasa-gibs" ? (nasaGibsLayer === "ecostress-iss-thermal" ? "NASA ECOSTRESS (ISS thermal)" : "NASA GIBS") : "Sentinel-2 L2A"),
-      "Layer: " + (satelliteMode === "sentinel-1" ? selectedSentinel1Layer.label : satelliteMode === "nasa-gibs" ? selectedNasaGibsLayer.label : selectedLayer.label),
+      "Source: " + (satelliteMode === "sentinel-1" ? "Sentinel-1 GRD" : satelliteMode === "nasa-gibs" ? (nasaOpenLayer === "ecostress-iss-thermal" ? "NASA ECOSTRESS (ISS thermal)" : "NASA GIBS") : "Sentinel-2 L2A"),
+      "Layer: " + (satelliteMode === "sentinel-1" ? selectedSentinel1Layer.label : satelliteMode === "nasa-gibs" ? selectedNasaOpenLayer.label : selectedLayer.label),
       ...(satelliteMode === "nasa-gibs" ? ["Requested observation date: " + dateTo + " (NASA GIBS may snap to the nearest available acquisition)."] : ["Date window: " + dateFrom + " to " + dateTo]),
       "",
       satelliteReport,
       "",
       "Note: Satellite observations are field-scale indicators and must be checked on the ground.",
-      ...(satelliteMode === "nasa-gibs" && nasaGibsLayer === "ecostress-iss-thermal" ? ["Acknowledgement: ECOSTRESS data courtesy of NASA/JPL and LP DAAC."] : satelliteMode === "nasa-gibs" ? ["Acknowledgement: We acknowledge the use of imagery provided by services from NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS)."] : [])
+      ...(satelliteMode === "nasa-gibs" && nasaOpenLayer === "ecostress-iss-thermal" ? ["Acknowledgement: ECOSTRESS data courtesy of NASA/JPL and LP DAAC."] : satelliteMode === "nasa-gibs" ? ["Acknowledgement: We acknowledge the use of imagery provided by services from NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS)."] : [])
     ].join("\n");
     const blob = new Blob([reportText], { type: "text/plain;charset=utf-8" });
     const url = URL.createObjectURL(blob);
@@ -921,8 +921,8 @@ export default function SatelliteView({
   const selectedLayer = SATELLITE_LAYERS.find((item) => item.id === layer) ?? SATELLITE_LAYERS[0];
   const selectedSentinel1Layer =
     SENTINEL1_LAYERS.find((item) => item.id === sentinel1Layer) ?? SENTINEL1_LAYERS[0];
-  const selectedNasaGibsLayer =
-    NASA_GIBS_LAYERS.find((item) => item.id === nasaGibsLayer) ?? NASA_GIBS_LAYERS[0];
+  const selectedNasaOpenLayer =
+    NASA_OPEN_LAYERS.find((item) => item.id === nasaOpenLayer) ?? NASA_OPEN_LAYERS[0];
   const outlinePoints = geometry ? getOutlinePoints(geometry) : [];
   const boundaryPointCount = geometry ? geometryPointCount(geometry) : 0;
   const imageryCanBeGenerated =
@@ -1331,10 +1331,10 @@ export default function SatelliteView({
   <div className="mt-4 space-y-3">
     <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-green-200/65">NASA open satellite browse layers</p>
     <div className="grid grid-cols-2 gap-2">
-      {NASA_GIBS_LAYERS.map((option) => {
-        const active = nasaGibsLayer === option.id;
+      {NASA_OPEN_LAYERS.map((option) => {
+        const active = nasaOpenLayer === option.id;
         return (
-          <button key={option.id} type="button" onClick={() => { setNasaGibsLayer(option.id); setImageryUrl(null); setImageryError(null); }} aria-pressed={active} title={option.note} className="rounded-xl border p-3 text-left transition" style={{ borderColor: active ? "rgba(74,222,128,0.6)" : "rgba(255,255,255,0.1)", background: active ? "rgba(74,222,128,0.1)" : "rgba(0,0,0,0.18)" }}>
+          <button key={option.id} type="button" onClick={() => { setNasaOpenLayer(option.id); setImageryUrl(null); setImageryError(null); }} aria-pressed={active} title={option.note} className="rounded-xl border p-3 text-left transition" style={{ borderColor: active ? "rgba(74,222,128,0.6)" : "rgba(255,255,255,0.1)", background: active ? "rgba(74,222,128,0.1)" : "rgba(0,0,0,0.18)" }}>
             <span className="block text-xs font-bold text-white">{option.label}</span>
             <span className="mt-1 block text-[10px] leading-relaxed text-white/45">{option.description}</span>
           </button>
@@ -1346,8 +1346,8 @@ export default function SatelliteView({
 )}
 
               <div className="mt-3 rounded-lg border p-3" style={{ borderColor: "rgba(74,222,128,0.16)", background: "rgba(74,222,128,0.04)" }}>
-                <p className="text-xs font-semibold text-green-100">About {satelliteMode === "sentinel-2" ? selectedLayer.label : satelliteMode === "sentinel-1" ? selectedSentinel1Layer.label : selectedNasaGibsLayer.label}</p>
-                <p className="mt-1 text-[10px] leading-relaxed text-white/55">{satelliteMode === "sentinel-2" ? selectedLayer.note : satelliteMode === "sentinel-1" ? selectedSentinel1Layer.note : selectedNasaGibsLayer.note}</p>
+                <p className="text-xs font-semibold text-green-100">About {satelliteMode === "sentinel-2" ? selectedLayer.label : satelliteMode === "sentinel-1" ? selectedSentinel1Layer.label : selectedNasaOpenLayer.label}</p>
+                <p className="mt-1 text-[10px] leading-relaxed text-white/55">{satelliteMode === "sentinel-2" ? selectedLayer.note : satelliteMode === "sentinel-1" ? selectedSentinel1Layer.note : selectedNasaOpenLayer.note}</p>
               </div>
 
               <div className={`mt-4 grid ${satelliteMode === "nasa-gibs" ? "grid-cols-1" : "grid-cols-2"} gap-3`}>
@@ -1417,12 +1417,12 @@ export default function SatelliteView({
                 <div className="mt-4 overflow-hidden rounded-xl border" style={{ borderColor: "rgba(74,222,128,0.28)" }}>
                   <img
                     src={imageryUrl}
-                    alt={`${satelliteMode === "sentinel-2" ? selectedLayer.label : satelliteMode === "sentinel-1" ? selectedSentinel1Layer.label : selectedNasaGibsLayer.label} satellite analysis of ${currentFarmName}`}
+                    alt={`${satelliteMode === "sentinel-2" ? selectedLayer.label : satelliteMode === "sentinel-1" ? selectedSentinel1Layer.label : selectedNasaOpenLayer.label} satellite analysis of ${currentFarmName}`}
                     className="block w-full bg-black object-contain"
                   />
                   <div className="flex flex-wrap items-center justify-between gap-2 p-3" style={{ background: "rgba(0,0,0,0.3)" }}>
                     <div>
-                      <p className="text-xs font-bold text-green-100">{(satelliteMode === "sentinel-2" ? selectedLayer.label : satelliteMode === "sentinel-1" ? selectedSentinel1Layer.label : selectedNasaGibsLayer.label) + " layer"}</p>
+                      <p className="text-xs font-bold text-green-100">{(satelliteMode === "sentinel-2" ? selectedLayer.label : satelliteMode === "sentinel-1" ? selectedSentinel1Layer.label : selectedNasaOpenLayer.label) + " layer"}</p>
                       <p className="text-[10px] text-white/45">{imagerySource} · {imageryRange}</p>
                     </div>
                     <span className="rounded-full px-2 py-1 text-[9px] font-semibold text-green-200" style={{ background: "rgba(74,222,128,0.1)" }}>
@@ -1593,7 +1593,7 @@ export default function SatelliteView({
                   </button>
                 </div>
                 <p className="mb-3 text-[10px] text-white/40">
-                  {SATELLITE_AI_COPY[lang].reportReady} · {satelliteMode === "sentinel-1" ? selectedSentinel1Layer.label : satelliteMode === "nasa-gibs" ? selectedNasaGibsLayer.label : selectedLayer.label} · {satelliteMode === "nasa-gibs" ? dateTo + " (requested)" : dateFrom + " – " + dateTo}
+                  {SATELLITE_AI_COPY[lang].reportReady} · {satelliteMode === "sentinel-1" ? selectedSentinel1Layer.label : satelliteMode === "nasa-gibs" ? selectedNasaOpenLayer.label : selectedLayer.label} · {satelliteMode === "nasa-gibs" ? dateTo + " (requested)" : dateFrom + " – " + dateTo}
                 </p>
                 <div className="whitespace-pre-wrap text-sm leading-relaxed text-white/85">{satelliteReport}</div>
               </div>
