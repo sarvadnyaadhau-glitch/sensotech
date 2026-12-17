@@ -10,11 +10,12 @@ This guide covers the first production integration for farm satellite imagery.
 - 34 Sentinel-2 Level-2A optical layers through the Copernicus Data Space Ecosystem (CDSE) Sentinel Hub Process API: four visual composites and 30 spectral indices.
 - Four Sentinel-1 GRD SAR views (VV, VH, dual-polarization composite and VV/VH ratio) through a separate radar processing pipeline.
 - A least-cloud-cover mosaicking preference over a selected date window of up to 60 days.
-- Public NASA GIBS browse imagery for MODIS Terra, MODIS Aqua and VIIRS SNPP, plus MODIS daytime land-surface temperature. This source does not require API credentials.
+- Public NASA GIBS browse imagery for Landsat HLS L30, MODIS Terra/Aqua, VIIRS SNPP and MODIS NDVI/land-surface temperature.
+- NASA ECOSTRESS Collection 3 (ISS thermal) browse previews discovered by farm boundary and date through CMR / LP DAAC.
 
 ## NASA GIBS public imagery (no API key)
 
-The Satellite View also offers a separate **NASA · MODIS / VIIRS** mode. It requests date-specific browse imagery from NASA's public GIBS WMS endpoint and passes the returned image into the same SENSOTECH Satellite AI flow.
+The Satellite View also offers a separate **NASA open-imagery** mode. Landsat/MODIS/VIIRS use NASA GIBS; ECOSTRESS uses the CMR/LP DAAC preview path described below. It requests date-specific browse imagery from NASA's public GIBS WMS endpoint and passes the returned image into the same SENSOTECH Satellite AI flow.
 
 Available layers:
 - Landsat 8/9 HLS L30 surface-reflectance browse layer — 30 m.
@@ -29,6 +30,30 @@ This provider requires no API key or Render secret. The selected date is sent to
 **Critical resolution limitation:** NASA GIBS returns browse visualizations, not raw calibrated bands for SENSOTECH to calculate its own indices. The Landsat 8/9 HLS L30 layer has 30 m source resolution (a one-acre farm contains only about 4–5 nominal pixels). MODIS/VIIRS layers are coarser: a 250 m pixel covers about 6.25 hectares and a 1 km pixel about 100 hectares. SENSOTECH Satellite AI must distinguish the 30 m HLS layer from regional MODIS/VIIRS context and must not diagnose individual plants, nutrients, disease, or irrigation need from browse images. Use Sentinel-2 indices and ground sensor measurements for field-scale checks.
 
 NASA GIBS documentation: https://nasa-gibs.github.io/gibs-api-docs/access-basics/
+
+## NASA ECOSTRESS ISS thermal imagery
+
+Satellite View includes **NASA ECOSTRESS · ISS thermal LST** as a separate NASA open-data layer.
+
+- Product: `ECO_L2T_LSTE.003` (Collection 3, tiled Level-2 land-surface temperature and emissivity).
+- Native grid: 70 m; each tile is approximately 109.8 km square.
+- Discovery: the API queries NASA CMR for granules intersecting the saved farm boundary's bounding box, within the 60 days up to the selected date.
+- Preview: it chooses the newest matching granule and fetches its public LP DAAC PNG browse image.
+- The displayed acquisition date is the actual ECOSTRESS granule date, not just the requested date.
+
+This browse-preview path does not require a new API key or Render secret. **Raw COG/pixel access is a separate future enhancement:** NASA's direct Earthdata Cloud COG workflow uses a free Earthdata Login and temporary cloud credentials. This SENSOTECH preview integration does not download or decode raw COG bands.
+
+### Important interpretation limits
+
+ECOSTRESS is a thermal infrared instrument aboard the International Space Station. It measures instantaneous **land-surface skin temperature**, not weather-station air temperature or direct leaf temperature. ISS overpass timing is variable and coverage is opportunistic, not a guaranteed daily revisit. Clouds and thick smoke can obscure the land surface. The preview is a tile-level browse PNG, not a farm-boundary crop or calibrated per-pixel temperature statistics. Never use its colours alone to confirm crop water stress or decide irrigation.
+
+Use the actual acquisition date, cloud information and field checks when interpreting the image. For numerical surface-temperature analysis, integrate the LST and cloud/quality COG layers with explicit scale/offset and QA handling.
+
+Official references:
+- ECOSTRESS product/data guide: https://ecostress.jpl.nasa.gov/data/
+- NASA CMR search API: https://cmr.earthdata.nasa.gov/search/site/docs/search/api.html
+- ECOSTRESS L2 Collection 3 tiled dataset: https://data.nasa.gov/dataset/ecostress-tiled-land-surface-temperature-and-emissivity-instantaneous-l2-global-70-m-v003
+- NASA ECOSTRESS COG access guide: https://nasa.github.io/ECOSTRESS-Data-Resources/python/how-tos/how_to_direct_access_s3_ecostress_cog.html
 
 ## Configure the satellite provider
 
