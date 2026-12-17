@@ -4,6 +4,10 @@ import {
   ArrowLeft,
   CheckCircle2,
   ClipboardList,
+  CloudSun,
+  Droplets,
+  ThermometerSun,
+  Wind,
   Download,
   ExternalLink,
   FileJson,
@@ -20,6 +24,7 @@ import {
 } from "lucide-react";
 import AppSidebar, { type SidebarDestination } from "@/components/AppSidebar";
 import { apiFetch } from "@/lib/api-url";
+import { formatWeatherNumber, getOpenMeteoForecastForCoordinates, type OpenMeteoForecast } from "@/lib/open-meteo";
 import { type Language } from "@/lib/translations";
 
 type Position = [number, number];
@@ -481,6 +486,57 @@ function geometryToCoordinateText(geometry: SatelliteGeometry): string {
     .join("\n");
 }
 
+function getGeometryWeatherCenter(
+  geometry: SatelliteGeometry,
+): { latitude: number; longitude: number } | null {
+  const polygons =
+    geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates;
+  let weightedLongitude = 0;
+  let weightedLatitude = 0;
+  let totalArea = 0;
+
+  for (const polygon of polygons) {
+    const ring = polygon[0] ?? [];
+    if (ring.length < 4) continue;
+    let twiceArea = 0;
+    let longitudeNumerator = 0;
+    let latitudeNumerator = 0;
+
+    for (let index = 0; index < ring.length - 1; index += 1) {
+      const [longitude, latitude] = ring[index];
+      const [nextLongitude, nextLatitude] = ring[index + 1];
+      const cross = longitude * nextLatitude - nextLongitude * latitude;
+      twiceArea += cross;
+      longitudeNumerator += (longitude + nextLongitude) * cross;
+      latitudeNumerator += (latitude + nextLatitude) * cross;
+    }
+
+    if (Math.abs(twiceArea) < 1e-12) continue;
+    const area = Math.abs(twiceArea) / 2;
+    const centroidLongitude = longitudeNumerator / (3 * twiceArea);
+    const centroidLatitude = latitudeNumerator / (3 * twiceArea);
+    if (!Number.isFinite(centroidLongitude) || !Number.isFinite(centroidLatitude)) continue;
+
+    weightedLongitude += centroidLongitude * area;
+    weightedLatitude += centroidLatitude * area;
+    totalArea += area;
+  }
+
+  if (totalArea > 0) {
+    return {
+      latitude: weightedLatitude / totalArea,
+      longitude: weightedLongitude / totalArea,
+    };
+  }
+
+  const points = polygons.flatMap((polygon) => (polygon[0] ?? []).slice(0, -1));
+  if (!points.length) return null;
+  return {
+    latitude: points.reduce((sum, point) => sum + point[1], 0) / points.length,
+    longitude: points.reduce((sum, point) => sum + point[0], 0) / points.length,
+  };
+}
+
 export default function SatelliteView({
   currentFarmName,
   farmId,
@@ -522,6 +578,13 @@ export default function SatelliteView({
   const [isCreatingSatelliteReport, setIsCreatingSatelliteReport] = useState(false);
   const [satelliteAIError, setSatelliteAIError] = useState<string | null>(null);
   const [satelliteReport, setSatelliteReport] = useState<string | null>(null);
+  const [farmWeather, setFarmWeather] = useState<OpenMeteoForecast | null>(null);
+  const [weatherLoading, setWeatherLoading] = useState(false);
+  const [weatherError, setWeatherError] = useState<string | null>(null);
+  const weatherCenter = useMemo(
+    () => (geometry ? getGeometryWeatherCenter(geometry) : null),
+    [geometry],
+  );
 
   useEffect(() => {
     let active = true;
@@ -567,6 +630,44 @@ export default function SatelliteView({
       active = false;
     };
   }, [farmId]);
+
+  useEffect(() => {
+    let active = true;
+    setFarmWeather(null);
+    setWeatherError(null);
+
+    if (!weatherCenter || !boundarySaved) {
+      setWeatherLoading(false);
+      return () => {
+        active = false;
+      };
+    }
+
+    setWeatherLoading(true);
+    getOpenMeteoForecastForCoordinates(
+      weatherCenter.latitude,
+      weatherCenter.longitude,
+      5,
+    )
+      .then((forecast) => {
+        if (active) setFarmWeather(forecast);
+      })
+      .catch((error) => {
+        if (!active) return;
+        setWeatherError(
+          error instanceof Error
+            ? error.message
+            : "Farm weather is temporarily unavailable.",
+        );
+      })
+      .finally(() => {
+        if (active) setWeatherLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [weatherCenter, boundarySaved]);
 
   useEffect(() => {
     let active = true;
@@ -1453,6 +1554,142 @@ export default function SatelliteView({
             </section>
           </div>
 
+
+          <section
+            className="rounded-2xl border p-4 sm:p-5"
+            style={{
+              background: "rgba(4, 20, 9, 0.9)",
+              borderColor: "rgba(74, 222, 128, 0.24)",
+            }}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div
+                  className="flex h-10 w-10 items-center justify-center rounded-xl"
+                  style={{ background: "rgba(96,165,250,0.12)", border: "1px solid rgba(96,165,250,0.25)" }}
+                >
+                  <CloudSun size={19} className="text-sky-300" />
+                </div>
+                <div>
+                  <h2 className="text-base font-black text-white">Farm weather context · Open-Meteo</h2>
+                  <p className="mt-1 text-xs text-white/45">Weather grid around the saved farm boundary centre</p>
+                </div>
+              </div>
+              {farmWeather && (
+                <span className="rounded-full border border-sky-300/20 bg-sky-400/5 px-2.5 py-1 text-[10px] text-sky-100/80">
+                  {farmWeather.location.name}
+                </span>
+              )}
+            </div>
+
+            {!boundarySaved && (
+              <p className="mt-4 text-sm text-white/55">
+                Save this farm boundary to fetch a location-specific forecast for its centre.
+              </p>
+            )}
+            {boundarySaved && weatherLoading && (
+              <p className="mt-4 flex items-center gap-2 text-xs text-white/55">
+                <RefreshCw size={13} className="animate-spin" /> Loading farm weather…
+              </p>
+            )}
+            {boundarySaved && weatherError && !weatherLoading && (
+              <p className="mt-4 text-xs text-amber-100/75">{weatherError}</p>
+            )}
+
+            {farmWeather && (
+              <>
+                <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+                  {[
+                    {
+                      label: "Air temperature",
+                      value: formatWeatherNumber(farmWeather.current.temperatureC, "°C"),
+                      detail: "Current model snapshot",
+                      icon: <ThermometerSun size={14} />,
+                    },
+                    {
+                      label: "Relative humidity",
+                      value: formatWeatherNumber(farmWeather.current.relativeHumidityPercent, "%"),
+                      detail: "Current model snapshot",
+                      icon: <Droplets size={14} />,
+                    },
+                    {
+                      label: "Wind speed",
+                      value: formatWeatherNumber(farmWeather.current.windSpeedKmh, " km/h"),
+                      detail: "10 m above ground",
+                      icon: <Wind size={14} />,
+                    },
+                    {
+                      label: "Rain expected",
+                      value: formatWeatherNumber(farmWeather.daily[0]?.precipitationMm ?? null, " mm"),
+                      detail: "Today · forecast",
+                      icon: <CloudSun size={14} />,
+                    },
+                    {
+                      label: "Rain probability",
+                      value: formatWeatherNumber(farmWeather.daily[0]?.precipitationProbabilityMax ?? null, "%"),
+                      detail: "Today's maximum",
+                      icon: <CloudSun size={14} />,
+                    },
+                    {
+                      label: "Reference ET₀",
+                      value: formatWeatherNumber(farmWeather.daily[0]?.et0Mm ?? null, " mm"),
+                      detail: "FAO reference · daily",
+                      icon: <Droplets size={14} />,
+                    },
+                    {
+                      label: "Surface soil temp",
+                      value: formatWeatherNumber(farmWeather.soilEstimate.temperature0cmC, "°C"),
+                      detail: "Model estimate · 0 cm",
+                      icon: <ThermometerSun size={14} />,
+                    },
+                    {
+                      label: "Shallow soil moisture",
+                      value: formatWeatherNumber(farmWeather.soilEstimate.moisture0to7cm, " m³/m³"),
+                      detail: "Model estimate · 0–7 cm",
+                      icon: <Droplets size={14} />,
+                    },
+                  ].map((metric) => (
+                    <div key={metric.label} className="rounded-xl border border-white/10 bg-black/20 px-3 py-2.5">
+                      <div className="flex items-center gap-1.5 text-sky-200/60">
+                        {metric.icon}
+                        <p className="text-[10px]">{metric.label}</p>
+                      </div>
+                      <p className="mt-1 text-base font-bold text-white">{metric.value}</p>
+                      <p className="text-[9px] text-white/35">{metric.detail}</p>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="mt-4">
+                  <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-sky-100/55">
+                    5-day weather outlook
+                  </p>
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+                    {farmWeather.daily.map((day, index) => (
+                      <div key={day.date} className="rounded-xl border border-white/10 bg-black/20 px-3 py-2.5">
+                        <p className="text-[10px] font-semibold text-white/55">
+                          {index === 0 ? "Today" : new Date(day.date + "T12:00:00").toLocaleDateString("en-IN", { weekday: "short" })}
+                        </p>
+                        <p className="mt-1 text-sm font-bold text-white">
+                          {formatWeatherNumber(day.temperatureMaxC, "°")} / {formatWeatherNumber(day.temperatureMinC, "°")}
+                        </p>
+                        <p className="mt-1 text-[10px] text-sky-100/65">
+                          Rain {formatWeatherNumber(day.precipitationMm, " mm")}
+                        </p>
+                        <p className="text-[10px] text-white/40">
+                          Chance {formatWeatherNumber(day.precipitationProbabilityMax, "%")}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <p className="mt-3 text-[10px] leading-relaxed text-white/40">
+                  Weather data by Open-Meteo.com. These are forecast and gridded model values for the boundary centre, not an on-field weather station. Shallow soil moisture is an estimate for 0–7 cm, not root-zone or SENSOTECH sensor moisture; ET₀ is reference evapotranspiration, not an irrigation prescription. This is contextual weather information, not a satellite image layer.
+                </p>
+              </>
+            )}
+          </section>
 
           <section
             className="rounded-2xl border p-4 sm:p-5"
