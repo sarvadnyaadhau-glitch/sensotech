@@ -4,6 +4,7 @@ import { ai, isAIConfigured } from "@workspace/integrations-gemini-ai";
 import { getSatelliteEvalscript, isSatelliteLayer, type SatelliteLayer } from "../lib/satellite-indices";
 import { getSentinel1Evalscript, isSentinel1Layer, type Sentinel1Layer } from "../lib/satellite-sar";
 import { getNasaGibsLayer, isNasaGibsLayer, requestNasaGibsImage, type NasaGibsLayer } from "../lib/satellite-nasa";
+import { requestEcostressPreview } from "../lib/satellite-ecostress";
 import {
   MAX_PRIVATE_METADATA_BYTES,
   isAllowedSatelliteFarmId,
@@ -549,12 +550,33 @@ router.post("/ask", async (req, res) => {
       return;
     }
 
-    const imageResponse =
-      satelliteMode === "sentinel-1"
-        ? await requestSentinel1Image(savedBoundary.geometry, layer as Sentinel1Layer, from, to)
-        : satelliteMode === "nasa-gibs"
-          ? await requestNasaGibsImage(savedBoundary.geometry, layer as NasaGibsLayer, to)
-          : await requestSatelliteImage(savedBoundary.geometry, layer as SatelliteLayer, from, to);
+    let ecostressAcquisitionDate: string | null = null;
+    let imageResponse: Response;
+    if (satelliteMode === "nasa-gibs" && layer === "ecostress-iss-thermal") {
+      const ecostressResult = await requestEcostressPreview(savedBoundary.geometry, to);
+      imageResponse = ecostressResult.response;
+      ecostressAcquisitionDate = ecostressResult.granule.acquisitionDate;
+    } else if (satelliteMode === "sentinel-1") {
+      imageResponse = await requestSentinel1Image(
+        savedBoundary.geometry,
+        layer as Sentinel1Layer,
+        from,
+        to,
+      );
+    } else if (satelliteMode === "nasa-gibs") {
+      imageResponse = await requestNasaGibsImage(
+        savedBoundary.geometry,
+        layer as NasaGibsLayer,
+        to,
+      );
+    } else {
+      imageResponse = await requestSatelliteImage(
+        savedBoundary.geometry,
+        layer as SatelliteLayer,
+        from,
+        to,
+      );
+    }
 
     if (!imageResponse.ok) {
       const providerMessage = await imageResponse.text().catch(() => "");
@@ -601,22 +623,29 @@ router.post("/ask", async (req, res) => {
       mr: "Marathi",
     };
     const answerLanguage = languageNames[language] || "English";
+    const isEcostress = satelliteMode === "nasa-gibs" && layer === "ecostress-iss-thermal";
     const nasaLayer = satelliteMode === "nasa-gibs" ? getNasaGibsLayer(layer as NasaGibsLayer) : null;
-    const dateDescription = satelliteMode === "nasa-gibs"
-      ? "Requested observation date: " + to + ". NASA GIBS may snap to the nearest available acquisition date."
-      : "Date window: " + from + " to " + to + ".";
+    const dateDescription = isEcostress
+      ? "ECOSTRESS acquisition date: " + (ecostressAcquisitionDate ?? to) + ". The requested date was " + to + "; the latest matching observation within the previous 30 days was selected."
+      : satelliteMode === "nasa-gibs"
+        ? "Requested observation date: " + to + ". NASA GIBS may snap to the nearest available acquisition date."
+        : "Date window: " + from + " to " + to + ".";
     const sourceName =
       satelliteMode === "sentinel-1"
         ? "Copernicus Sentinel-1 GRD radar"
-        : satelliteMode === "nasa-gibs"
-          ? "NASA GIBS · " + nasaLayer!.label
-          : "Copernicus Sentinel-2 L2A optical";
+        : isEcostress
+          ? "NASA ECOSTRESS · ISS thermal infrared"
+          : satelliteMode === "nasa-gibs"
+            ? "NASA GIBS · " + nasaLayer!.label
+            : "Copernicus Sentinel-2 L2A optical";
     const layerContext =
       satelliteMode === "sentinel-1"
         ? "Layer: " + String(layer) + ". The rendered pixels represent a radar backscatter visualisation (VV/VH), not a photograph."
-        : satelliteMode === "nasa-gibs"
-          ? "Layer: " + nasaLayer!.label + ". Native resolution: " + nasaLayer!.resolution + ". " + nasaLayer!.limitation + " The NASA GIBS image is a browse visualization, not calibrated pixel-level farm analytics. It is a rectangular region around the saved boundary; the farm polygon is not drawn or clipped into the image. Do not claim a visible pattern is inside the exact farm unless the image itself supports that conclusion."
-          : "Layer/index: " + String(layer) + ". The rendered pixels represent the selected optical composite or spectral-index visualisation.";
+        : isEcostress
+          ? "Layer: NASA ECOSTRESS L2T LSTE Collection 3. Native resolution: 70 m. ECOSTRESS is a thermal infrared instrument on the ISS with irregular, variable-time overpasses. The image is a tile-level browse PNG, not a farm-boundary clip or calibrated pixel-value analysis. Land-surface temperature is surface skin temperature, not air temperature or leaf temperature. Thermal infrared cannot see through clouds; do not infer crop water stress, irrigation need, or exact temperature from browse colours."
+          : satelliteMode === "nasa-gibs"
+            ? "Layer: " + nasaLayer!.label + ". Native resolution: " + nasaLayer!.resolution + ". " + nasaLayer!.limitation + " The NASA GIBS image is a browse visualization, not calibrated pixel-level farm analytics. It is a rectangular region around the saved boundary; the farm polygon is not drawn or clipped into the image. Do not claim a visible pattern is inside the exact farm unless the image itself supports that conclusion."
+            : "Layer/index: " + String(layer) + ". The rendered pixels represent the selected optical composite or spectral-index visualisation.";
     const systemPrompt = [
       "You are SENSOTECH Satellite AI, a practical farming helper for Indian farmers.",
       "LANGUAGE AND READING LEVEL:",
@@ -641,6 +670,7 @@ router.post("/ask", async (req, res) => {
       "- Sentinel-1 VV/VH radar responds to crop structure, surface roughness, moisture, and viewing angle. It is not a direct soil-moisture or nutrient test.",
       "- NASA MODIS/VIIRS browse imagery is coarse-resolution regional context. Never claim it resolves an individual small farm when the native pixel is larger than the farm.",
       "- NASA HLS L30 is a 30 m Landsat 8/9-derived browse layer. A small farm may contain only a few nominal pixels; describe broad patterns only and never make plant-level claims.",
+      "- NASA ECOSTRESS is a 70 m instantaneous land-surface skin-temperature observation from the ISS, with irregular and variable local overpass times. Its browse PNG is not calibrated temperature data, and clouds can obscure the surface. Never call it air or leaf temperature or recommend irrigation from a thermal browse image alone.",
       "- Never claim a problem is confirmed from satellite imagery alone. Never prescribe a chemical or dose.",
       "- For watering questions, advise checking soil moisture near the roots before deciding to irrigate.",
       "- For pest/disease questions, say that the satellite image cannot confirm it and ask for a close-up plant photo or field inspection only when relevant.",
@@ -822,12 +852,16 @@ router.post("/ask", async (req, res) => {
       "Satellite AI request failed",
     );
     const message =
-      error instanceof Error && error.message === "SATELLITE_PROVIDER_NOT_CONFIGURED"
-        ? "Copernicus satellite credentials are not configured."
-        : error instanceof Error && error.message === "SATELLITE_AUTH_FAILED"
-          ? "Copernicus authentication failed. Check the server-side connection."
-          : "Satellite AI is temporarily unavailable. Please retry.";
-    res.status(502).json({ error: message });
+      error instanceof Error && error.message === "ECOSTRESS_NO_SCENE"
+        ? "No ECOSTRESS observation with a browse preview was found for this farm in the 30 days up to the selected date. Try an earlier date."
+        : error instanceof Error && error.message.startsWith("ECOSTRESS_CMR_SEARCH_FAILED_")
+          ? "NASA Earthdata could not complete the ECOSTRESS scene search. Please retry."
+          : error instanceof Error && error.message === "SATELLITE_PROVIDER_NOT_CONFIGURED"
+            ? "Copernicus satellite credentials are not configured."
+            : error instanceof Error && error.message === "SATELLITE_AUTH_FAILED"
+              ? "Copernicus authentication failed. Check the server-side connection."
+              : "Satellite AI is temporarily unavailable. Please retry.";
+    res.status(error instanceof Error && error.message === "ECOSTRESS_NO_SCENE" ? 404 : 502).json({ error: message });
   }
 });
 
@@ -974,11 +1008,20 @@ router.post("/nasa-gibs/preview", async (req, res) => {
   }
 
   try {
-    const response = await requestNasaGibsImage(geometry, layer, to);
+    const isEcostress = layer === "ecostress-iss-thermal";
+    let response: Response;
+    let ecostressGranule: { granuleId: string; acquisitionDate: string } | null = null;
+    if (isEcostress) {
+      const result = await requestEcostressPreview(geometry, to);
+      response = result.response;
+      ecostressGranule = result.granule;
+    } else {
+      response = await requestNasaGibsImage(geometry, layer, to);
+    }
     if (!response.ok) {
       const providerMessage = await response.text().catch(() => "");
-      req.log.warn({ providerStatus: response.status, providerMessage: providerMessage.slice(0, 400), layer, to }, "NASA GIBS image request failed");
-      res.status(response.status === 429 ? 429 : 502).json({ error: "NASA GIBS could not return this layer for the selected date. Try another date or layer." });
+      req.log.warn({ providerStatus: response.status, providerMessage: providerMessage.slice(0, 400), layer, to, ecostressGranule: ecostressGranule?.granuleId }, "NASA imagery request failed");
+      res.status(response.status === 429 ? 429 : 502).json({ error: isEcostress ? "NASA ECOSTRESS found a scene but could not return its browse preview. Try another date." : "NASA GIBS could not return this layer for the selected date. Try another date or layer." });
       return;
     }
     const contentType = response.headers.get("content-type") || "";
@@ -995,13 +1038,18 @@ router.post("/nasa-gibs/preview", async (req, res) => {
     }
     res.setHeader("Content-Type", contentType);
     res.setHeader("Cache-Control", "private, max-age=300");
-    res.setHeader("X-Satellite-Source", "NASA GIBS · " + getNasaGibsLayer(layer).label);
+    res.setHeader("X-Satellite-Source", layer === "ecostress-iss-thermal" ? "NASA ECOSTRESS · ISS thermal" : "NASA GIBS · " + getNasaGibsLayer(layer).label);
     res.setHeader("X-Satellite-Layer", layer);
-    res.setHeader("X-Satellite-Date-Range", to);
+    res.setHeader("X-Satellite-Date-Range", ecostressGranule?.acquisitionDate ?? to);
+    if (ecostressGranule) res.setHeader("X-Satellite-Granule", ecostressGranule.granuleId);
     res.send(image);
   } catch (error) {
-    req.log.error({ err: error }, "NASA GIBS preview failed");
-    res.status(502).json({ error: "NASA GIBS imagery is temporarily unavailable. Please retry." });
+    if (error instanceof Error && error.message === "ECOSTRESS_NO_SCENE") {
+      res.status(404).json({ error: "No ECOSTRESS observation with a browse preview was found for this farm in the 30 days up to the selected date. Try an earlier date." });
+      return;
+    }
+    req.log.error({ err: error }, "NASA imagery preview failed");
+    res.status(502).json({ error: "NASA satellite imagery is temporarily unavailable. Please retry." });
   }
 });
 
