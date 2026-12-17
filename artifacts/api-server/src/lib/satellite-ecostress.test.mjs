@@ -25,6 +25,7 @@ test("builds a CMR search for the farm boundary and a 60-day lookback", () => {
   assert.equal(url.searchParams.get("version"), "003");
   assert.equal(url.searchParams.get("bounding_box"), "77,20.7,77.01,20.71");
   assert.equal(url.searchParams.get("temporal"), "2026-10-18T00:00:00Z,2026-12-17T23:59:59Z");
+  assert.equal(url.searchParams.get("browsable"), "true");
   assert.equal(url.searchParams.get("page_size"), "100");
   assert.equal(ECOSTRESS_LOOKBACK_DAYS, 60);
 });
