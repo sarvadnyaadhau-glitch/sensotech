@@ -902,7 +902,7 @@ export default function SatelliteView({
       "Satellite field report",
       "Source: " + (satelliteMode === "sentinel-1" ? "Sentinel-1 GRD" : satelliteMode === "nasa-gibs" ? (nasaOpenLayer === "ecostress-iss-thermal" ? "NASA ECOSTRESS (ISS thermal)" : "NASA GIBS") : "Sentinel-2 L2A"),
       "Layer: " + (satelliteMode === "sentinel-1" ? selectedSentinel1Layer.label : satelliteMode === "nasa-gibs" ? selectedNasaOpenLayer.label : selectedLayer.label),
-      ...(satelliteMode === "nasa-gibs" ? ["Requested observation date: " + dateTo + " (NASA GIBS may snap to the nearest available acquisition)."] : ["Date window: " + dateFrom + " to " + dateTo]),
+      ...(satelliteMode === "nasa-gibs" ? [nasaOpenLayer === "ecostress-iss-thermal" ? "ECOSTRESS acquisition: " + imageryRange : "Requested observation date: " + dateTo + " (NASA GIBS may snap to the nearest available acquisition)."] : ["Date window: " + dateFrom + " to " + dateTo]),
       "",
       satelliteReport,
       "",
@@ -1593,7 +1593,7 @@ export default function SatelliteView({
                   </button>
                 </div>
                 <p className="mb-3 text-[10px] text-white/40">
-                  {SATELLITE_AI_COPY[lang].reportReady} · {satelliteMode === "sentinel-1" ? selectedSentinel1Layer.label : satelliteMode === "nasa-gibs" ? selectedNasaOpenLayer.label : selectedLayer.label} · {satelliteMode === "nasa-gibs" ? dateTo + " (requested)" : dateFrom + " – " + dateTo}
+                  {SATELLITE_AI_COPY[lang].reportReady} · {satelliteMode === "sentinel-1" ? selectedSentinel1Layer.label : satelliteMode === "nasa-gibs" ? selectedNasaOpenLayer.label : selectedLayer.label} · {satelliteMode === "nasa-gibs" ? (nasaOpenLayer === "ecostress-iss-thermal" ? imageryRange : dateTo + " (requested)") : dateFrom + " – " + dateTo}
                 </p>
                 <div className="whitespace-pre-wrap text-sm leading-relaxed text-white/85">{satelliteReport}</div>
               </div>
