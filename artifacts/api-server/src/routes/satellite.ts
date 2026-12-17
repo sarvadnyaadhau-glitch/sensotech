@@ -618,6 +618,7 @@ router.post("/ask", async (req, res) => {
     })();
 
     let ecostressAcquisitionDate: string | null = null;
+    let nasaGibsImageDate: string | null = null;
     let imageResponse: Response;
     if (satelliteMode === "nasa-gibs" && isEcostressLayer(layer)) {
       const ecostressResult = await requestEcostressPreview(savedBoundary.geometry, to);
@@ -631,11 +632,13 @@ router.post("/ask", async (req, res) => {
         to,
       );
     } else if (satelliteMode === "nasa-gibs") {
-      imageResponse = await requestNasaGibsImage(
+      const nasaResult = await requestNasaGibsImage(
         savedBoundary.geometry,
         layer as NasaGibsLayer,
         to,
       );
+      imageResponse = nasaResult.response;
+      nasaGibsImageDate = nasaResult.imageDate;
     } else {
       imageResponse = await requestSatelliteImage(
         savedBoundary.geometry,
@@ -695,7 +698,7 @@ router.post("/ask", async (req, res) => {
     const dateDescription = isEcostress
       ? "ECOSTRESS acquisition date: " + (ecostressAcquisitionDate ?? to) + ". The requested date was " + to + "; the latest matching observation within the previous 60 days was selected."
       : satelliteMode === "nasa-gibs"
-        ? "Requested observation date: " + to + ". NASA GIBS may snap to the nearest available acquisition date."
+        ? "User selected an upper date limit of " + to + ". NASA GIBS latest available catalogue date used for this image: " + (nasaGibsImageDate ?? to) + ". The latest published date on or before the selected limit was requested."
         : "Date window: " + from + " to " + to + ".";
     const sourceName =
       satelliteMode === "sentinel-1"
@@ -929,12 +932,19 @@ router.post("/ask", async (req, res) => {
         ? "No ECOSTRESS observation with a browse preview was found for this farm in the 60 days up to the selected date. Try an earlier date."
         : error instanceof Error && error.message.startsWith("ECOSTRESS_CMR_SEARCH_FAILED_")
           ? "NASA Earthdata could not complete the ECOSTRESS scene search. Please retry."
-          : error instanceof Error && error.message === "SATELLITE_PROVIDER_NOT_CONFIGURED"
-            ? "Copernicus satellite credentials are not configured."
-            : error instanceof Error && error.message === "SATELLITE_AUTH_FAILED"
-              ? "Copernicus authentication failed. Check the server-side connection."
-              : "Satellite AI is temporarily unavailable. Please retry.";
-    res.status(error instanceof Error && error.message === "ECOSTRESS_NO_SCENE" ? 404 : 502).json({ error: message });
+          : error instanceof Error && error.message === "NASA_GIBS_NO_AVAILABLE_DATE"
+            ? "NASA has no published image for this layer on or before the selected date. Choose another layer or an earlier date."
+            : error instanceof Error && error.message.startsWith("NASA_GIBS_CAPABILITIES_")
+              ? "NASA image availability could not be checked. Please retry shortly."
+              : error instanceof Error && error.message === "SATELLITE_PROVIDER_NOT_CONFIGURED"
+                ? "Copernicus satellite credentials are not configured."
+                : error instanceof Error && error.message === "SATELLITE_AUTH_FAILED"
+                  ? "Copernicus authentication failed. Check the server-side connection."
+                  : "Satellite AI is temporarily unavailable. Please retry.";
+    const notFound =
+      error instanceof Error &&
+      (error.message === "ECOSTRESS_NO_SCENE" || error.message === "NASA_GIBS_NO_AVAILABLE_DATE");
+    res.status(notFound ? 404 : 502).json({ error: message });
   }
 });
 
@@ -1083,13 +1093,16 @@ router.post("/nasa-gibs/preview", async (req, res) => {
   try {
     const isEcostress = layer === "ecostress-iss-thermal";
     let response: Response;
+    let nasaGibsImageDate: string | null = null;
     let ecostressGranule: { granuleId: string; acquisitionDate: string } | null = null;
     if (isEcostress) {
       const result = await requestEcostressPreview(geometry, to);
       response = result.response;
       ecostressGranule = result.granule;
     } else {
-      response = await requestNasaGibsImage(geometry, layer, to);
+      const nasaResult = await requestNasaGibsImage(geometry, layer, to);
+      response = nasaResult.response;
+      nasaGibsImageDate = nasaResult.imageDate;
     }
     if (!response.ok) {
       const providerMessage = await response.text().catch(() => "");
@@ -1113,12 +1126,25 @@ router.post("/nasa-gibs/preview", async (req, res) => {
     res.setHeader("Cache-Control", "private, max-age=300");
     res.setHeader("X-Satellite-Source", layer === "ecostress-iss-thermal" ? "NASA ECOSTRESS · ISS thermal" : "NASA GIBS · " + getNasaGibsLayer(layer).label);
     res.setHeader("X-Satellite-Layer", layer);
-    res.setHeader("X-Satellite-Date-Range", ecostressGranule?.acquisitionDate ?? to);
+    res.setHeader("X-Satellite-Date-Range", ecostressGranule?.acquisitionDate ?? nasaGibsImageDate ?? to);
+    if (nasaGibsImageDate) {
+      res.setHeader("X-Satellite-Requested-Date", to);
+      res.setHeader("X-Satellite-Date-Adjusted", String(nasaGibsImageDate !== to));
+    }
     if (ecostressGranule) res.setHeader("X-Satellite-Granule", ecostressGranule.granuleId);
     res.send(image);
   } catch (error) {
     if (error instanceof Error && error.message === "ECOSTRESS_NO_SCENE") {
       res.status(404).json({ error: "No ECOSTRESS observation with a browse preview was found for this farm in the 60 days up to the selected date. Try an earlier date." });
+      return;
+    }
+    if (error instanceof Error && error.message === "NASA_GIBS_NO_AVAILABLE_DATE") {
+      res.status(404).json({ error: "NASA has no published image for this layer on or before the selected date. Choose another layer or an earlier date." });
+      return;
+    }
+    if (error instanceof Error && error.message.startsWith("NASA_GIBS_CAPABILITIES_")) {
+      req.log.error({ err: error }, "NASA GIBS availability catalogue failed");
+      res.status(502).json({ error: "NASA image availability could not be checked. Please retry shortly." });
       return;
     }
     req.log.error({ err: error }, "NASA imagery preview failed");

@@ -10,6 +10,7 @@ on:
       - feat/free-satellite-expansion
       - feat/open-meteo-satellite-crop-weather
       - feat/openstreetmap-farm-context
+      - fix/nasa-gibs-recent-date-black-preview
 
 permissions:
   contents: read
