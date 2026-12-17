@@ -95,7 +95,10 @@ test("uses the commercial customer endpoints when an API key is configured", asy
   });
 
   const result = await fetchOpenMeteoForecastForLocation("Akola, Maharashtra", 5);
+  const cachedResult = await fetchOpenMeteoForecastForLocation("Akola, Maharashtra", 5);
 
+  assert.equal(urls.length, 2, "geocoding and forecast should be served from cache on the second lookup");
+  assert.equal(cachedResult.location.name, result.location.name);
   assert.equal(urls[0].hostname, "customer-geocoding-api.open-meteo.com");
   assert.equal(urls[0].searchParams.get("apikey"), "test-secret");
   assert.equal(urls[1].hostname, "customer-api.open-meteo.com");
