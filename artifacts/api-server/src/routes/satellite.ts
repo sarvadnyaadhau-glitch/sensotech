@@ -5,6 +5,7 @@ import { getSatelliteEvalscript, isSatelliteLayer, type SatelliteLayer } from ".
 import { getSentinel1Evalscript, isSentinel1Layer, type Sentinel1Layer } from "../lib/satellite-sar";
 import { getNasaGibsLayer, isNasaGibsLayer, requestNasaGibsImage, type NasaGibsLayer } from "../lib/satellite-nasa";
 import { isEcostressLayer, requestEcostressPreview } from "../lib/satellite-ecostress";
+import { fetchOpenMeteoForecast, formatOpenMeteoFarmContext } from "../lib/open-meteo";
 import {
   MAX_PRIVATE_METADATA_BYTES,
   isAllowedSatelliteFarmId,
@@ -101,6 +102,54 @@ function validDate(value: unknown): value is string {
     Number.isFinite(parsed.getTime()) &&
     parsed.toISOString().slice(0, 10) === value
   );
+}
+
+
+function getBoundaryWeatherCentre(
+  geometry: SatelliteGeometry,
+): { latitude: number; longitude: number } | null {
+  const polygons =
+    geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates;
+  let longitudeTotal = 0;
+  let latitudeTotal = 0;
+  let totalArea = 0;
+
+  for (const polygon of polygons) {
+    const ring = polygon[0] ?? [];
+    if (ring.length < 4) continue;
+    let twiceArea = 0;
+    let longitudeNumerator = 0;
+    let latitudeNumerator = 0;
+    for (let index = 0; index < ring.length - 1; index += 1) {
+      const [longitude, latitude] = ring[index];
+      const [nextLongitude, nextLatitude] = ring[index + 1];
+      const cross = longitude * nextLatitude - nextLongitude * latitude;
+      twiceArea += cross;
+      longitudeNumerator += (longitude + nextLongitude) * cross;
+      latitudeNumerator += (latitude + nextLatitude) * cross;
+    }
+    if (Math.abs(twiceArea) < 1e-12) continue;
+    const area = Math.abs(twiceArea) / 2;
+    const longitude = longitudeNumerator / (3 * twiceArea);
+    const latitude = latitudeNumerator / (3 * twiceArea);
+    if (!Number.isFinite(longitude) || !Number.isFinite(latitude)) continue;
+    longitudeTotal += longitude * area;
+    latitudeTotal += latitude * area;
+    totalArea += area;
+  }
+
+  if (totalArea > 0) {
+    return {
+      latitude: latitudeTotal / totalArea,
+      longitude: longitudeTotal / totalArea,
+    };
+  }
+  const points = polygons.flatMap((polygon) => (polygon[0] ?? []).slice(0, -1));
+  if (!points.length) return null;
+  return {
+    latitude: points.reduce((sum, point) => sum + point[1], 0) / points.length,
+    longitude: points.reduce((sum, point) => sum + point[0], 0) / points.length,
+  };
 }
 
 function getImageDimensions(
@@ -550,6 +599,24 @@ router.post("/ask", async (req, res) => {
       return;
     }
 
+    // Start weather lookup while the satellite image is being generated.
+    // Weather is optional context and must never block satellite analysis.
+    const weatherContextPromise = (async () => {
+      try {
+        const centre = getBoundaryWeatherCentre(savedBoundary.geometry);
+        if (!centre) return "Open-Meteo farm weather context is unavailable.";
+        const forecast = await fetchOpenMeteoForecast(
+          centre.latitude,
+          centre.longitude,
+          5,
+          "Saved farm boundary centre",
+        );
+        return formatOpenMeteoFarmContext(forecast);
+      } catch {
+        return "Open-Meteo farm weather context is unavailable. Do not infer current weather or rainfall.";
+      }
+    })();
+
     let ecostressAcquisitionDate: string | null = null;
     let imageResponse: Response;
     if (satelliteMode === "nasa-gibs" && isEcostressLayer(layer)) {
@@ -638,6 +705,7 @@ router.post("/ask", async (req, res) => {
           : satelliteMode === "nasa-gibs"
             ? "NASA GIBS · " + nasaLayer!.label
             : "Copernicus Sentinel-2 L2A optical";
+    const farmWeatherContext = await weatherContextPromise;
     const layerContext =
       satelliteMode === "sentinel-1"
         ? "Layer: " + String(layer) + ". The rendered pixels represent a radar backscatter visualisation (VV/VH), not a photograph."
@@ -672,6 +740,9 @@ router.post("/ask", async (req, res) => {
       "- NASA HLS L30 is a 30 m Landsat 8/9-derived browse layer. A small farm may contain only a few nominal pixels; describe broad patterns only and never make plant-level claims.",
       "- NASA ECOSTRESS is a 70 m instantaneous land-surface skin-temperature observation from the ISS, with irregular and variable local overpass times. Its browse PNG is not calibrated temperature data, and clouds can obscure the surface. Never call it air or leaf temperature or recommend irrigation from a thermal browse image alone.",
       "- Never claim a problem is confirmed from satellite imagery alone. Never prescribe a chemical or dose.",
+      "- Open-Meteo context is a forecast/model grid sampled near the saved farm boundary centre; it is not the satellite image or an on-field weather station.",
+      "- Open-Meteo shallow-soil temperature/moisture values are gridded model estimates, not field sensor readings or confirmed root-zone moisture. Never replace or override fresh SENSOTECH sensor readings.",
+      "- ET0 is reference evapotranspiration, not actual crop evapotranspiration or a direct irrigation prescription. Never convert it directly into water quantity or pump runtime.",
       "- For watering questions, advise checking soil moisture near the roots before deciding to irrigate.",
       "- For pest/disease questions, say that the satellite image cannot confirm it and ask for a close-up plant photo or field inspection only when relevant.",
       "- If the selected layer is not suitable for the question, say so simply and name the better check (for example, soil sensor, close-up photo, or soil test).",
@@ -720,6 +791,7 @@ router.post("/ask", async (req, res) => {
             "Satellite source: " + sourceName,
             "AUTHORITATIVE selected layer ID: " + String(layer),
             dateDescription,
+            "Separate farm weather context (not part of the satellite image): " + farmWeatherContext,
             "Describe only what can actually be inferred from the attached image. Do not rename or replace the selected layer. Do not write metadata in the report body.",
             "Use the exact four report headings required by the system instructions. Keep the report very short and easy for a farmer to understand."
           ].join("\\n")
@@ -728,7 +800,8 @@ router.post("/ask", async (req, res) => {
             "Farm: " + farmName,
             "Satellite source: " + sourceName,
             "Selected layer ID: " + String(layer),
-            dateDescription
+            dateDescription,
+            "Separate farm weather context (not part of the satellite image): " + farmWeatherContext
           ].join("\\n");
 
     const response = await ai.models.generateContent({

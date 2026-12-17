@@ -1,0 +1,144 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  fetchOpenMeteoForecast,
+  fetchOpenMeteoForecastForLocation,
+} from "./open-meteo.ts";
+
+const originalFetch = globalThis.fetch;
+const originalApiKey = process.env.OPEN_METEO_API_KEY;
+
+function fixture() {
+  return {
+    timezone: "Asia/Kolkata",
+    current: {
+      time: "2026-12-17T16:00",
+      temperature_2m: 28.4,
+      apparent_temperature: 29.1,
+      relative_humidity_2m: 46,
+      precipitation: 0,
+      wind_speed_10m: 12.5,
+      weather_code: 1,
+    },
+    hourly: {
+      time: ["2026-12-17T15:00", "2026-12-17T16:00"],
+      soil_temperature_0cm: [31.2, 31.8],
+      soil_moisture_0_to_7cm: [0.18, 0.19],
+    },
+    daily: {
+      time: ["2026-12-17", "2026-12-18", "2026-12-19"],
+      weather_code: [1, 61, 3],
+      temperature_2m_max: [31, 29, 28],
+      temperature_2m_min: [19, 20, 18],
+      precipitation_sum: [0, 7.4, 0],
+      precipitation_probability_max: [5, 75, 10],
+      et0_fao_evapotranspiration: [4.1, 3.2, 4.4],
+    },
+  };
+}
+
+test("requests weather, reference ET0 and shallow soil estimates and normalizes the response", async (t) => {
+  delete process.env.OPEN_METEO_API_KEY;
+  const urls = [];
+  globalThis.fetch = async (input) => {
+    urls.push(new URL(String(input)));
+    return { ok: true, json: async () => fixture() };
+  };
+  t.after(() => {
+    globalThis.fetch = originalFetch;
+    if (originalApiKey === undefined) delete process.env.OPEN_METEO_API_KEY;
+    else process.env.OPEN_METEO_API_KEY = originalApiKey;
+  });
+
+  const result = await fetchOpenMeteoForecast(20.7, 77.0, 5, "Akola, Maharashtra");
+
+  assert.equal(urls.length, 1);
+  assert.equal(urls[0].hostname, "api.open-meteo.com");
+  assert.equal(urls[0].searchParams.get("forecast_days"), "5");
+  assert.match(urls[0].searchParams.get("daily") ?? "", /et0_fao_evapotranspiration/);
+  assert.match(urls[0].searchParams.get("hourly") ?? "", /soil_moisture_0_to_7cm/);
+  assert.equal(result.location.name, "Akola, Maharashtra");
+  assert.equal(result.current.temperatureC, 28.4);
+  assert.equal(result.soilEstimate.temperature0cmC, 31.8);
+  assert.equal(result.soilEstimate.moisture0to7cm, 0.19);
+  assert.equal(result.daily[1].precipitationProbabilityMax, 75);
+  assert.equal(result.daily[1].et0Mm, 3.2);
+});
+
+test("uses the commercial customer endpoints when an API key is configured", async (t) => {
+  process.env.OPEN_METEO_API_KEY = "test-secret";
+  const urls = [];
+  globalThis.fetch = async (input) => {
+    urls.push(new URL(String(input)));
+    const url = urls.at(-1);
+    if (url.hostname === "customer-geocoding-api.open-meteo.com") {
+      return {
+        ok: true,
+        json: async () => ({
+          results: [{
+            name: "Akola",
+            admin1: "Maharashtra",
+            country: "India",
+            latitude: 20.71,
+            longitude: 77.01,
+            timezone: "Asia/Kolkata",
+          }],
+        }),
+      };
+    }
+    return { ok: true, json: async () => fixture() };
+  };
+  t.after(() => {
+    globalThis.fetch = originalFetch;
+    if (originalApiKey === undefined) delete process.env.OPEN_METEO_API_KEY;
+    else process.env.OPEN_METEO_API_KEY = originalApiKey;
+  });
+
+  const result = await fetchOpenMeteoForecastForLocation("Akola, Maharashtra", 5);
+  const cachedResult = await fetchOpenMeteoForecastForLocation("Akola, Maharashtra", 5);
+
+  assert.equal(urls.length, 2, "geocoding and forecast should be served from cache on the second lookup");
+  assert.equal(cachedResult.location.name, result.location.name);
+  assert.equal(urls[0].hostname, "customer-geocoding-api.open-meteo.com");
+  assert.equal(urls[0].searchParams.get("apikey"), "test-secret");
+  assert.equal(urls[1].hostname, "customer-api.open-meteo.com");
+  assert.equal(urls[1].searchParams.get("apikey"), "test-secret");
+  assert.equal(result.location.name, "Akola, Maharashtra, India");
+});
+
+test("rejects invalid coordinates without making a request", async (t) => {
+  let requestCount = 0;
+  globalThis.fetch = async () => {
+    requestCount += 1;
+    return { ok: true, json: async () => fixture() };
+  };
+  t.after(() => {
+    globalThis.fetch = originalFetch;
+    if (originalApiKey === undefined) delete process.env.OPEN_METEO_API_KEY;
+    else process.env.OPEN_METEO_API_KEY = originalApiKey;
+  });
+
+  await assert.rejects(
+    () => fetchOpenMeteoForecast(120, 77),
+    /OPEN_METEO_INVALID_COORDINATES/,
+  );
+  assert.equal(requestCount, 0);
+});
+
+test("blocks public Open-Meteo use in production without a commercial key", async (t) => {
+  const originalNodeEnv = process.env.NODE_ENV;
+  delete process.env.OPEN_METEO_API_KEY;
+  process.env.NODE_ENV = "production";
+  t.after(() => {
+    globalThis.fetch = originalFetch;
+    if (originalApiKey === undefined) delete process.env.OPEN_METEO_API_KEY;
+    else process.env.OPEN_METEO_API_KEY = originalApiKey;
+    if (originalNodeEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = originalNodeEnv;
+  });
+
+  await assert.rejects(
+    () => fetchOpenMeteoForecast(20.8, 77.1),
+    /OPEN_METEO_COMMERCIAL_KEY_REQUIRED/,
+  );
+});
