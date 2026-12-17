@@ -1685,7 +1685,25 @@ export default function SatelliteView({
                   </a>
                 </div>
                 <p className="mt-2 text-[10px] leading-relaxed text-white/40">
-                  Map data © OpenStreetMap contributors · ODbL. This is a roads-and-places base map with a farm-centre marker, not satellite imagery or a surveyed farm-boundary overlay.
+                  Map data{" "}
+                  <a
+                    href="https://www.openstreetmap.org/copyright"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-sky-200/75 underline underline-offset-2"
+                  >
+                    © OpenStreetMap contributors
+                  </a>{" "}
+                  · licensed under the{" "}
+                  <a
+                    href="https://opendatacommons.org/licenses/odbl/"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-sky-200/75 underline underline-offset-2"
+                  >
+                    ODbL
+                  </a>
+                  . This is a roads-and-places base map with a farm-centre marker, not satellite imagery or a surveyed farm-boundary overlay.
                 </p>
               </>
             )}
