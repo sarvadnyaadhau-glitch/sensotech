@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   getNasaGibsLayer,
-  getNasaGibsRequestDate,
+  parseLatestGibsLayerDate,
   isNasaGibsLayer,
   NASA_GIBS_LAYERS,
   NASA_GIBS_RECENT_DATA_LAG_DAYS,
@@ -38,20 +38,85 @@ test("NASA GIBS layer metadata states native resolution and scale limits", () =>
 });
 
 
-test("NASA GIBS recent dates are shifted back by the processing safety lag", () => {
-  const now = new Date("2026-12-17T10:30:00.000Z");
-  assert.equal(NASA_GIBS_RECENT_DATA_LAG_DAYS, 5);
-  assert.equal(getNasaGibsRequestDate("2026-12-17", now), "2026-12-12");
-  assert.equal(getNasaGibsRequestDate("2026-12-14", now), "2026-12-12");
+
+test("parses the newest published daily NASA layer date", () => {
+  const xml = `
+    <WMT_MS_Capabilities>
+      <Capability><Layer>
+        <Layer>
+          <Name>MODIS_Terra_CorrectedReflectance_TrueColor</Name>
+          <Dimension name="time" units="ISO8601"/>
+          <Extent name="time" default="2026-12-16" nearestValue="1">2020-01-01/2026-12-16/P1D</Extent>
+        </Layer>
+      </Layer></Capability>
+    </WMT_MS_Capabilities>`;
+  assert.equal(
+    parseLatestGibsLayerDate(xml, "MODIS_Terra_CorrectedReflectance_TrueColor", "2026-12-17"),
+    "2026-12-16",
+  );
 });
 
-test("NASA GIBS preserves older dates selected by the user", () => {
-  const now = new Date("2026-12-17T10:30:00.000Z");
-  assert.equal(getNasaGibsRequestDate("2026-12-11", now), "2026-12-11");
-  assert.equal(getNasaGibsRequestDate("2026-11-30", now), "2026-11-30");
+test("finds the newest date at or before the requested upper limit", () => {
+  const xml = `
+    <WMT_MS_Capabilities><Capability><Layer>
+      <Layer>
+        <Name>VIIRS_SNPP_CorrectedReflectance_TrueColor</Name>
+        <Extent name="time" default="2026-12-16">2020-01-01/2026-12-16/P1D</Extent>
+      </Layer>
+    </Layer></Capability></WMT_MS_Capabilities>`;
+  assert.equal(
+    parseLatestGibsLayerDate(xml, "VIIRS_SNPP_CorrectedReflectance_TrueColor", "2026-12-14"),
+    "2026-12-14",
+  );
 });
 
-test("NASA GIBS processing lag is calculated from the UTC calendar date", () => {
-  const now = new Date("2026-01-02T23:55:00.000Z");
-  assert.equal(getNasaGibsRequestDate("2026-01-02", now), "2025-12-28");
+test("respects 8-day and monthly NASA product cadences", () => {
+  const eightDayXml = `
+    <WMT_MS_Capabilities><Capability><Layer>
+      <Layer><Name>MODIS_Terra_NDVI_8Day</Name>
+        <Extent name="time">2026-12-01/2026-12-17/P8D</Extent>
+      </Layer>
+    </Layer></Capability></WMT_MS_Capabilities>`;
+  assert.equal(
+    parseLatestGibsLayerDate(eightDayXml, "MODIS_Terra_NDVI_8Day", "2026-12-15"),
+    "2026-12-09",
+  );
+
+  const monthlyXml = `
+    <WMT_MS_Capabilities><Capability><Layer>
+      <Layer><Name>Monthly_Test_Layer</Name>
+        <Extent name="time">2026-01-01/2026-12-01/P1M</Extent>
+      </Layer>
+    </Layer></Capability></WMT_MS_Capabilities>`;
+  assert.equal(
+    parseLatestGibsLayerDate(monthlyXml, "Monthly_Test_Layer", "2026-11-12"),
+    "2026-11-01",
+  );
+});
+
+test("inherits a parent time extent but matches the requested layer exactly", () => {
+  const xml = `
+    <WMT_MS_Capabilities><Capability><Layer>
+      <Extent name="time" default="2026-12-16">2024-01-01/2026-12-16/P1D</Extent>
+      <Layer><Name>OTHER_LAYER</Name></Layer>
+      <Layer><Name>HLS_L30_Nadir_BRDF_Adjusted_Reflectance</Name></Layer>
+    </Layer></Capability></WMT_MS_Capabilities>`;
+  assert.equal(
+    parseLatestGibsLayerDate(xml, "HLS_L30_Nadir_BRDF_Adjusted_Reflectance", "2026-12-17"),
+    "2026-12-16",
+  );
+  assert.equal(
+    parseLatestGibsLayerDate(xml, "NOT_A_LAYER", "2026-12-17"),
+    null,
+  );
+});
+
+test("returns no available date when the selected upper limit predates a layer", () => {
+  const xml = `
+    <WMT_MS_Capabilities><Capability><Layer>
+      <Layer><Name>FUTURE_LAYER</Name>
+        <Extent name="time">2026-12-15/2026-12-17/P1D</Extent>
+      </Layer>
+    </Layer></Capability></WMT_MS_Capabilities>`;
+  assert.equal(parseLatestGibsLayerDate(xml, "FUTURE_LAYER", "2026-12-14"), null);
 });
