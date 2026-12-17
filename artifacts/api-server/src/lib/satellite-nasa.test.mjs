@@ -19,6 +19,7 @@ test("registers unique public NASA GIBS layers", () => {
   ]);
   for (const id of ids) assert.equal(isNasaGibsLayer(id), true);
   assert.equal(isNasaGibsLayer("sentinel-2"), false);
+  assert.equal(isNasaGibsLayer("ecostress-iss-thermal"), false);
   assert.equal(isNasaGibsLayer(null), false);
 });
 
