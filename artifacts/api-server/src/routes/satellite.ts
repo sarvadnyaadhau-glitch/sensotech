@@ -792,7 +792,7 @@ router.post("/ask", async (req, res) => {
             "AUTHORITATIVE selected layer ID: " + String(layer),
             dateDescription,
             "Separate farm weather context (not part of the satellite image): " + farmWeatherContext,
-            "Describe only what can actually be inferred from the attached image." Do not rename or replace the selected layer. Do not write metadata in the report body.",
+            "Describe only what can actually be inferred from the attached image. Do not rename or replace the selected layer. Do not write metadata in the report body.",
             "Use the exact four report headings required by the system instructions. Keep the report very short and easy for a farmer to understand."
           ].join("\\n")
         : [
