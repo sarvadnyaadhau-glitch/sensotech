@@ -89,6 +89,7 @@ const NASA_GIBS_LAYERS = [
   { id: "modis-aqua-true-color", label: "MODIS Aqua · True colour", description: "250 m · Daily regional context", note: "NASA GIBS browse imagery. A 250 m pixel covers 6.25 hectares; small farms may occupy only part of one pixel. Do not use this for field-level diagnosis." },
   { id: "viirs-snpp-true-color", label: "VIIRS SNPP · True colour", description: "375 m · Daily regional context", note: "Coarse regional browse imagery; it cannot resolve individual small farms or diagnose crop stress within a field." },
   { id: "landsat-8-9-hls-l30", label: "Landsat 8/9 · HLS L30", description: "30 m · Harmonized surface reflectance", note: "NASA HLS L30 is a 30 m harmonized surface-reflectance product derived from Landsat 8/9. A 30 m pixel covers 900 m², so a one-acre field contains only about 4–5 pixels. Use for broad field patterns, not plant-level diagnosis or exact fertilizer decisions." },
+  { id: "ecostress-iss-thermal", label: "ECOSTRESS · ISS thermal LST", description: "70 m · Instantaneous surface temperature", note: "NASA ECOSTRESS measures instantaneous land-surface (skin) temperature from the International Space Station at 70 m. Overpass times and coverage are irregular, and thermal infrared cannot see through clouds. This is a tile-level public browse PNG preview, not calibrated pixel-value analysis or air/leaf temperature. The latest matching observation within 30 days of the selected date is used." },
   { id: "modis-terra-ndvi-8day", label: "MODIS Terra · NDVI (8-day)", description: "250 m · Regional vegetation trend", note: "This 8-day NDVI product is regional context. A 250 m pixel covers 6.25 hectares and is too coarse to diagnose most small farms individually." },
   { id: "modis-terra-land-surface-temp", label: "MODIS Terra · Daytime surface temperature", description: "1 km · Regional heat pattern", note: "A 1 km pixel covers 100 hectares. This is regional land-surface heat context, not crop-leaf temperature or farm soil temperature." },
 ] as const;
@@ -821,7 +822,8 @@ export default function SatelliteView({
       const blob = await response.blob();
       if (!blob.size) throw new Error("NASA GIBS returned an empty image.");
       setImageryUrl(URL.createObjectURL(blob));
-      setImageryRange(dateTo + " (requested date; nearest available may be used)");
+      const acquiredDate = response.headers.get("x-satellite-date-range");
+      setImageryRange(nasaGibsLayer === "ecostress-iss-thermal" ? "ECOSTRESS acquisition " + (acquiredDate || "date unavailable") : dateTo + " (requested date; nearest available may be used)");
       setImagerySource(response.headers.get("x-satellite-source") || "NASA GIBS");
     } catch (error) {
       setImageryError(error instanceof Error ? error.message : "NASA GIBS imagery is unavailable.");
@@ -898,14 +900,14 @@ export default function SatelliteView({
     const reportText = [
       "SENSOTECH — " + currentFarmName,
       "Satellite field report",
-      "Source: " + (satelliteMode === "sentinel-1" ? "Sentinel-1 GRD" : satelliteMode === "nasa-gibs" ? "NASA GIBS" : "Sentinel-2 L2A"),
+      "Source: " + (satelliteMode === "sentinel-1" ? "Sentinel-1 GRD" : satelliteMode === "nasa-gibs" ? (nasaGibsLayer === "ecostress-iss-thermal" ? "NASA ECOSTRESS (ISS thermal)" : "NASA GIBS") : "Sentinel-2 L2A"),
       "Layer: " + (satelliteMode === "sentinel-1" ? selectedSentinel1Layer.label : satelliteMode === "nasa-gibs" ? selectedNasaGibsLayer.label : selectedLayer.label),
       ...(satelliteMode === "nasa-gibs" ? ["Requested observation date: " + dateTo + " (NASA GIBS may snap to the nearest available acquisition)."] : ["Date window: " + dateFrom + " to " + dateTo]),
       "",
       satelliteReport,
       "",
       "Note: Satellite observations are field-scale indicators and must be checked on the ground.",
-      ...(satelliteMode === "nasa-gibs" ? ["Acknowledgement: We acknowledge the use of imagery provided by services from NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS)."] : [])
+      ...(satelliteMode === "nasa-gibs" && nasaGibsLayer === "ecostress-iss-thermal" ? ["Acknowledgement: ECOSTRESS data courtesy of NASA/JPL and LP DAAC."] : satelliteMode === "nasa-gibs" ? ["Acknowledgement: We acknowledge the use of imagery provided by services from NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS)."] : [])
     ].join("\n");
     const blob = new Blob([reportText], { type: "text/plain;charset=utf-8" });
     const url = URL.createObjectURL(blob);
@@ -1234,7 +1236,7 @@ export default function SatelliteView({
               </div>
               <h2 className="text-lg font-bold text-white">Generate a real satellite view</h2>
               <p className="mt-1 text-sm text-white/55">
-                Choose Sentinel optical, Sentinel radar, or NASA MODIS/VIIRS regional imagery. Each source uses its own processing pipeline; NASA GIBS does not need a provider API key.
+                Choose Sentinel optical, Sentinel radar, or NASA open imagery including Landsat, MODIS, VIIRS and ECOSTRESS. ECOSTRESS uses NASA Earthdata granule discovery and a public browse preview.
               </p>
 
               <div className="mt-4 grid grid-cols-2 gap-2">
@@ -1287,7 +1289,7 @@ export default function SatelliteView({
                     color: satelliteMode === "nasa-gibs" ? "#bbf7d0" : "rgba(255,255,255,0.62)",
                   }}
                 >
-                  NASA · Landsat / MODIS / VIIRS
+                  NASA · Landsat / MODIS / VIIRS / ECOSTRESS
                 </button>
               </div>
 
@@ -1327,7 +1329,7 @@ export default function SatelliteView({
   </div>
 ) : (
   <div className="mt-4 space-y-3">
-    <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-green-200/65">NASA GIBS public browse layers</p>
+    <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-green-200/65">NASA open satellite browse layers</p>
     <div className="grid grid-cols-2 gap-2">
       {NASA_GIBS_LAYERS.map((option) => {
         const active = nasaGibsLayer === option.id;
@@ -1339,7 +1341,7 @@ export default function SatelliteView({
         );
       })}
     </div>
-    <p className="rounded-lg border border-amber-300/15 bg-amber-400/5 p-3 text-[10px] leading-relaxed text-amber-100/75">NASA MODIS/VIIRS layers are coarse regional context (250 m–1 km). They are not suitable for diagnosing a small farm. For field-scale crop analysis, use Sentinel-2 and ground sensor readings.</p>
+    <p className="rounded-lg border border-amber-300/15 bg-amber-400/5 p-3 text-[10px] leading-relaxed text-amber-100/75">MODIS/VIIRS provide coarse regional context (250 m–1 km). ECOSTRESS is an irregular 70 m ISS thermal observation; it shows surface skin temperature, not air or leaf temperature. Clouds can obscure it, and the browse preview is not a calibrated farm temperature map. For field-scale crop analysis, use Sentinel-2 and ground sensor readings.</p>
   </div>
 )}
 
