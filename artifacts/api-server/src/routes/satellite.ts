@@ -3,7 +3,7 @@ import { Router, type Request } from "express";
 import { ai, isAIConfigured } from "@workspace/integrations-gemini-ai";
 import { getSatelliteEvalscript, isSatelliteLayer, type SatelliteLayer } from "../lib/satellite-indices";
 import { getSentinel1Evalscript, isSentinel1Layer, type Sentinel1Layer } from "../lib/satellite-sar";
-import { getNasaGibsLayer, isNasaGibsLayer, requestNasaGibsImage, type NasaGibsLayer } from "../lib/satellite-nasa";
+import { getNasaGibsBounds, getNasaGibsLayer, isNasaGibsLayer, requestNasaGibsImage, type NasaGibsLayer } from "../lib/satellite-nasa";
 import { isEcostressLayer, requestEcostressPreview } from "../lib/satellite-ecostress";
 import {
   AppEearsTaskSubmissionError,
@@ -160,6 +160,23 @@ function getBoundaryWeatherCentre(
   };
 }
 
+
+function getExpandedImageBounds(geometry: SatelliteGeometry, scale = 3, minimumSpan = 0.004): [number, number, number, number] {
+  const polygons = geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates;
+  const positions = polygons.flat(2);
+  const longitudes = positions.map((point) => point[0]);
+  const latitudes = positions.map((point) => point[1]);
+  const centerLongitude = (Math.min(...longitudes) + Math.max(...longitudes)) / 2;
+  const centerLatitude = (Math.min(...latitudes) + Math.max(...latitudes)) / 2;
+  const longitudeSpan = Math.max((Math.max(...longitudes) - Math.min(...longitudes)) * scale, minimumSpan);
+  const latitudeSpan = Math.max((Math.max(...latitudes) - Math.min(...latitudes)) * scale, minimumSpan);
+  return [Math.max(-180, centerLongitude - longitudeSpan / 2), Math.max(-85, centerLatitude - latitudeSpan / 2), Math.min(180, centerLongitude + longitudeSpan / 2), Math.min(85, centerLatitude + latitudeSpan / 2)];
+}
+function getImageBoundsGeometry(bounds: [number, number, number, number]): SatelliteGeometry {
+  const [west, south, east, north] = bounds;
+  return { type: "Polygon", coordinates: [[[west, south], [east, south], [east, north], [west, north], [west, south]]] };
+}
+
 function getImageDimensions(
   geometry: SatelliteGeometry,
 ): { width: number; height: number } {
@@ -241,12 +258,14 @@ async function requestSatelliteImage(
   to: string,
 ): Promise<Response> {
   const accessToken = await getAccessToken();
-  const { width, height } = getImageDimensions(geometry);
+  const imageBounds = getExpandedImageBounds(geometry);
+  const imageGeometry = getImageBoundsGeometry(imageBounds);
+  const { width, height } = getImageDimensions(imageGeometry);
   const requestBody = {
     input: {
       bounds: {
         properties: { crs: CRS84 },
-        geometry,
+        geometry: imageGeometry,
       },
       data: [
         {
@@ -303,12 +322,14 @@ async function requestSentinel1Image(
   to: string,
 ): Promise<Response> {
   const accessToken = await getAccessToken();
-  const { width, height } = getImageDimensions(geometry);
+  const imageBounds = getExpandedImageBounds(geometry);
+  const imageGeometry = getImageBoundsGeometry(imageBounds);
+  const { width, height } = getImageDimensions(imageGeometry);
   const requestBody = {
     input: {
       bounds: {
         properties: { crs: CRS84 },
-        geometry,
+        geometry: imageGeometry,
       },
       data: [
         {
@@ -1267,6 +1288,7 @@ router.post("/sentinel-1/preview", async (req, res) => {
     res.setHeader("Cache-Control", "private, max-age=300");
     res.setHeader("X-Satellite-Source", "Copernicus Sentinel-1 GRD");
     res.setHeader("X-Satellite-Layer", layer);
+    res.setHeader("X-Satellite-Bounds", getExpandedImageBounds(geometry).join(","));
     res.setHeader("X-Satellite-Date-Range", from + "/" + to);
     res.send(image);
   } catch (error) {
@@ -1361,6 +1383,8 @@ router.post("/nasa-gibs/preview", async (req, res) => {
     res.setHeader("Cache-Control", "private, max-age=300");
     res.setHeader("X-Satellite-Source", layer === "ecostress-iss-thermal" ? "NASA ECOSTRESS · ISS thermal" : "NASA GIBS · " + getNasaGibsLayer(layer).label);
     res.setHeader("X-Satellite-Layer", layer);
+    const nasaBounds = getNasaGibsBounds(geometry);
+    res.setHeader("X-Satellite-Bounds", [nasaBounds.minLongitude, nasaBounds.minLatitude, nasaBounds.maxLongitude, nasaBounds.maxLatitude].join(","));
     res.setHeader("X-Satellite-Date-Range", ecostressGranule?.acquisitionDate ?? nasaGibsImageDate ?? to);
     if (nasaGibsImageDate) {
       res.setHeader("X-Satellite-Requested-Date", to);
@@ -1478,6 +1502,7 @@ router.post("/preview", async (req, res) => {
     res.setHeader("Cache-Control", "private, max-age=300");
     res.setHeader("X-Satellite-Source", "Copernicus Sentinel-2 L2A");
     res.setHeader("X-Satellite-Layer", layer);
+    res.setHeader("X-Satellite-Bounds", getExpandedImageBounds(geometry).join(","));
     res.setHeader("X-Satellite-Date-Range", from + "/" + to);
     res.send(image);
   } catch (error) {
