@@ -155,7 +155,7 @@ const SATELLITE_AI_COPY: Record<
       "What should I check on the farm next?"
     ],
     reportPrompt: "Analyse every available Sentinel-2, Sentinel-1, NASA GIBS and ECOSTRESS image layer for this saved farm boundary. Compare the evidence and prepare one practical, cautious field report.",
-    reportReady: "Report generated from the selected satellite layer."
+    reportReady: "Combined report generated from all satellite layers that returned usable images."
   },
   hi: {
     title: "SENSOTECH Satellite AI se poochhein",
@@ -175,7 +175,7 @@ const SATELLITE_AI_COPY: Record<
       "Ab khet mein mujhe kya check karna chahiye?"
     ],
     reportPrompt: "Is saved farm boundary ke liye available Sentinel-2, Sentinel-1, NASA GIBS aur ECOSTRESS ki har image layer analyse karein. Sabka comparison karke practical aur safe field report banayein.",
-    reportReady: "Selected satellite layer se report ban gayi hai."
+    reportReady: "Jitni satellite layers ki usable images mili, un sabka combined report ban gaya hai."
   },
   mr: {
     title: "SENSOTECH Satellite AI ला विचारा",
@@ -195,7 +195,7 @@ const SATELLITE_AI_COPY: Record<
       "आता शेतात काय तपासावे?"
     ],
     reportPrompt: "या जतन केलेल्या शेतसीमेतील उपलब्ध Sentinel-2, Sentinel-1, NASA GIBS आणि ECOSTRESS च्या सर्व प्रतिमा तपासा. त्यांची तुलना करून व्यावहारिक आणि सुरक्षित अहवाल तयार करा.",
-    reportReady: "निवडलेल्या satellite layer वरून अहवाल तयार झाला."
+    reportReady: "उपलब्ध satellite layers च्या सर्व वापरण्यायोग्य प्रतिमांचा एकत्रित अहवाल तयार झाला."
   }
 };
 type ProviderStatus = "checking" | "connected" | "needs-credentials" | "unavailable";
