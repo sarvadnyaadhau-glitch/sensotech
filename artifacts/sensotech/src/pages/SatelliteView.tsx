@@ -681,6 +681,9 @@ export default function SatelliteView({
     setCoordinateText("");
     setFileName("");
     setBoundarySaved(false);
+    setImageryUrl(null);
+    setImageryBounds(null);
+    setImageryError(null);
 
     apiFetch("/api/satellite/boundaries/" + encodeURIComponent(farmId))
       .then(async (response) => {
@@ -1630,6 +1633,9 @@ export default function SatelliteView({
               {imageryUrl && (
                 <div className="mt-4 overflow-hidden rounded-xl border" style={{ borderColor: "rgba(74,222,128,0.28)" }}>
                   <div className="relative w-full bg-black">
+                    <div className="absolute left-3 top-3 z-10 rounded-full border border-red-300/40 bg-black/70 px-3 py-1.5 text-[10px] font-semibold text-red-100">
+                      - - - Your saved farm boundary
+                    </div>
                     <img
                       src={imageryUrl}
                       alt={`${satelliteMode === "sentinel-2" ? selectedLayer.label : satelliteMode === "sentinel-1" ? selectedSentinel1Layer.label : selectedNasaOpenLayer.label} satellite analysis of ${currentFarmName}`}
