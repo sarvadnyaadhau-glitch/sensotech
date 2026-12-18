@@ -90,6 +90,29 @@ type PocraSoilSource = {
   notice: string;
 };
 
+type CropsapPublicAdvisory = {
+  id: string;
+  advisoryDate: string;
+  crop: string;
+  pest: string;
+  incidenceStatus: string;
+  district: string;
+  taluka: string;
+  village: string;
+};
+type CropsapSource = {
+  available: boolean;
+  sourceUrl: string;
+  retrievedAt: string;
+  district?: { id: string; name: string };
+  crop?: { id: string; name: string };
+  totalAdvisories: number;
+  advisories: CropsapPublicAdvisory[];
+  promptContext: string;
+  notice: string;
+  staleRecordsExcluded: number;
+};
+
 type RecommendationCard = {
   status: "ready" | "check" | "hold";
   title: string;
@@ -140,10 +163,11 @@ export default function AIAdvisor({
   } | null>(null);
   const [planning, setPlanning] = useState(false);
   const [planError, setPlanError] = useState("");
-  const [planSources, setPlanSources] = useState<{ sensorFresh: boolean; weatherAvailable: boolean; satelliteAvailable: boolean; pdkvAdvisories?: PdkvAdvisorySource[]; pdkv2026Recommendations?: PdkvAgresco2026Source[]; mpkv2026Recommendations?: Mpkv2026Source[]; vnmkv2026VarietyReferences?: Vnmkv2026Source[]; pocraSoilContext?: PocraSoilSource } | null>(null);
+  const [planSources, setPlanSources] = useState<{ sensorFresh: boolean; weatherAvailable: boolean; satelliteAvailable: boolean; pdkvAdvisories?: PdkvAdvisorySource[]; pdkv2026Recommendations?: PdkvAgresco2026Source[]; mpkv2026Recommendations?: Mpkv2026Source[]; vnmkv2026VarietyReferences?: Vnmkv2026Source[]; pocraSoilContext?: PocraSoilSource; cropsapContext?: CropsapSource } | null>(null);
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState("");
   const [answerPocraSource, setAnswerPocraSource] = useState<PocraSoilSource | null>(null);
+  const [answerCropsapSource, setAnswerCropsapSource] = useState<CropsapSource | null>(null);
   const [error, setError] = useState("");
   const [asking, setAsking] = useState(false);
   const autoPlanKey = useRef("");
@@ -183,6 +207,7 @@ export default function AIAdvisor({
     setError("");
     setAnswer("");
     setAnswerPocraSource(null);
+    setAnswerCropsapSource(null);
     setQuestion(cleanQuestion);
 
     try {
@@ -219,7 +244,7 @@ export default function AIAdvisor({
       const payload = (await response.json().catch(() => ({}))) as {
         answer?: string;
         error?: string;
-        dataSources?: { pocraSoilContext?: PocraSoilSource };
+        dataSources?: { pocraSoilContext?: PocraSoilSource; cropsapContext?: CropsapSource };
       };
 
       if (!response.ok || !payload.answer) {
@@ -227,6 +252,7 @@ export default function AIAdvisor({
       }
       setAnswer(payload.answer);
       setAnswerPocraSource(payload.dataSources?.pocraSoilContext?.available ? payload.dataSources.pocraSoilContext : null);
+      setAnswerCropsapSource(payload.dataSources?.cropsapContext?.available ? payload.dataSources.cropsapContext : null);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "AI service is temporarily unavailable.");
     } finally {
@@ -532,6 +558,27 @@ export default function AIAdvisor({
               <p className="mt-1 text-[10px] text-amber-100/75">{answerPocraSource.notice}</p>
             </div>
           )}
+          {answerCropsapSource && (
+            <div className="mt-2 rounded-xl border border-amber-700/30 bg-amber-950/15 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[10px] font-bold uppercase tracking-wide text-amber-100">CROPSAP surveillance used</p>
+                <a href={answerCropsapSource.sourceUrl} target="_blank" rel="noreferrer" className="text-[10px] text-amber-200 underline">Official register</a>
+              </div>
+              <p className="mt-1 text-[11px] text-white/55">{answerCropsapSource.district?.name}{answerCropsapSource.crop ? " · " + answerCropsapSource.crop.name : ""} · {answerCropsapSource.totalAdvisories} matching records in source register</p>
+              <div className="mt-2 space-y-2">
+                {answerCropsapSource.advisories.slice(0, 4).map((item) => (
+                  <div key={item.id} className="rounded-lg border border-white/10 bg-black/20 p-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-xs font-semibold text-white">{item.crop} · {item.pest}</p>
+                      <span className="text-[10px] text-amber-100">{item.incidenceStatus}</span>
+                    </div>
+                    <p className="mt-1 text-[10px] text-white/55">{item.advisoryDate} · {item.taluka} · {item.village}</p>
+                  </div>
+                ))}
+              </div>
+              <p className="mt-2 text-[10px] leading-4 text-amber-100/75">{answerCropsapSource.notice}</p>
+            </div>
+          )}
         </section>
 
         <section className="rounded-2xl border border-green-800/50 bg-[#09170c] p-4">
@@ -685,6 +732,27 @@ export default function AIAdvisor({
                 <span className="rounded-full border border-white/10 px-2.5 py-1">Weather: {planSources.weatherAvailable ? "available" : "unavailable"}</span>
                 <span className="rounded-full border border-white/10 px-2.5 py-1">Satellite: {planSources.satelliteAvailable ? "saved analysis used" : "not available"}</span>
               </div>}
+              {planSources?.cropsapContext?.available && (
+                <div className="rounded-xl border border-amber-700/30 bg-amber-950/15 p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs font-semibold text-amber-100">CROPSAP pest surveillance</p>
+                    <a href={planSources.cropsapContext.sourceUrl} target="_blank" rel="noreferrer" className="text-[10px] text-amber-200 underline">Official register</a>
+                  </div>
+                  <p className="mt-1 text-[11px] text-white/55">{planSources.cropsapContext.district?.name}{planSources.cropsapContext.crop ? " · " + planSources.cropsapContext.crop.name : ""} · {planSources.cropsapContext.totalAdvisories} matching records</p>
+                  <div className="mt-2 space-y-2">
+                    {planSources.cropsapContext.advisories.slice(0, 4).map((item) => (
+                      <div key={item.id} className="rounded-lg border border-white/10 bg-black/20 p-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p className="text-xs font-semibold text-white">{item.crop} · {item.pest}</p>
+                          <span className="text-[10px] text-amber-100">{item.incidenceStatus}</span>
+                        </div>
+                        <p className="mt-1 text-[10px] text-white/55">{item.advisoryDate} · {item.taluka} · {item.village}</p>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="mt-2 text-[10px] leading-4 text-amber-100/75">{planSources.cropsapContext.notice}</p>
+                </div>
+              )}
               {planSources?.pocraSoilContext?.available && (
                 <div className="rounded-xl border border-cyan-700/30 bg-cyan-950/15 p-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
