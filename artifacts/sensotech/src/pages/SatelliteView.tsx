@@ -106,6 +106,19 @@ interface SatelliteAIMessage {
   content: string;
 }
 
+interface SatelliteReportImage {
+  id: string;
+  label: string;
+  source: string;
+  resolution: string;
+  meaning: string;
+  limitation: string;
+  observation: string;
+  mimeType: "image/png" | "image/jpeg";
+  data: string;
+  bounds: [number, number, number, number] | null;
+}
+
 const SATELLITE_AI_COPY: Record<
   Language,
   {
@@ -126,14 +139,14 @@ const SATELLITE_AI_COPY: Record<
 > = {
   en: {
     title: "Ask SENSOTECH Satellite AI",
-    subtitle: "Ask about crop growth, heat patterns and what to check next. Answers use the selected satellite image and explain its resolution limits.",
+    subtitle: "Create a combined report from all available satellite layers. Follow-up answers use the saved multi-layer analysis.",
     createReport: "Create field report",
     creatingReport: "Creating report…",
     reportTitle: "Satellite field report",
     downloadReport: "Download report",
     inputPlaceholder: "Ask about your field…",
     send: "Ask AI",
-    thinking: "Analysing satellite image…",
+    thinking: "Analysing all satellite layers…",
     saveBoundary: "Save this farm boundary to unlock Satellite AI.",
     prompts: [
       "Does any area show weaker crop growth?",
@@ -141,19 +154,19 @@ const SATELLITE_AI_COPY: Record<
       "Can this image confirm pest or disease?",
       "What should I check on the farm next?"
     ],
-    reportPrompt: "Prepare a field report from the selected satellite imagery. Summarise visible patterns, possible concerns, ground checks, and practical next steps.",
-    reportReady: "Report generated from the selected satellite layer."
+    reportPrompt: "Analyse every available Sentinel-2, Sentinel-1, NASA GIBS and ECOSTRESS image layer for this saved farm boundary. Compare the evidence and prepare one practical, cautious field report.",
+    reportReady: "Combined report generated from all satellite layers that returned usable images."
   },
   hi: {
     title: "SENSOTECH Satellite AI se poochhein",
-    subtitle: "Fasal ki growth, heat patterns aur agla practical step poochhein. Jawab selected satellite image aur uski resolution limits par based hoga.",
+    subtitle: "Sabhi available satellite layers se combined report banayein. Iske baad ke jawab isi multi-layer analysis par based honge.",
     createReport: "Field report banayein",
     creatingReport: "Report ban rahi hai…",
     reportTitle: "Satellite field report",
     downloadReport: "Report download karein",
     inputPlaceholder: "Apne khet ke baare mein poochhein…",
     send: "AI se poochhein",
-    thinking: "Satellite image analyse ho rahi hai…",
+    thinking: "Sabhi satellite layers analyse ho rahi hain…",
     saveBoundary: "Satellite AI use karne ke liye pehle farm boundary save karein.",
     prompts: [
       "Khet ke kis hissa mein fasal ki growth kam dikh rahi hai?",
@@ -161,19 +174,19 @@ const SATELLITE_AI_COPY: Record<
       "Kya is image se pest ya disease confirm ho sakta hai?",
       "Ab khet mein mujhe kya check karna chahiye?"
     ],
-    reportPrompt: "Selected satellite image ke basis par ek field report banayein. Visible patterns, possible concerns, ground checks aur practical next steps batayein.",
-    reportReady: "Selected satellite layer se report ban gayi hai."
+    reportPrompt: "Is saved farm boundary ke liye available Sentinel-2, Sentinel-1, NASA GIBS aur ECOSTRESS ki har image layer analyse karein. Sabka comparison karke practical aur safe field report banayein.",
+    reportReady: "Jitni satellite layers ki usable images mili, un sabka combined report ban gaya hai."
   },
   mr: {
     title: "SENSOTECH Satellite AI ला विचारा",
-    subtitle: "पिकांची वाढ, उष्णतेचे नमुने आणि पुढील कृती विचारा. उत्तर निवडलेल्या satellite प्रतिमेच्या resolution मर्यादांसह असेल.",
+    subtitle: "उपलब्ध सर्व satellite layers मधून एकत्रित अहवाल तयार करा. पुढील उत्तरे याच बहुस्तरीय विश्लेषणावर आधारित असतील.",
     createReport: "शेताचा अहवाल तयार करा",
     creatingReport: "अहवाल तयार होत आहे…",
     reportTitle: "Satellite शेत अहवाल",
     downloadReport: "अहवाल डाउनलोड करा",
     inputPlaceholder: "तुमच्या शेताबद्दल विचारा…",
     send: "AI ला विचारा",
-    thinking: "Satellite प्रतिमेचे विश्लेषण सुरू आहे…",
+    thinking: "सर्व satellite layers चे विश्लेषण सुरू आहे…",
     saveBoundary: "Satellite AI वापरण्यासाठी आधी शेताची सीमा सेव्ह करा.",
     prompts: [
       "शेताच्या कोणत्या भागात पिकांची वाढ कमी दिसते?",
@@ -181,8 +194,8 @@ const SATELLITE_AI_COPY: Record<
       "या प्रतिमेतून कीड किंवा रोग निश्चित होतो का?",
       "आता शेतात काय तपासावे?"
     ],
-    reportPrompt: "निवडलेल्या satellite प्रतिमेवर आधारित शेताचा अहवाल तयार करा. दिसणारे नमुने, संभाव्य समस्या, प्रत्यक्ष तपासण्या आणि पुढील कृती सांगा.",
-    reportReady: "निवडलेल्या satellite layer वरून अहवाल तयार झाला."
+    reportPrompt: "या जतन केलेल्या शेतसीमेतील उपलब्ध Sentinel-2, Sentinel-1, NASA GIBS आणि ECOSTRESS च्या सर्व प्रतिमा तपासा. त्यांची तुलना करून व्यावहारिक आणि सुरक्षित अहवाल तयार करा.",
+    reportReady: "उपलब्ध satellite layers च्या सर्व वापरण्यायोग्य प्रतिमांचा एकत्रित अहवाल तयार झाला."
   }
 };
 type ProviderStatus = "checking" | "connected" | "needs-credentials" | "unavailable";
@@ -203,6 +216,16 @@ interface SavedBoundaryResponse {
 }
 
 const MAX_BOUNDARY_POINTS = 200;
+
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;",
+  })[character] ?? character);
+}
 
 function localDateValue(date: Date): string {
   const year = date.getFullYear();
@@ -661,6 +684,13 @@ export default function SatelliteView({
   const [isCreatingSatelliteReport, setIsCreatingSatelliteReport] = useState(false);
   const [satelliteAIError, setSatelliteAIError] = useState<string | null>(null);
   const [satelliteReport, setSatelliteReport] = useState<string | null>(null);
+  const [satelliteReportImages, setSatelliteReportImages] = useState<SatelliteReportImage[]>([]);
+  const [satelliteReportUnavailableLayers, setSatelliteReportUnavailableLayers] = useState<string[]>([]);
+  const [satelliteReportRequestedCount, setSatelliteReportRequestedCount] = useState(0);
+  const [satelliteReportGeneratedAt, setSatelliteReportGeneratedAt] = useState<string | null>(null);
+  const [satelliteReportFrom, setSatelliteReportFrom] = useState<string | null>(null);
+  const [satelliteReportTo, setSatelliteReportTo] = useState<string | null>(null);
+  const [satelliteReportContextSaved, setSatelliteReportContextSaved] = useState(false);
   const [farmWeather, setFarmWeather] = useState<OpenMeteoForecast | null>(null);
   const [weatherLoading, setWeatherLoading] = useState(false);
   const [weatherError, setWeatherError] = useState<string | null>(null);
@@ -684,6 +714,16 @@ export default function SatelliteView({
     setImageryUrl(null);
     setImageryBounds(null);
     setImageryError(null);
+    setSatelliteReport(null);
+    setSatelliteReportImages([]);
+    setSatelliteReportUnavailableLayers([]);
+    setSatelliteReportRequestedCount(0);
+    setSatelliteReportGeneratedAt(null);
+    setSatelliteReportFrom(null);
+    setSatelliteReportTo(null);
+    setSatelliteReportContextSaved(false);
+    setSatelliteAIMessages([]);
+    setSatelliteAIError(null);
 
     apiFetch("/api/satellite/boundaries/" + encodeURIComponent(farmId))
       .then(async (response) => {
@@ -1055,7 +1095,15 @@ export default function SatelliteView({
       setSatelliteAIMessages((current) => [...current, { role: "user", content: question }]);
       setSatelliteAIQuestion("");
     } else {
+      setSatelliteAIMessages([]);
       setSatelliteReport(null);
+      setSatelliteReportImages([]);
+      setSatelliteReportUnavailableLayers([]);
+      setSatelliteReportRequestedCount(0);
+      setSatelliteReportGeneratedAt(null);
+      setSatelliteReportFrom(null);
+      setSatelliteReportTo(null);
+      setSatelliteReportContextSaved(false);
     }
     setSatelliteAIError(null);
     if (intent === "report") setIsCreatingSatelliteReport(true);
@@ -1076,11 +1124,21 @@ export default function SatelliteView({
           from: dateFrom,
           to: dateTo,
           history,
+          reportContext: intent === "chat" ? satelliteReport : undefined,
+          reportGeneratedAt: intent === "chat" ? satelliteReportGeneratedAt : undefined,
+          reportImageCount: intent === "chat" ? satelliteReportImages.length : undefined,
         }),
       });
       const payload = (await response.json().catch(() => ({}))) as {
         answer?: string;
         error?: string;
+        images?: SatelliteReportImage[];
+        unavailableLayers?: string[];
+        requestedImageCount?: number;
+        generatedAt?: string;
+        advisorContextSaved?: boolean;
+        from?: string;
+        to?: string;
       };
       if (!response.ok || !payload.answer) {
         throw new Error(payload.error || "Satellite AI could not answer right now.");
@@ -1088,6 +1146,17 @@ export default function SatelliteView({
 
       if (intent === "report") {
         setSatelliteReport(payload.answer);
+        setSatelliteReportImages(Array.isArray(payload.images) ? payload.images : []);
+        setSatelliteReportUnavailableLayers(
+          Array.isArray(payload.unavailableLayers) ? payload.unavailableLayers : [],
+        );
+        setSatelliteReportRequestedCount(
+          Number.isFinite(payload.requestedImageCount) ? Number(payload.requestedImageCount) : 45,
+        );
+        setSatelliteReportGeneratedAt(payload.generatedAt || new Date().toISOString());
+        setSatelliteReportFrom(payload.from || dateFrom);
+        setSatelliteReportTo(payload.to || dateTo);
+        setSatelliteReportContextSaved(payload.advisorContextSaved === true);
       } else {
         setSatelliteAIMessages((current) => [
           ...current,
@@ -1106,24 +1175,67 @@ export default function SatelliteView({
 
   const handleDownloadSatelliteReport = () => {
     if (!satelliteReport) return;
-    const reportText = [
-      "SENSOTECH — " + currentFarmName,
-      "Satellite field report",
-      "Source: " + (satelliteMode === "sentinel-1" ? "Sentinel-1 GRD" : satelliteMode === "nasa-gibs" ? (nasaOpenLayer === "ecostress-iss-thermal" ? "NASA ECOSTRESS (ISS thermal)" : "NASA GIBS") : "Sentinel-2 L2A"),
-      "Layer: " + (satelliteMode === "sentinel-1" ? selectedSentinel1Layer.label : satelliteMode === "nasa-gibs" ? selectedNasaOpenLayer.label : selectedLayer.label),
-      ...(satelliteMode === "nasa-gibs" ? [nasaOpenLayer === "ecostress-iss-thermal" ? imageryRange : "Requested observation date: " + dateTo + " (NASA GIBS may snap to the nearest available acquisition)."] : ["Date window: " + dateFrom + " to " + dateTo]),
-      "",
-      satelliteReport,
-      "",
-      "Note: Satellite observations are field-scale indicators and must be checked on the ground.",
-      ...(satelliteMode === "nasa-gibs" && nasaOpenLayer === "ecostress-iss-thermal" ? ["Acknowledgement: ECOSTRESS data courtesy of NASA/JPL and LP DAAC."] : satelliteMode === "nasa-gibs" ? ["Acknowledgement: We acknowledge the use of imagery provided by services from NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS)."] : [])
-    ].join("\n");
-    const blob = new Blob([reportText], { type: "text/plain;charset=utf-8" });
+    const imageSections = satelliteReportImages.map((image, index) => {
+      const overlayPoints = geometry && image.bounds
+        ? getBoundaryOverlayPoints(geometry, image.bounds)
+        : [];
+      const overlay = overlayPoints.length
+        ? `<svg viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-label="Saved farm boundary" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;">${overlayPoints.map((points) => `<polygon points="${points}" fill="rgba(248,45,65,0.10)" stroke="#ff334f" stroke-width="4" stroke-dasharray="12 8" stroke-linejoin="round"/>`).join("")}</svg>`
+        : "";
+      return `
+        <figure class="evidence">
+          <figcaption><strong>${index + 1}. ${escapeHtml(image.label)}</strong><br/>
+            <span>${escapeHtml(image.source)} · ${escapeHtml(image.resolution)} · ${escapeHtml(image.observation)}</span>
+            <p>${escapeHtml(image.meaning)}<br/><em>${escapeHtml(image.limitation)}</em></p>
+          </figcaption>
+          <div class="image-wrap"><img src="data:${image.mimeType};base64,${image.data}" alt="${escapeHtml(image.label)}"/>${overlay}</div>
+        </figure>`;
+    }).join("");
+    const dateLabel = "Observation window: " + (satelliteReportFrom || dateFrom) + " to " + (satelliteReportTo || dateTo);
+    const unavailable = satelliteReportUnavailableLayers.length
+      ? `<p class="muted">Unavailable layers not analysed: ${escapeHtml(satelliteReportUnavailableLayers.join(", "))}</p>`
+      : "";
+    const html = `<!doctype html>
+<html lang="${lang}">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>SENSOTECH — ${escapeHtml(currentFarmName)} satellite field report</title>
+<style>
+  body{font-family:Arial,sans-serif;color:#17231b;max-width:1100px;margin:0 auto;padding:32px;line-height:1.55}
+  h1,h2{color:#14532d} h1{margin-bottom:4px} .meta,.muted{color:#52645a;font-size:13px}
+  .report-text{white-space:pre-wrap;border-top:1px solid #d8e2da;padding-top:20px}
+  .evidence-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:18px}
+  .evidence{margin:0;border:1px solid #d8e2da;border-radius:10px;overflow:hidden;break-inside:avoid}
+  .evidence figcaption{padding:12px;font-size:12px}.evidence figcaption span{color:#52645a}
+  .evidence figcaption p{margin:8px 0 0}.evidence figcaption em{color:#6b5540}
+  .image-wrap{position:relative;background:#111}.image-wrap img{display:block;width:100%;height:auto}
+  @media(max-width:700px){body{padding:16px}.evidence-grid{grid-template-columns:1fr}}
+  @media print{body{max-width:none;padding:12mm}.evidence-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.evidence{break-inside:avoid}}
+</style>
+</head>
+<body>
+  <h1>SENSOTECH — ${escapeHtml(currentFarmName)}</h1>
+  <h2>Multi-layer satellite field report</h2>
+  <p class="meta">${escapeHtml(dateLabel)} · ${satelliteReportImages.length}/${satelliteReportRequestedCount || 45} images included · Generated: ${escapeHtml(satelliteReportGeneratedAt || "")}</p>
+  <section class="report-text">${escapeHtml(satelliteReport)}</section>
+  <section>
+    <h2>Satellite image evidence</h2>
+    <p class="muted">Every image successfully retrieved for this report is shown below. Red dashed outline marks the saved farm boundary when the source image has matching geographic bounds. Coarse regional images must not be treated as field-level measurements.</p>
+    ${unavailable}
+    <div class="evidence-grid">${imageSections}</div>
+  </section>
+  <p class="muted">Satellite imagery is field-scale evidence only. Verify concerns through field scouting, soil testing and calibrated sensor readings. No single image confirms pest, disease, nutrient deficiency or an exact irrigation/fertilizer requirement.</p>
+</body>
+</html>`;
+    const blob = new Blob([html], { type: "text/html;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
     anchor.href = url;
-    anchor.download = "SENSOTECH-" + farmId + "-satellite-report.txt";
+    anchor.download = "SENSOTECH-" + farmId + "-multi-layer-satellite-report.html";
+    document.body.appendChild(anchor);
     anchor.click();
+    anchor.remove();
     URL.revokeObjectURL(url);
   };
 
@@ -2051,9 +2163,65 @@ export default function SatelliteView({
                   </button>
                 </div>
                 <p className="mb-3 text-[10px] text-white/40">
-                  {SATELLITE_AI_COPY[lang].reportReady} · {satelliteMode === "sentinel-1" ? selectedSentinel1Layer.label : satelliteMode === "nasa-gibs" ? selectedNasaOpenLayer.label : selectedLayer.label} · {satelliteMode === "nasa-gibs" ? (nasaOpenLayer === "ecostress-iss-thermal" ? imageryRange : dateTo + " (requested)") : dateFrom + " – " + dateTo}
+                  {SATELLITE_AI_COPY[lang].reportReady} · {satelliteReportImages.length}/{satelliteReportRequestedCount || 45} satellite images included · {satelliteReportFrom || dateFrom} – {satelliteReportTo || dateTo}
                 </p>
                 <div className="whitespace-pre-wrap text-sm leading-relaxed text-white/85">{satelliteReport}</div>
+
+                {satelliteReportImages.length > 0 && (
+                  <div className="mt-6 border-t pt-4" style={{ borderColor: "rgba(255,255,255,0.10)" }}>
+                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                      <h4 className="text-xs font-black text-green-100">
+                        Satellite image evidence · {satelliteReportImages.length} layers
+                      </h4>
+                      <span className="text-[10px] text-white/40">
+                        All retrieved images are attached below the analysis
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                      {satelliteReportImages.map((image, index) => (
+                        <figure key={image.id} className="overflow-hidden rounded-xl border" style={{ borderColor: "rgba(255,255,255,0.10)", background: "rgba(0,0,0,0.24)" }}>
+                          <div className="relative bg-black">
+                            <img
+                              src={"data:" + image.mimeType + ";base64," + image.data}
+                              alt={image.label + " satellite layer"}
+                              loading="lazy"
+                              decoding="async"
+                              className="block h-auto w-full"
+                            />
+                            {geometry && image.bounds && (
+                              <svg viewBox="0 0 1000 1000" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 h-full w-full" role="img" aria-label={"Saved farm boundary on " + image.label}>
+                                {getBoundaryOverlayPoints(geometry, image.bounds).map((points, pointIndex) => (
+                                  <polygon key={pointIndex} points={points} fill="rgba(248, 45, 65, 0.10)" stroke="#ff334f" strokeWidth="4" strokeDasharray="12 8" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+                                ))}
+                              </svg>
+                            )}
+                          </div>
+                          <figcaption className="p-3">
+                            <p className="text-xs font-bold text-green-100">{index + 1}. {image.label}</p>
+                            <p className="mt-1 text-[10px] text-white/50">{image.source} · {image.resolution}</p>
+                            <p className="mt-1 text-[10px] text-white/40">{image.observation}</p>
+                            <p className="mt-2 text-[10px] leading-relaxed text-white/65">{image.meaning}</p>
+                            <p className="mt-1 text-[10px] leading-relaxed text-amber-100/50">{image.limitation}</p>
+                            {!image.bounds && (
+                              <p className="mt-2 text-[9px] text-amber-100/55">Tile browse preview — exact farm-boundary overlay is not available for this image.</p>
+                            )}
+                          </figcaption>
+                        </figure>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {satelliteReportUnavailableLayers.length > 0 && (
+                  <p className="mt-4 rounded-lg border p-3 text-[10px] leading-relaxed text-amber-100/70" style={{ borderColor: "rgba(251,191,36,0.16)", background: "rgba(251,191,36,0.04)" }}>
+                    {satelliteReportUnavailableLayers.length} layers could not return a usable image for this date/area and were not sent to AI: {satelliteReportUnavailableLayers.join(", ")}.
+                  </p>
+                )}
+                {!satelliteReportContextSaved && (
+                  <p className="mt-3 text-[10px] text-amber-100/65">
+                    This report is available in the current session, but it could not be saved for future Farm Advisor sessions. Follow-up questions in this session still use this report.
+                  </p>
+                )}
               </div>
             )}
 
