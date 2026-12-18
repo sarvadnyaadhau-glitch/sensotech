@@ -1518,7 +1518,7 @@ export default function SatelliteView({
         );
       })}
     </div>
-    <p className="rounded-lg border border-amber-300/15 bg-amber-400/5 p-3 text-[10px] leading-relaxed text-amber-100/75">SENSOTECH checks NASA GIBS date availability for the selected layer and automatically requests its newest published date on or before the date above. The date shown with the image is the actual NASA date used. Local coverage can still vary because of clouds or missing scenes. MODIS/VIIRS provide coarse regional context (250 m–1 km). ECOSTRESS automatically selects the newest matching local observation within its 60-day search window; it shows surface skin temperature, not air or leaf temperature. For field-scale crop analysis, use Sentinel-2 and ground sensor readings.</p>
+    <p className="rounded-lg border border-amber-300/15 bg-amber-400/5 p-3 text-[10px] leading-relaxed text-amber-100/75">SENSOTECH checks NASA GIBS dates for the selected layer, then tests up to 12 recent published dates for usable pixels around this farm. It displays the actual date of the first usable image. If all recent dates are blank or cloud-obscured, it reports that instead of showing a black image. MODIS/VIIRS provide coarse regional context (250 m–1 km). ECOSTRESS automatically selects the newest matching local observation within its 60-day search window; it shows surface skin temperature, not air or leaf temperature. For field-scale crop analysis, use Sentinel-2 and ground sensor readings.</p>
   </div>
 )}
 
