@@ -2152,9 +2152,65 @@ export default function SatelliteView({
                   </button>
                 </div>
                 <p className="mb-3 text-[10px] text-white/40">
-                  {SATELLITE_AI_COPY[lang].reportReady} · {satelliteMode === "sentinel-1" ? selectedSentinel1Layer.label : satelliteMode === "nasa-gibs" ? selectedNasaOpenLayer.label : selectedLayer.label} · {satelliteMode === "nasa-gibs" ? (nasaOpenLayer === "ecostress-iss-thermal" ? imageryRange : dateTo + " (requested)") : dateFrom + " – " + dateTo}
+                  {SATELLITE_AI_COPY[lang].reportReady} · {satelliteReportImages.length}/{satelliteReportRequestedCount || 45} satellite images included · {dateFrom} – {dateTo}
                 </p>
                 <div className="whitespace-pre-wrap text-sm leading-relaxed text-white/85">{satelliteReport}</div>
+
+                {satelliteReportImages.length > 0 && (
+                  <div className="mt-6 border-t pt-4" style={{ borderColor: "rgba(255,255,255,0.10)" }}>
+                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                      <h4 className="text-xs font-black text-green-100">
+                        Satellite image evidence · {satelliteReportImages.length} layers
+                      </h4>
+                      <span className="text-[10px] text-white/40">
+                        All retrieved images are attached below the analysis
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                      {satelliteReportImages.map((image, index) => (
+                        <figure key={image.id} className="overflow-hidden rounded-xl border" style={{ borderColor: "rgba(255,255,255,0.10)", background: "rgba(0,0,0,0.24)" }}>
+                          <div className="relative bg-black">
+                            <img
+                              src={"data:" + image.mimeType + ";base64," + image.data}
+                              alt={image.label + " satellite layer"}
+                              loading="lazy"
+                              decoding="async"
+                              className="block h-auto w-full"
+                            />
+                            {geometry && image.bounds && (
+                              <svg viewBox="0 0 1000 1000" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 h-full w-full" role="img" aria-label={"Saved farm boundary on " + image.label}>
+                                {getBoundaryOverlayPoints(geometry, image.bounds).map((points, pointIndex) => (
+                                  <polygon key={pointIndex} points={points} fill="rgba(248, 45, 65, 0.10)" stroke="#ff334f" strokeWidth="4" strokeDasharray="12 8" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+                                ))}
+                              </svg>
+                            )}
+                          </div>
+                          <figcaption className="p-3">
+                            <p className="text-xs font-bold text-green-100">{index + 1}. {image.label}</p>
+                            <p className="mt-1 text-[10px] text-white/50">{image.source} · {image.resolution}</p>
+                            <p className="mt-1 text-[10px] text-white/40">{image.observation}</p>
+                            <p className="mt-2 text-[10px] leading-relaxed text-white/65">{image.meaning}</p>
+                            <p className="mt-1 text-[10px] leading-relaxed text-amber-100/50">{image.limitation}</p>
+                            {!image.bounds && (
+                              <p className="mt-2 text-[9px] text-amber-100/55">Tile browse preview — exact farm-boundary overlay is not available for this image.</p>
+                            )}
+                          </figcaption>
+                        </figure>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {satelliteReportUnavailableLayers.length > 0 && (
+                  <p className="mt-4 rounded-lg border p-3 text-[10px] leading-relaxed text-amber-100/70" style={{ borderColor: "rgba(251,191,36,0.16)", background: "rgba(251,191,36,0.04)" }}>
+                    {satelliteReportUnavailableLayers.length} layers could not return a usable image for this date/area and were not sent to AI: {satelliteReportUnavailableLayers.join(", ")}.
+                  </p>
+                )}
+                {!satelliteReportContextSaved && (
+                  <p className="mt-3 text-[10px] text-amber-100/65">
+                    This report is available in the current session, but it could not be saved for future Farm Advisor sessions. Follow-up questions in this session still use this report.
+                  </p>
+                )}
               </div>
             )}
 
