@@ -88,6 +88,9 @@ jobs:
       - name: Test PDKV AGRESCO 2026 recommendation matching and safety
         run: node --experimental-strip-types --test artifacts/api-server/src/lib/agronomy/pdkv-agresco-2026.test.mjs
 
+      - name: Test MPKV Rahuri 2026 recommendation matching and safety
+        run: node --experimental-strip-types --test artifacts/api-server/src/lib/agronomy/mpkv-rahuri-2026.test.mjs
+
       - name: Test shared Open-Meteo forecast integration
         run: node --experimental-strip-types --test artifacts/api-server/src/lib/open-meteo.test.mjs
 
