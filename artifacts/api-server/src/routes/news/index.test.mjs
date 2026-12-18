@@ -1,13 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { parseFeed, uniqueAndSort } from "./index.ts";
+import { classifyNewsContent, parseFeed, uniqueAndSort } from "./index.ts";
 
 const feed = {
   source: "DD Kisan",
-  category: "Government Farmer News",
   url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCnDfmcUyhgJp6xC1LmBLfUg",
-  agricultureOnly: false,
 };
 
 const videoId = "Abcdef12345";
@@ -52,7 +50,7 @@ test("parses a valid YouTube Atom entry into a clickable video card", () => {
   assert.equal(item.id, videoId);
   assert.equal(item.title, "Farmers learn smart irrigation techniques");
   assert.equal(item.source, "DD Kisan");
-  assert.equal(item.category, "Government Farmer News");
+  assert.equal(item.category, "Farmer Recommendations");
   assert.equal(item.url, `https://www.youtube.com/watch?v=${videoId}`);
   assert.equal(item.thumbnailUrl, thumbnailUrl);
   assert.equal(item.summary, "A practical agriculture update for Indian farmers.");
@@ -144,7 +142,7 @@ test("uses a safe YouTube thumbnail fallback for an untrusted image URL", () => 
 });
 
 test("filters PIB-style government videos to agriculture-related topics", () => {
-  const governmentFeed = { ...feed, source: "PIB India", agricultureOnly: true };
+  const governmentFeed = { ...feed, source: "PIB India" };
   const agriculture = atomEntry({
     title: "किसानों के लिए नई सिंचाई योजना",
   });
@@ -159,4 +157,46 @@ test("filters PIB-style government videos to agriculture-related topics", () => 
 
   assert.equal(items.length, 1);
   assert.match(items[0].title, /किसानों/);
+  assert.equal(items[0].category, "Government Schemes");
+});
+
+
+test("classifies government benefit updates as Government Schemes", () => {
+  assert.equal(
+    classifyNewsContent(
+      "PM-KISAN e-KYC and installment update for farmers",
+      "Eligibility and registration details for beneficiaries.",
+    ),
+    "Government Schemes",
+  );
+});
+
+test("classifies actionable crop guidance as Farmer Recommendations", () => {
+  assert.equal(
+    classifyNewsContent(
+      "Cotton crop pest control and fertilizer recommendation",
+      "Practical irrigation and crop management tips for farmers.",
+    ),
+    "Farmer Recommendations",
+  );
+});
+
+test("rejects podcasts and interviews even when they mention agriculture", () => {
+  assert.equal(
+    classifyNewsContent(
+      "Cotton farming podcast with farmer discussion",
+      "An interview episode about crop prices and agriculture.",
+    ),
+    null,
+  );
+});
+
+test("rejects general news without a clear farmer or agriculture connection", () => {
+  assert.equal(
+    classifyNewsContent(
+      "National science and technology awards announced",
+      "A general public information update.",
+    ),
+    null,
+  );
 });
