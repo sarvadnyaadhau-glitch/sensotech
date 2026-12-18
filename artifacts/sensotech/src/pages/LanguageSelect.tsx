@@ -24,7 +24,7 @@ export default function LanguageSelect({ onSelect }: LanguageSelectProps) {
 
   return (
     <div
-      className="relative min-h-screen flex flex-col items-center justify-center px-4 py-10"
+      className="sens-onboarding-screen sens-language-select relative min-h-screen flex flex-col items-center justify-center px-4 py-10"
       style={{
         backgroundImage: `url('https://images.unsplash.com/photo-1464226184884-fa280b87c399?w=1920&q=80')`,
         backgroundSize: "cover",
