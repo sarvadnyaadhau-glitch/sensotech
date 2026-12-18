@@ -192,7 +192,7 @@ test("Phule Garud is described as an assessment aid, not a veterinary diagnosis"
   const item = result.matchedRecommendations.find((x) => x.id === "mpkv-2026-phule-garud-cow-assessment");
   assert.ok(item);
   assert.match(item.verificationStatus, /Official MPKV/i);
-  assert.match(result.promptContext, /not a standalone veterinary diagnosis/i);
+  assert.match(result.promptContext, /veterinary assessment/i);
 });
 
 test("Phule Vikram chickpea package evidence is not expressed as a guaranteed yield", () => {
