@@ -972,8 +972,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
           backgroundImage: `url('https://images.unsplash.com/photo-1464226184884-fa280b87c399?w=1920&q=80')`,
           backgroundSize: "cover",
           backgroundPosition: "center",
-          backgroundAttachment: "fixed",
-        }}
+                  }}
       >
         <div
           className="absolute inset-0"
@@ -1024,23 +1023,22 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
 
   return (
     <div
-      className="relative min-h-screen flex flex-col"
+      className="sens-app-screen sens-app-voice relative min-h-screen flex flex-col"
       style={{
         backgroundImage: `url('https://images.unsplash.com/photo-1464226184884-fa280b87c399?w=1920&q=80')`,
         backgroundSize: "cover",
         backgroundPosition: "center",
-        backgroundAttachment: "fixed",
-      }}
+              }}
     >
       <div
         className="absolute inset-0"
         style={{ background: "rgba(0,6,0,0.84)" }}
       />
 
-      <div className="relative z-10 flex flex-col min-h-screen">
+      <div className="sens-app-inner relative z-10 flex flex-col min-h-screen">
         {/* ── Header ── */}
         <div
-          className="flex items-center gap-3 px-4 py-4 flex-shrink-0"
+          className="sens-app-header flex items-center gap-3 px-4 py-4 flex-shrink-0"
           style={{ borderBottom: "1px solid rgba(74,222,128,0.13)" }}
         >
           <AppSidebar currentFarmName={currentFarmName} onNavigate={onMenuNavigate} />
@@ -1240,7 +1238,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
 
         {/* ── Chat area ── */}
         <div
-          className="flex-1 overflow-y-auto px-4 pt-4 pb-2"
+          className="sens-voice-chat flex-1 overflow-y-auto px-4 pt-4 pb-2"
           onClick={() => setShowLangDropdown(false)}
         >
           {messages.length === 0 ? (
@@ -1424,7 +1422,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
 
         {/* ── Input bar ── */}
         <div
-          className="flex-shrink-0 px-4 pt-3 pb-5"
+          className="sens-voice-input-bar flex-shrink-0 px-4 pt-3 pb-5"
           style={{
             borderTop: "1px solid rgba(74,222,128,0.1)",
             background: "rgba(0,4,0,0.94)",
