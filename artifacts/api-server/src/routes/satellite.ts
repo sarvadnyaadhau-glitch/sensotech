@@ -1331,13 +1331,199 @@ router.post("/ask", async (req, res) => {
       return;
     }
 
+    // No saved multi-layer report exists for this farm yet. Preserve the
+    // selected-layer chat experience as a fallback, while keeping report
+    // creation exclusively in the multi-layer branch above.
+    let ecostressAcquisitionDate: string | null = null;
+    let nasaGibsImageDate: string | null = null;
+    let imageResponse: Response;
+    if (satelliteMode === "nasa-gibs" && isEcostressLayer(layer)) {
+      const ecostressResult = await requestEcostressPreview(savedBoundary.geometry, to);
+      imageResponse = ecostressResult.response;
+      ecostressAcquisitionDate = ecostressResult.granule.acquisitionDate;
+    } else if (satelliteMode === "sentinel-1") {
+      imageResponse = await requestSentinel1Image(
+        savedBoundary.geometry,
+        layer as Sentinel1Layer,
+        from,
+        to,
+      );
+    } else if (satelliteMode === "nasa-gibs") {
+      const nasaResult = await requestNasaGibsImage(
+        savedBoundary.geometry,
+        layer as NasaGibsLayer,
+        to,
+      );
+      imageResponse = nasaResult.response;
+      nasaGibsImageDate = nasaResult.imageDate;
+    } else {
+      imageResponse = await requestSatelliteImage(
+        savedBoundary.geometry,
+        layer as SatelliteLayer,
+        from,
+        to,
+      );
+    }
+
+    if (!imageResponse.ok) {
+      const providerMessage = await imageResponse.text().catch(() => "");
+      req.log.warn(
+        {
+          providerStatus: imageResponse.status,
+          providerMessage: providerMessage.slice(0, 350),
+          farmId,
+          satelliteMode,
+          layer,
+          from,
+          to,
+        },
+        "Satellite AI imagery request failed",
+      );
+      res.status(imageResponse.status === 429 ? 429 : 502).json({
+        error:
+          imageResponse.status === 429
+            ? "Satellite provider rate limit reached. Please retry in a moment."
+            : "A usable satellite image was not available for this date range. Try a wider range or another layer.",
+      });
+      return;
+    }
+
+    const contentType = (imageResponse.headers.get("content-type") || "").toLowerCase();
+    const mimeType = contentType.includes("image/png")
+      ? "image/png"
+      : contentType.includes("image/jpeg")
+        ? "image/jpeg"
+        : null;
+    if (!mimeType) {
+      res.status(502).json({ error: "Satellite provider returned an unexpected image format." });
+      return;
+    }
+    const imageBytes = Buffer.from(await imageResponse.arrayBuffer());
+    if (!imageBytes.length || imageBytes.length > MAX_IMAGE_BYTES) {
+      res.status(502).json({ error: "Satellite image was empty or exceeded the processing limit." });
+      return;
+    }
+
+    const languageNames: Record<string, string> = {
+      en: "English",
+      hi: "Hindi",
+      mr: "Marathi",
+    };
+    const answerLanguage = languageNames[language] || "English";
+    const isEcostress = satelliteMode === "nasa-gibs" && layer === "ecostress-iss-thermal";
+    const nasaLayer =
+      satelliteMode === "nasa-gibs" && !isEcostress
+        ? getNasaGibsLayer(layer as NasaGibsLayer)
+        : null;
+    const dateDescription = isEcostress
+      ? "ECOSTRESS acquisition date: " +
+        (ecostressAcquisitionDate ?? to) +
+        ". The requested date was " +
+        to +
+        "; the latest matching observation within the previous 60 days was selected."
+      : satelliteMode === "nasa-gibs"
+        ? "User selected an upper date limit of " +
+          to +
+          ". NASA GIBS latest available catalogue date used for this image: " +
+          (nasaGibsImageDate ?? to) +
+          "."
+        : "Date window: " + from + " to " + to + ".";
+    const sourceName =
+      satelliteMode === "sentinel-1"
+        ? "Copernicus Sentinel-1 GRD radar"
+        : isEcostress
+          ? "NASA ECOSTRESS · ISS thermal infrared"
+          : satelliteMode === "nasa-gibs"
+            ? "NASA GIBS · " + nasaLayer!.label
+            : "Copernicus Sentinel-2 L2A optical";
+    const farmWeatherContext = await weatherContextPromise;
+    const layerContext =
+      satelliteMode === "sentinel-1"
+        ? "Layer: " +
+          String(layer) +
+          ". The rendered pixels represent a radar backscatter visualisation (VV/VH), not a photograph."
+        : isEcostress
+          ? "Layer: NASA ECOSTRESS L2T LSTE Collection 3. Native resolution: 70 m. This is an irregular ISS land-surface skin-temperature browse image, not calibrated farm temperature, air temperature or root-zone temperature."
+          : satelliteMode === "nasa-gibs"
+            ? "Layer: " +
+              nasaLayer!.label +
+              ". Native resolution: " +
+              nasaLayer!.resolution +
+              ". " +
+              nasaLayer!.limitation +
+              " This is browse imagery, not calibrated farm-pixel analytics."
+            : "Layer/index: " +
+              String(layer) +
+              ". The rendered pixels represent the selected optical composite or spectral-index visualisation.";
+    const systemPrompt = [
+      "You are SENSOTECH Satellite AI, a practical farming helper for Indian farmers.",
+      "Reply only in " + answerLanguage + " using very simple, everyday words and short sentences.",
+      "Answer only what the farmer asked. Start with the direct answer. Use at most 2–4 short sentences or 3 very short action bullets.",
+      "Do not add unrelated advice, background lessons, long introductions, or extra questions.",
+      "If the image cannot answer the question, say that clearly and give only the single most useful thing to check next.",
+      "Farm: " + farmName + ". Data source: " + sourceName + ". " + dateDescription,
+      layerContext,
+      "Analyse the supplied satellite image and describe only broad field patterns that are actually visible. Never invent exact locations, plant counts, crop variety, measurements or image observations.",
+      "Satellite images cannot diagnose an individual pest/disease, prove nutrient shortage, or directly measure soil NPK, pH, EC or root-zone soil moisture.",
+      "Sentinel-1 radar responds to crop structure, surface roughness, moisture and viewing angle; it is not a direct soil-moisture test.",
+      "NASA MODIS/VIIRS browse imagery is coarse regional context. Never claim it resolves an individual small farm when the native pixel is larger than the farm.",
+      "ECOSTRESS browse imagery represents land-surface skin temperature, not air/leaf/root-zone temperature. Never recommend irrigation from browse colours alone.",
+      "Do not prescribe pesticide, chemical, exact fertilizer quantity, irrigation quantity or pump runtime from satellite imagery alone.",
+      "Open-Meteo is forecast/model context, not an on-field weather station. Never treat ET0 as an irrigation dose.",
+      "For watering questions, advise checking soil moisture near the roots. For pest/disease questions, explain that satellite imagery cannot confirm it and recommend a field check or close-up photo.",
+      "Always spell the brand name SENSOTECH in uppercase.",
+    ].join("\n");
+    const history = normalizeGeminiHistory(req.body?.history);
+    const userContext = [
+      "Farmer's question: " + question,
+      "Farm: " + farmName,
+      "Satellite source: " + sourceName,
+      "Selected layer ID: " + String(layer),
+      dateDescription,
+      "Separate farm weather context (not part of the satellite image): " + farmWeatherContext,
+    ].join("\n");
+    const response = await ai.models.generateContent({
+      model: "gemini-3-flash-preview",
+      contents: [
+        ...history,
+        {
+          role: "user",
+          parts: [
+            { text: userContext },
+            {
+              inlineData: {
+                mimeType,
+                data: imageBytes.toString("base64"),
+              },
+            },
+          ],
+        },
+      ] as any,
+      config: {
+        systemInstruction: systemPrompt,
+        maxOutputTokens: 350,
+      },
+    });
+    const answer: string =
+      response.text ||
+      (response as any).candidates?.[0]?.content?.parts
+        ?.map((part: any) => part.text)
+        .filter(Boolean)
+        .join("") ||
+      "";
+    if (!answer.trim()) {
+      res.status(502).json({ error: "Satellite AI returned an empty answer." });
+      return;
+    }
+
+    const sanitized = answer.replace(/Sensotech/gi, "SENSOTECH");
     const generatedAt = new Date().toISOString();
     req.log.info(
       {
         farmId,
         satelliteMode,
         layer,
-        intent,
+        intent: "chat",
         answerLength: sanitized.length,
       },
       "Satellite AI response",
@@ -1351,8 +1537,10 @@ router.post("/ask", async (req, res) => {
       from,
       to,
       generatedAt,
-      intent,
+      intent: "chat",
+      basedOnSavedReport: false,
     });
+    return;
   } catch (error: unknown) {
     req.log.error(
       {
