@@ -25,6 +25,7 @@ function CircleProgress({
   label,
   unit,
   icon,
+  showProgress = true,
 }: {
   value: number | null;
   max: number;
@@ -32,11 +33,12 @@ function CircleProgress({
   label: string;
   unit: string;
   icon: string;
+  showProgress?: boolean;
 }) {
   const radius = 52;
   const circumference = 2 * Math.PI * radius;
   const safeValue = value !== null && Number.isFinite(value) ? value : 0;
-  const pct = Math.max(0, Math.min(safeValue / max, 1));
+  const pct = showProgress ? Math.max(0, Math.min(safeValue / max, 1)) : 0;
   const filled = pct * circumference;
   const gap = circumference - filled;
 
@@ -494,7 +496,7 @@ export default function FarmDashboard({
                 border: "1px solid rgba(74, 222, 128, 0.2)",
               }}
             >
-              <div className="grid grid-cols-3 gap-2 mb-4 justify-items-center">
+              <div className="grid grid-cols-2 gap-3 justify-items-center sm:grid-cols-4">
                 <CircleProgress
                   value={sensorData.moisture}
                   max={100}
@@ -519,8 +521,6 @@ export default function FarmDashboard({
                   unit="sensor"
                   icon="⚗️"
                 />
-              </div>
-              <div className="grid grid-cols-2 gap-2 justify-items-center">
                 <CircleProgress
                   value={sensorData.nitrogen}
                   max={200}
@@ -545,7 +545,6 @@ export default function FarmDashboard({
                   unit="°C"
                   icon="🌡️"
                 />
-
                 <CircleProgress
                   value={sensorData.ec}
                   max={3000}
@@ -553,6 +552,15 @@ export default function FarmDashboard({
                   label="EC"
                   unit="µS/cm"
                   icon="⚡"
+                />
+                <CircleProgress
+                  value={sensorData.salinity}
+                  max={1}
+                  color="#a3e635"
+                  label={lang === "hi" ? "लवणता" : lang === "mr" ? "क्षारता" : "Salinity"}
+                  unit="sensor"
+                  icon="🧂"
+                  showProgress={false}
                 />
               </div>
             </div>
