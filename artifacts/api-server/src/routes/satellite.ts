@@ -342,9 +342,9 @@ function getImageDimensions(
   // Increase the output raster proportionally so the added context does not
   // unnecessarily reduce the ground sampling detail of the original preview.
   if (ratio >= 1) {
-    return { width: maxDimension, height: Math.max(480, Math.round(maxDimension / ratio)) };
+    return { width: maxDimension, height: Math.max(160, Math.round(maxDimension / ratio)) };
   }
-  return { width: Math.max(480, Math.round(maxDimension * ratio)), height: maxDimension };
+  return { width: Math.max(160, Math.round(maxDimension * ratio)), height: maxDimension };
 }
 
 async function getAccessToken(forceRefresh = false): Promise<string> {
