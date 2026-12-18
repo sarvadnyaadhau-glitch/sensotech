@@ -735,3 +735,309 @@
 @media (prefers-reduced-motion: reduce) {
   .sens-auth-soil-core svg { animation: none; }
 }
+
+
+/* SENSOTECH adaptive device system: layout responds to viewport and input mode. */
+:root {
+  --sens-sidebar-width: 276px;
+  --sens-safe-top: env(safe-area-inset-top, 0px);
+  --sens-safe-right: env(safe-area-inset-right, 0px);
+  --sens-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --sens-safe-left: env(safe-area-inset-left, 0px);
+  --sens-viewport-height: 100dvh;
+}
+html {
+  min-height: 100%;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  scroll-padding-top: 16px;
+}
+body,
+#root {
+  width: 100%;
+  min-width: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+body {
+  overflow-x: hidden;
+  overscroll-behavior-x: none;
+}
+#root { isolation: isolate; }
+img, video, canvas, iframe { max-width: 100%; }
+button, [role="button"], a {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+input, textarea, select {
+  max-width: 100%;
+  min-width: 0;
+}
+.sens-app-screen, .sens-onboarding-screen {
+  min-height: var(--sens-viewport-height, 100dvh);
+  min-width: 0;
+  box-sizing: border-box;
+}
+.sens-app-inner { min-width: 0; width: 100%; }
+.sens-app-content {
+  min-width: 0;
+  width: 100%;
+  overscroll-behavior-y: contain;
+}
+.sens-app-header {
+  min-width: 0;
+  padding-top: max(12px, var(--sens-safe-top));
+}
+.sens-app-bottom-nav {
+  z-index: 45;
+  padding-bottom: calc(10px + var(--sens-safe-bottom));
+  padding-left: max(12px, var(--sens-safe-left));
+  padding-right: max(12px, var(--sens-safe-right));
+  -webkit-backdrop-filter: blur(18px);
+}
+.sens-app-home .sens-home-farms-grid,
+.sens-home-farms-grid > *,
+.sens-dashboard-section,
+.sens-sensor-grid > * { min-width: 0; }
+.sens-weather-days {
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+}
+.sens-sidebar-trigger { position: relative; z-index: 2; }
+.sens-sidebar-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  visibility: hidden;
+  pointer-events: none;
+}
+.sens-sidebar-layer.is-open {
+  visibility: visible;
+  pointer-events: auto;
+}
+.sens-sidebar-backdrop {
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  cursor: default;
+}
+.sens-sidebar-panel {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: min(84vw, 340px);
+  max-width: calc(100vw - 42px);
+  height: 100%;
+  height: 100dvh;
+  padding-bottom: var(--sens-safe-bottom);
+  transform: translateX(-102%);
+  transition: transform 240ms cubic-bezier(.2,.75,.25,1);
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.sens-sidebar-layer.is-open .sens-sidebar-panel { transform: translateX(0); }
+.sens-sidebar-panel nav button,
+.sens-sidebar-panel > div button { min-height: 44px; }
+.sens-onboarding-screen {
+  padding-top: max(24px, var(--sens-safe-top));
+  padding-bottom: max(24px, var(--sens-safe-bottom));
+}
+.sens-profile-setup > div.relative,
+.sens-language-select > div.relative { max-width: min(100%, 520px); }
+@supports (height: 100dvh) {
+  .sens-app-screen, .sens-onboarding-screen, .sens-app-inner { min-height: 100dvh; }
+}
+@media (max-width: 767px) {
+  html, body { width: 100%; overflow-x: hidden; }
+  .sens-app-screen {
+    min-height: var(--sens-viewport-height, 100dvh);
+    background-attachment: scroll !important;
+  }
+  .sens-app-inner { min-height: var(--sens-viewport-height, 100dvh); }
+  .sens-app-header {
+    padding-left: max(12px, var(--sens-safe-left));
+    padding-right: max(12px, var(--sens-safe-right));
+  }
+  .sens-app-content {
+    padding-left: max(12px, var(--sens-safe-left));
+    padding-right: max(12px, var(--sens-safe-right));
+    overflow-x: clip;
+  }
+  .sens-app-content--bottom-nav {
+    padding-bottom: calc(112px + var(--sens-safe-bottom)) !important;
+  }
+  .sens-app-bottom-nav {
+    min-height: 66px;
+    padding-top: 8px;
+    border-radius: 18px 18px 0 0;
+  }
+  .sens-app-bottom-nav button { min-width: 64px; min-height: 48px; }
+  .sens-app-home .sens-home-farms-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .sens-app-home .farm-card { height: clamp(184px, 54vw, 230px) !important; }
+  .sens-dashboard-content {
+    padding-bottom: calc(116px + var(--sens-safe-bottom));
+  }
+  .sens-sensor-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 8px;
+  }
+  .sens-sensor-grid > * { width: 100%; }
+  .sens-ai-content { padding-bottom: max(24px, var(--sens-safe-bottom)); }
+  .sens-satellite-content {
+    padding-left: max(12px, var(--sens-safe-left));
+    padding-right: max(12px, var(--sens-safe-right));
+    overflow-x: clip;
+  }
+  .sens-satellite-content section,
+  .sens-satellite-content > div { min-width: 0; max-width: 100%; }
+  .sens-voice-chat {
+    min-height: 0;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+  .sens-voice-input-bar {
+    padding-bottom: calc(12px + var(--sens-safe-bottom)) !important;
+    padding-left: max(12px, var(--sens-safe-left));
+    padding-right: max(12px, var(--sens-safe-right));
+  }
+  .sens-voice-input-bar input { font-size: 16px !important; }
+  .sens-app-screen button { scroll-margin-bottom: 100px; }
+  .sens-app-header h1 { min-width: 0; overflow-wrap: anywhere; }
+  .sens-app-content pre,
+  .sens-app-content table { max-width: 100%; overflow-x: auto; }
+  input, textarea, select { font-size: 16px !important; }
+}
+@media (min-width: 768px) and (max-width: 1199px) {
+  .sens-app-content--bottom-nav { padding-bottom: 116px !important; }
+  .sens-app-home .sens-home-farms-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+  }
+  .sens-app-home .farm-card { height: clamp(210px, 28vw, 280px) !important; }
+  .sens-dashboard-content {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+    gap: 18px;
+    padding: 24px clamp(18px, 3vw, 36px) 125px;
+  }
+  .sens-dashboard-section { margin: 0; }
+  .sens-dashboard-pump { grid-column: 1 / -1; }
+  .sens-sensor-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sens-ai-content { max-width: 900px !important; }
+  .sens-satellite-content { max-width: 1120px; }
+  .sens-voice-chat {
+    width: 100%;
+    max-width: 1000px;
+    margin-inline: auto;
+  }
+}
+@media (min-width: 1200px) and (hover: hover) and (pointer: fine) {
+  .sens-sidebar-trigger { display: none !important; }
+  .sens-sidebar-layer {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 90;
+    display: block;
+    width: var(--sens-sidebar-width);
+    visibility: visible;
+    pointer-events: auto;
+  }
+  .sens-sidebar-backdrop { display: none !important; }
+  .sens-sidebar-panel {
+    position: relative;
+    width: var(--sens-sidebar-width);
+    max-width: none;
+    height: 100vh;
+    height: 100dvh;
+    transform: none;
+    border-radius: 0;
+    border-right: 1px solid rgba(74, 222, 128, .22);
+    box-shadow: 12px 0 42px rgba(0, 0, 0, .24);
+  }
+  .sens-sidebar-close { display: none !important; }
+  .sens-app-screen { padding-left: var(--sens-sidebar-width); }
+  .sens-app-inner { min-height: var(--sens-viewport-height, 100dvh); }
+  .sens-app-header { padding: 22px clamp(24px, 3vw, 48px); }
+  .sens-app-bottom-nav { display: none !important; }
+  .sens-app-content--bottom-nav { padding-bottom: 36px !important; }
+  .sens-app-home .sens-app-content {
+    width: min(100%, 1560px);
+    max-width: none;
+    margin-inline: auto;
+    padding: 34px clamp(24px, 3.2vw, 54px) 42px;
+  }
+  .sens-app-home .sens-home-farms-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+    gap: 22px;
+  }
+  .sens-app-home .farm-card { height: clamp(220px, 22vw, 300px) !important; }
+  .sens-dashboard-content {
+    width: min(100%, 1600px);
+    max-width: none;
+    margin-inline: auto;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+    gap: 22px;
+    padding: 30px clamp(24px, 3vw, 52px) 42px;
+  }
+  .sens-dashboard-section { margin: 0; }
+  .sens-dashboard-pump { grid-column: 1 / -1; }
+  .sens-sensor-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 22px 12px;
+  }
+  .sens-weather-days {
+    display: grid !important;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .sens-weather-days .weather-card { min-width: 0; width: 100%; }
+  .sens-satellite-content {
+    max-width: 1500px;
+    padding-left: clamp(24px, 3vw, 52px);
+    padding-right: clamp(24px, 3vw, 52px);
+  }
+  .sens-ai-content {
+    max-width: 1100px !important;
+    padding-left: 40px;
+    padding-right: 40px;
+  }
+  .sens-app-voice .sens-voice-chat {
+    width: min(100%, 1180px);
+    margin-inline: auto;
+  }
+  .sens-app-voice .sens-voice-input-bar {
+    padding-left: clamp(28px, 4vw, 64px);
+    padding-right: clamp(28px, 4vw, 64px);
+  }
+}
+@media (max-width: 360px) {
+  .sens-app-header { gap: 8px; }
+  .sens-app-home .sens-app-header .text-xl {
+    font-size: 16px;
+    letter-spacing: .1em;
+  }
+  .sens-app-bottom-nav { gap: 2px; }
+  .sens-app-bottom-nav button {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sens-sidebar-panel { transition: none; }
+  html { scroll-behavior: auto; }
+}
+@supports (-webkit-touch-callout: none) {
+  html, body { min-height: -webkit-fill-available; }
+  .sens-app-bottom-nav,
+  .sens-voice-input-bar {
+    padding-bottom: calc(12px + env(safe-area-inset-bottom));
+  }
+}
