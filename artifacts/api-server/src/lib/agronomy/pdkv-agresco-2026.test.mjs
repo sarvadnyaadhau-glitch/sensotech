@@ -3,6 +3,8 @@ import test from "node:test";
 import {
   buildPdkvAgresco2026Context,
   PDKV_AGRESCO_2026_INDEXED_RECORD_COUNT,
+  PDKV_AGRESCO_2026_INDEXED_NUMBERED_RECOMMENDATION_COUNT,
+  PDKV_AGRESCO_2026_MISSING_RECOMMENDATION_NUMBERS,
   PDKV_AGRESCO_2026_OFFICIAL_CROP_TECH_RECOMMENDATION_COUNT,
 } from "./pdkv-agresco-2026.ts";
 
@@ -19,10 +21,11 @@ function ids(result) {
   return result.matchedRecommendations.map((item) => item.id);
 }
 
-test("indexes a substantial but explicitly partial subset of the official PDKV document", () => {
+test("indexes all 76 numbered crop-production recommendations plus seven released varieties", () => {
   assert.equal(PDKV_AGRESCO_2026_OFFICIAL_CROP_TECH_RECOMMENDATION_COUNT, 76);
-  assert.ok(PDKV_AGRESCO_2026_INDEXED_RECORD_COUNT >= 65);
-  assert.ok(PDKV_AGRESCO_2026_INDEXED_RECORD_COUNT > 25);
+  assert.equal(PDKV_AGRESCO_2026_INDEXED_NUMBERED_RECOMMENDATION_COUNT, 76);
+  assert.deepEqual(PDKV_AGRESCO_2026_MISSING_RECOMMENDATION_NUMBERS, []);
+  assert.equal(PDKV_AGRESCO_2026_INDEXED_RECORD_COUNT, 83);
 });
 
 test("matches chickpea inoculant research to Bengal Gram and retains source number", () => {
@@ -259,4 +262,100 @@ test("pre-existing crop-practice records retain their official numbered AGRESCO 
   );
   assert.equal(chitosan?.sourceRecommendationNumber, 1);
   assert.equal(mustardPractice?.sourceRecommendationNumber, 18);
+});
+
+
+test("Urdbean/wheat soil-management research requires deep black soil context", () => {
+  const suitable = buildPdkvAgresco2026Context({
+    ...base,
+    crop: "Wheat",
+    soilType: "deep black soil",
+  });
+  const unspecified = buildPdkvAgresco2026Context({
+    ...base,
+    crop: "Wheat",
+    soilType: "black soil",
+  });
+  assert.ok(ids(suitable).includes("pdkv-2026-deep-black-soil-urdbean-wheat-organic-n"));
+  assert.ok(!ids(unspecified).includes("pdkv-2026-deep-black-soil-urdbean-wheat-organic-n"));
+});
+
+test("value-addition references require a processing purpose and are not shown as crop prescriptions", () => {
+  const fieldAdvice = buildPdkvAgresco2026Context({
+    ...base,
+    crop: "Dragon fruit",
+    cropPurpose: "field cultivation",
+  });
+  const processing = buildPdkvAgresco2026Context({
+    ...base,
+    crop: "Dragon fruit",
+    cropPurpose: "jam processing",
+  });
+  assert.ok(!ids(fieldAdvice).includes("pdkv-2026-dragonfruit-hardfruit-jam"));
+  assert.ok(ids(processing).includes("pdkv-2026-dragonfruit-hardfruit-jam"));
+  assert.match(processing.promptContext, /value-addition|value addition|processing/i);
+});
+
+test("Kaveri poultry Azolla record only matches livestock-feed requests", () => {
+  const cropQuery = buildPdkvAgresco2026Context({
+    ...base,
+    crop: "Kaveri poultry",
+    cropPurpose: "normal field crop",
+  });
+  const feedQuery = buildPdkvAgresco2026Context({
+    ...base,
+    crop: "Kaveri poultry",
+    cropPurpose: "poultry feed",
+  });
+  assert.ok(!ids(cropQuery).includes("pdkv-2026-kaveri-poultry-azolla-feed"));
+  assert.ok(ids(feedQuery).includes("pdkv-2026-kaveri-poultry-azolla-feed"));
+});
+
+test("custard-apple post-harvest treatment only matches preservation requests", () => {
+  const field = buildPdkvAgresco2026Context({
+    ...base,
+    crop: "Custard apple",
+    cropPurpose: "orchard crop production",
+  });
+  const storage = buildPdkvAgresco2026Context({
+    ...base,
+    crop: "Custard apple",
+    cropPurpose: "post-harvest shelf life storage",
+  });
+  assert.ok(!ids(field).includes("pdkv-2026-custard-apple-uv-preservation"));
+  assert.ok(ids(storage).includes("pdkv-2026-custard-apple-uv-preservation"));
+  assert.doesNotMatch(storage.promptContext, /5 minute|15 cm|70% edible wax/i);
+});
+
+test("sericulture enterprise record requires a silk/market purpose", () => {
+  const crop = buildPdkvAgresco2026Context({
+    ...base,
+    crop: "Sericulture",
+    cropPurpose: "general farm planning",
+  });
+  const market = buildPdkvAgresco2026Context({
+    ...base,
+    crop: "Sericulture",
+    cropPurpose: "sericulture market access",
+  });
+  assert.ok(!ids(crop).includes("pdkv-2026-vidarbha-sericulture-market"));
+  assert.ok(ids(market).includes("pdkv-2026-vidarbha-sericulture-market"));
+});
+
+test("new equipment and research-evidence records do not expose source-only operating settings", () => {
+  const drone = buildPdkvAgresco2026Context({
+    ...base,
+    crop: "Cotton",
+    cropPurpose: "drone sprayer equipment",
+  });
+  assert.ok(ids(drone).includes("pdkv-2026-cotton-drone-sprayer-equipment"));
+  assert.doesNotMatch(drone.promptContext, /25 litres per hectare|4 m\/s|2 metres above/i);
+
+  const isolate = buildPdkvAgresco2026Context({
+    ...base,
+    crop: "Metarhizium anisopliae",
+    cropPurpose: "PDKV-MM-2 microbial isolate",
+  });
+  assert.ok(ids(isolate).includes("pdkv-2026-metarhizium-mm2-isolate"));
+  assert.match(isolate.promptContext, /not confirmation of a registered commercial bio-input/i);
 });
