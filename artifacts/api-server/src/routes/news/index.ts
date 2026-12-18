@@ -1,5 +1,4 @@
 import { Router, type IRouter } from "express";
-import { ai, isAIConfigured } from "@workspace/integrations-gemini-ai";
 
 interface NewsItem {
   id: string;
@@ -614,7 +613,8 @@ router.get("/briefing", async (req, res) => {
       return;
     }
 
-    if (!isAIConfigured()) {
+    const gemini = await import("@workspace/integrations-gemini-ai");
+    if (!gemini.isAIConfigured()) {
       res.status(503).json({ error: "Today's AI news briefing is not configured on the API server." });
       return;
     }
@@ -647,7 +647,7 @@ router.get("/briefing", async (req, res) => {
       "Always write the brand as SENSOTECH.",
     ].join("\n");
 
-    const response = await ai.models.generateContent({
+    const response = await gemini.ai.models.generateContent({
       model: "gemini-3-flash-preview",
       contents: [{
         role: "user",
@@ -730,7 +730,7 @@ router.post("/briefing/ask", async (req, res) => {
       "Always write the brand as SENSOTECH.",
     ].join("\n");
 
-    const response = await ai.models.generateContent({
+    const response = await gemini.ai.models.generateContent({
       model: "gemini-3-flash-preview",
       contents: [
         ...history,
