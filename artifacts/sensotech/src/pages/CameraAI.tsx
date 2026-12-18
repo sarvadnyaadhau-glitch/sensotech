@@ -85,6 +85,8 @@ const COPY: Record<Language, Record<string, string>> = {
     analyzing: "Analyzing photos…",
     analyzingHint: "Checking visible symptoms across your selected photos.",
     resultTitle: "Crop health report",
+    possibleCauses: "Possible causes",
+    cameraUnavailableLabel: "Camera unavailable",
     newScan: "New scan",
     nextSteps: "What to do next",
     treatment: "Treatment guidance",
@@ -144,6 +146,8 @@ const COPY: Record<Language, Record<string, string>> = {
     analyzing: "फोटो की जांच हो रही है…",
     analyzingHint: "चुनी हुई फोटो में लक्षण देखे जा रहे हैं।",
     resultTitle: "फसल स्वास्थ्य रिपोर्ट",
+    possibleCauses: "संभावित कारण",
+    cameraUnavailableLabel: "कैमरा उपलब्ध नहीं",
     newScan: "नई जांच",
     nextSteps: "अब क्या करें",
     treatment: "उपचार की जानकारी",
@@ -203,6 +207,8 @@ const COPY: Record<Language, Record<string, string>> = {
     analyzing: "फोटो तपासत आहोत…",
     analyzingHint: "निवडलेल्या फोटोंमधील लक्षणे तपासत आहोत.",
     resultTitle: "पीक आरोग्य अहवाल",
+    possibleCauses: "संभाव्य कारणे",
+    cameraUnavailableLabel: "कॅमेरा उपलब्ध नाही",
     newScan: "नवीन तपासणी",
     nextSteps: "आता काय करावे",
     treatment: "उपचार मार्गदर्शन",
@@ -511,7 +517,7 @@ export default function CameraAI({ farmId, farmName, lang, onBack }: CameraAIPro
               </div>
               <span className="flex items-center gap-1.5 text-[11px] text-emerald-300">
                 <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,.8)]" />
-                {cameraLoading ? copy.cameraStarting : cameraError ? "Camera unavailable" : copy.cameraReady}
+                {cameraLoading ? copy.cameraStarting : cameraError ? copy.cameraUnavailableLabel : copy.cameraReady}
               </span>
             </div>
 
@@ -675,7 +681,7 @@ export default function CameraAI({ farmId, farmName, lang, onBack }: CameraAIPro
 
             {diagnosis.possibleIssues.length > 0 && (
               <div className="space-y-3">
-                <h3 className="text-base font-black">Possible causes</h3>
+                <h3 className="text-base font-black">{copy.possibleCauses}</h3>
                 {diagnosis.possibleIssues.map((issue, index) => (
                   <article key={issue.name + index} className="rounded-2xl border border-white/10 bg-white/[0.035] p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
