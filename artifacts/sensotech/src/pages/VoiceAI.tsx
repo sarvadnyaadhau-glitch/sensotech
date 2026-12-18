@@ -94,6 +94,30 @@ type CropsapVoiceSource = {
   notice: string;
 };
 
+type IpmVoiceReference = {
+  id: string;
+  title: string;
+  crop: string;
+  studyLocation: string;
+  studyPeriod: string;
+  matchType: "local-validation" | "regional-reference" | "general-guide";
+  applicability: string;
+  sourceLabel: string;
+  sourceUrl: string;
+  farmerGuidance: string;
+};
+type IpmVoiceSource = {
+  available: boolean;
+  sourceUrl: string;
+  principlesSourceUrl: string;
+  retrievedAt: string;
+  localModules: IpmVoiceReference[];
+  regionalReferences: IpmVoiceReference[];
+  generalGuides: IpmVoiceReference[];
+  promptContext: string;
+  notice: string;
+};
+
 type Phase = "idle" | "listening" | "processing" | "speaking";
 
 type CropFlowState =
@@ -535,6 +559,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
   const [mpkvReferences, setMpkvReferences] = useState<Array<{ crop: string; recommendations: MpkvCropReference[] }>>([]);
   const [vnmkvReferences, setVnmkvReferences] = useState<Array<{ crop: string; recommendations: VnmkvCropReference[] }>>([]);
   const [cropsapSource, setCropsapSource] = useState<CropsapVoiceSource | null>(null);
+  const [ipmSource, setIpmSource] = useState<IpmVoiceSource | null>(null);
   const [selectedCrop, setSelectedCrop] = useState<string>("");
 
   const recognitionRef = useRef<SpeechRecognition | null>(null);
@@ -793,9 +818,10 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
 
     const json = await resp.json() as {
       answer?: string;
-      dataSources?: { cropsapContext?: CropsapVoiceSource };
+      dataSources?: { cropsapContext?: CropsapVoiceSource; ipmContext?: IpmVoiceSource };
     };
     setCropsapSource(json.dataSources?.cropsapContext?.available ? json.dataSources.cropsapContext : null);
+    setIpmSource(json.dataSources?.ipmContext?.available ? json.dataSources.ipmContext : null);
     return json.answer || ui.errAI;
   };
 
@@ -806,6 +832,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
     setMpkvReferences([]);
     setVnmkvReferences([]);
     setCropsapSource(null);
+    setIpmSource(null);
     addMessage("user", question);
     setPhase("processing");
     setError("");
@@ -1601,6 +1628,41 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
                     ))}
                   </div>
                   <p className="text-amber-100/70 text-[10px] leading-relaxed mt-2">{cropsapSource.notice}</p>
+                </div>
+              )}
+
+              {ipmSource?.available && (
+                <div
+                  className="ml-9 rounded-2xl px-4 py-3"
+                  style={{
+                    background: "rgba(6,78,59,0.16)",
+                    border: "1px solid rgba(52,211,153,0.22)",
+                  }}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-emerald-300 text-xs font-bold">ICAR-NRIIPM integrated pest management</p>
+                    <div className="flex gap-3 text-xs">
+                      <a href={ipmSource.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-emerald-200 underline">IPM modules ↗</a>
+                      <a href={ipmSource.principlesSourceUrl} target="_blank" rel="noopener noreferrer" className="text-emerald-200 underline">Principles ↗</a>
+                    </div>
+                  </div>
+                  <div className="mt-2 space-y-2">
+                    {[...ipmSource.localModules, ...ipmSource.generalGuides].map((item) => (
+                      <div key={item.id} className="rounded-lg border border-white/10 bg-black/20 p-2">
+                        <p className="text-white/85 text-xs font-semibold">{item.title}</p>
+                        <p className="text-white/45 text-[10px] mt-1">{item.studyLocation} · {item.studyPeriod}</p>
+                        <a href={item.sourceUrl} target="_blank" rel="noopener noreferrer" className="block text-xs text-emerald-200 underline py-1">Open official source ↗</a>
+                      </div>
+                    ))}
+                    {ipmSource.regionalReferences.map((item) => (
+                      <div key={item.id} className="rounded-lg border border-amber-700/20 bg-amber-950/10 p-2">
+                        <p className="text-white/85 text-xs font-semibold">{item.title} · <span className="text-amber-200 font-normal">Regional research only</span></p>
+                        <p className="text-white/45 text-[10px] mt-1">{item.studyLocation} · {item.studyPeriod}</p>
+                        <a href={item.sourceUrl} target="_blank" rel="noopener noreferrer" className="block text-xs text-amber-200 underline py-1">Open official source ↗</a>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="text-amber-100/70 text-[10px] leading-relaxed mt-2">{ipmSource.notice}</p>
                 </div>
               )}
 
