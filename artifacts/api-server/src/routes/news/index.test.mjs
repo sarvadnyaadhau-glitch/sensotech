@@ -200,3 +200,14 @@ test("rejects general news without a clear farmer or agriculture connection", ()
     null,
   );
 });
+
+
+test("rejects episode-style farm talk content that is not a direct farmer update", () => {
+  assert.equal(
+    classifyNewsContent(
+      "Farm Talk Episode 12: Cotton farming stories",
+      "A conversation with farmers about agriculture.",
+    ),
+    null,
+  );
+});
