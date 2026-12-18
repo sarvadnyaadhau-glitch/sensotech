@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Activity,
   Bot,
@@ -48,6 +48,20 @@ export default function AppSidebar({
 }: AppSidebarProps) {
   const [isOpen, setIsOpen] = useState(false);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setIsOpen(false);
+    };
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [isOpen]);
+
   const navigate = (destination: SidebarDestination) => {
     setIsOpen(false);
     onNavigate(destination);
@@ -61,7 +75,7 @@ export default function AppSidebar({
         aria-haspopup="dialog"
         aria-expanded={isOpen}
         onClick={() => setIsOpen(true)}
-        className="w-10 h-10 flex-shrink-0 rounded-xl flex items-center justify-center transition-colors hover:bg-green-400/15"
+        className="sens-sidebar-trigger w-10 h-10 flex-shrink-0 rounded-xl flex items-center justify-center transition-colors hover:bg-green-400/15"
         style={{
           background: "rgba(74, 222, 128, 0.1)",
           border: "1px solid rgba(74, 222, 128, 0.28)",
@@ -70,19 +84,18 @@ export default function AppSidebar({
         <Menu size={21} color="#4ade80" />
       </button>
 
-      {isOpen && (
-        <div className="fixed inset-0 z-[100] flex">
+      <div className={`sens-sidebar-layer${isOpen ? " is-open" : ""}`}>
+        {isOpen && (
           <button
             type="button"
             aria-label="Close navigation menu"
-            className="absolute inset-0 bg-black/70 backdrop-blur-sm"
+            className="sens-sidebar-backdrop absolute inset-0 bg-black/70 backdrop-blur-sm"
             onClick={() => setIsOpen(false)}
           />
+        )}
           <aside
-            role="dialog"
-            aria-modal="true"
             aria-label="SENSOTECH navigation"
-            className="relative z-10 flex h-full w-[min(84vw,340px)] flex-col overflow-y-auto shadow-2xl"
+            className="sens-sidebar-panel relative z-10 flex h-full w-[min(84vw,340px)] flex-col overflow-y-auto shadow-2xl"
             style={{
               background: "linear-gradient(180deg, #071b0d 0%, #031007 100%)",
               borderRight: "1px solid rgba(74, 222, 128, 0.22)",
@@ -114,7 +127,7 @@ export default function AppSidebar({
                 type="button"
                 aria-label="Close navigation menu"
                 onClick={() => setIsOpen(false)}
-                className="flex h-9 w-9 items-center justify-center rounded-full text-white/70 hover:bg-white/10"
+                className="sens-sidebar-close flex h-9 w-9 items-center justify-center rounded-full text-white/70 hover:bg-white/10"
               >
                 <X size={19} />
               </button>
@@ -182,8 +195,7 @@ export default function AppSidebar({
               </button>
             </div>
           </aside>
-        </div>
-      )}
+      </div>
     </>
   );
 }
