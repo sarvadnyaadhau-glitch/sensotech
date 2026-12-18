@@ -933,18 +933,26 @@ router.post("/ask", async (req, res) => {
         : error instanceof Error && error.message.startsWith("ECOSTRESS_CMR_SEARCH_FAILED_")
           ? "NASA Earthdata could not complete the ECOSTRESS scene search. Please retry."
           : error instanceof Error && error.message === "NASA_GIBS_NO_AVAILABLE_DATE"
-            ? "NASA has no published image for this layer on or before the selected date. Choose another layer or an earlier date."
-            : error instanceof Error && error.message.startsWith("NASA_GIBS_CAPABILITIES_")
-              ? "NASA image availability could not be checked. Please retry shortly."
-              : error instanceof Error && error.message === "SATELLITE_PROVIDER_NOT_CONFIGURED"
-                ? "Copernicus satellite credentials are not configured."
-                : error instanceof Error && error.message === "SATELLITE_AUTH_FAILED"
-                  ? "Copernicus authentication failed. Check the server-side connection."
-                  : "Satellite AI is temporarily unavailable. Please retry.";
+            ? "NASA's catalogue has no published date for this layer before the selected date. Choose another layer or a later date."
+            : error instanceof Error && error.message === "NASA_GIBS_NO_LOCAL_IMAGE"
+              ? "NASA has published this layer, but its 12 newest scenes returned no usable pixels around this farm. Try another NASA layer or Sentinel-2."
+              : error instanceof Error && error.message === "NASA_GIBS_RATE_LIMIT"
+                ? "NASA GIBS is temporarily rate-limiting imagery requests. Please retry shortly."
+                : error instanceof Error && error.message.startsWith("NASA_GIBS_CAPABILITIES_")
+                  ? "NASA image availability could not be checked. Please retry shortly."
+                  : error instanceof Error && error.message === "SATELLITE_PROVIDER_NOT_CONFIGURED"
+                    ? "Copernicus satellite credentials are not configured."
+                    : error instanceof Error && error.message === "SATELLITE_AUTH_FAILED"
+                      ? "Copernicus authentication failed. Check the server-side connection."
+                      : "Satellite AI is temporarily unavailable. Please retry.";
     const notFound =
       error instanceof Error &&
-      (error.message === "ECOSTRESS_NO_SCENE" || error.message === "NASA_GIBS_NO_AVAILABLE_DATE");
-    res.status(notFound ? 404 : 502).json({ error: message });
+      (error.message === "ECOSTRESS_NO_SCENE" ||
+        error.message === "NASA_GIBS_NO_AVAILABLE_DATE" ||
+        error.message === "NASA_GIBS_NO_LOCAL_IMAGE");
+    const rateLimited =
+      error instanceof Error && error.message === "NASA_GIBS_RATE_LIMIT";
+    res.status(rateLimited ? 429 : notFound ? 404 : 502).json({ error: message });
   }
 });
 
@@ -1139,7 +1147,15 @@ router.post("/nasa-gibs/preview", async (req, res) => {
       return;
     }
     if (error instanceof Error && error.message === "NASA_GIBS_NO_AVAILABLE_DATE") {
-      res.status(404).json({ error: "NASA has no published image for this layer on or before the selected date. Choose another layer or an earlier date." });
+      res.status(404).json({ error: "NASA's catalogue has no published date for this layer before the selected date. Choose another layer or a later date." });
+      return;
+    }
+    if (error instanceof Error && error.message === "NASA_GIBS_NO_LOCAL_IMAGE") {
+      res.status(404).json({ error: "NASA has published this layer, but its 12 newest scenes returned no usable pixels around this farm. Try another NASA layer or Sentinel-2." });
+      return;
+    }
+    if (error instanceof Error && error.message === "NASA_GIBS_RATE_LIMIT") {
+      res.status(429).json({ error: "NASA GIBS is temporarily rate-limiting imagery requests. Please retry shortly." });
       return;
     }
     if (error instanceof Error && error.message.startsWith("NASA_GIBS_CAPABILITIES_")) {
