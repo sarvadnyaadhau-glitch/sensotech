@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
-import { ExternalLink, Leaf, RefreshCw } from "lucide-react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { ArrowLeft, Bot, ExternalLink, Leaf, RefreshCw, Send, Sparkles } from "lucide-react";
 import { t, type Language } from "@/lib/translations";
 import { apiFetch } from "@/lib/api-url";
 import AppSidebar, { type SidebarDestination } from "@/components/AppSidebar";
@@ -368,6 +368,7 @@ function FarmingNews({ lang }: { lang: Language }) {
   const [fetchedAt, setFetchedAt] = useState<string | null>(null);
   const [isStale, setIsStale] = useState(false);
   const [isPartial, setIsPartial] = useState(false);
+  const [showBriefing, setShowBriefing] = useState(false);
 
   const loadNews = useCallback(async (forceRefresh = false) => {
     setLoading(true);
@@ -416,6 +417,37 @@ function FarmingNews({ lang }: { lang: Language }) {
 
   return (
     <div>
+      {showBriefing ? (
+        <TodayNewsBriefing lang={lang} onBack={() => setShowBriefing(false)} />
+      ) : (
+        <>
+      <button
+        type="button"
+        onClick={() => setShowBriefing(true)}
+        className="w-full rounded-2xl p-4 mb-4 text-left transition-all hover:border-green-300/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-green-300"
+        style={{
+          background: "linear-gradient(135deg, rgba(12, 74, 35, 0.88), rgba(3, 35, 18, 0.9))",
+          border: "1px solid rgba(74, 222, 128, 0.38)",
+          boxShadow: "0 12px 30px rgba(0, 0, 0, 0.18)",
+        }}
+      >
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: "rgba(74, 222, 128, 0.16)", border: "1px solid rgba(74, 222, 128, 0.28)" }}>
+              <Sparkles size={21} className="text-green-300" />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-white font-black text-base">
+                {lang === "hi" ? "आज की खबरों का AI सारांश" : lang === "mr" ? "आजच्या बातम्यांचा AI सारांश" : "Summarize Today's News"}
+              </span>
+              <span className="block text-green-100/65 text-xs mt-1">
+                {lang === "hi" ? "आज की किसान उपयोगी खबरें और AI से सवाल पूछें" : lang === "mr" ? "आजच्या शेतकरी उपयोगी बातम्या आणि AI ला प्रश्न विचारा" : "Today's farmer updates, summarized by AI. Ask follow-up questions."}
+              </span>
+            </span>
+          </div>
+          <span className="text-green-200 flex-shrink-0"><ArrowLeft size={19} className="rotate-180" /></span>
+        </div>
+      </button>
       <div className="flex items-start justify-between gap-3 mb-1">
         <div>
           <h2 className="text-white font-black text-xl mb-1">
@@ -598,6 +630,291 @@ function FarmingNews({ lang }: { lang: Language }) {
           );
         })}
       </div>
+      </>
+      )}
+    </div>
+  );
+}
+
+
+interface NewsBriefingSource {
+  title: string;
+  source: string;
+  category: string;
+  url: string;
+  publishedAt: string | null;
+}
+
+interface NewsBriefingData {
+  date: string;
+  summary: string;
+  generatedAt: string;
+  itemCount: number;
+  isPartial: boolean;
+  sources: NewsBriefingSource[];
+}
+
+interface NewsAssistantMessage {
+  role: "user" | "model";
+  text: string;
+}
+
+const NEWS_ASSISTANT_COPY: Record<Language, {
+  title: string;
+  subtitle: string;
+  back: string;
+  refresh: string;
+  generating: string;
+  generated: string;
+  sourceCount: string;
+  partial: string;
+  askTitle: string;
+  placeholder: string;
+  send: string;
+  thinking: string;
+  loadError: string;
+  askError: string;
+  sources: string;
+}> = {
+  en: {
+    title: "Today's Farmer Briefing",
+    subtitle: "A simple AI summary of today's verified farmer-relevant updates.",
+    back: "Back to news",
+    refresh: "Regenerate",
+    generating: "Collecting today's news and preparing your briefing...",
+    generated: "AI briefing prepared",
+    sourceCount: "stories used",
+    partial: "Some connected news sources were unavailable. This briefing uses the stories that could be reached.",
+    askTitle: "Ask AI about today's news",
+    placeholder: "Ask about a scheme, crop update or recommendation...",
+    send: "Send",
+    thinking: "Thinking...",
+    loadError: "Today's briefing could not be loaded. Please try again.",
+    askError: "The AI assistant could not answer. Please try again.",
+    sources: "News used for this briefing",
+  },
+  hi: {
+    title: "आज की किसान न्यूज़ ब्रीफिंग",
+    subtitle: "आज की किसान उपयोगी खबरों का आसान AI सारांश।",
+    back: "खबरों पर वापस जाएँ",
+    refresh: "फिर से बनाएँ",
+    generating: "आज की खबरें इकट्ठा करके सारांश बनाया जा रहा है...",
+    generated: "AI सारांश तैयार",
+    sourceCount: "खबरें शामिल",
+    partial: "कुछ समाचार स्रोत उपलब्ध नहीं थे। यह सारांश उपलब्ध खबरों पर आधारित है।",
+    askTitle: "आज की खबरों के बारे में AI से पूछें",
+    placeholder: "योजना, फसल अपडेट या सलाह के बारे में पूछें...",
+    send: "भेजें",
+    thinking: "जवाब तैयार हो रहा है...",
+    loadError: "आज का सारांश लोड नहीं हो पाया। फिर कोशिश करें।",
+    askError: "AI अभी जवाब नहीं दे पाया। फिर कोशिश करें।",
+    sources: "इस सारांश में इस्तेमाल खबरें",
+  },
+  mr: {
+    title: "आजची शेतकरी न्यूज ब्रीफिंग",
+    subtitle: "आजच्या शेतकऱ्यांसाठी उपयुक्त बातम्यांचा सोपा AI सारांश.",
+    back: "बातम्यांकडे परत जा",
+    refresh: "पुन्हा तयार करा",
+    generating: "आजच्या बातम्या गोळा करून सारांश तयार होत आहे...",
+    generated: "AI सारांश तयार",
+    sourceCount: "बातम्या समाविष्ट",
+    partial: "काही बातमी स्रोत उपलब्ध नव्हते. हा सारांश उपलब्ध बातम्यांवर आधारित आहे.",
+    askTitle: "आजच्या बातम्यांबद्दल AI ला विचारा",
+    placeholder: "योजना, पीक अपडेट किंवा सल्ल्याबद्दल विचारा...",
+    send: "पाठवा",
+    thinking: "उत्तर तयार होत आहे...",
+    loadError: "आजचा सारांश लोड झाला नाही. पुन्हा प्रयत्न करा.",
+    askError: "AI सध्या उत्तर देऊ शकले नाही. पुन्हा प्रयत्न करा.",
+    sources: "या सारांशासाठी वापरलेल्या बातम्या",
+  },
+};
+
+function TodayNewsBriefing({ lang, onBack }: { lang: Language; onBack: () => void }) {
+  const copy = NEWS_ASSISTANT_COPY[lang];
+  const locale = lang === "mr" ? "mr-IN" : lang === "hi" ? "hi-IN" : "en-IN";
+  const [briefing, setBriefing] = useState<NewsBriefingData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [asking, setAsking] = useState(false);
+  const [error, setError] = useState("");
+  const [question, setQuestion] = useState("");
+  const [messages, setMessages] = useState<NewsAssistantMessage[]>([]);
+
+  const loadBriefing = useCallback(async (forceRefresh = false) => {
+    setLoading(true);
+    setError("");
+    try {
+      const url = `/api/news/briefing?language=${lang}${forceRefresh ? "&refresh=1" : ""}`;
+      const response = await apiFetch(url, {
+        method: "GET",
+        headers: { Accept: "application/json" },
+        cache: "no-store",
+      });
+      const payload = await response.json() as NewsBriefingData & { error?: string };
+      if (!response.ok) throw new Error(payload.error || copy.loadError);
+      setBriefing({
+        date: payload.date,
+        summary: payload.summary,
+        generatedAt: payload.generatedAt,
+        itemCount: payload.itemCount,
+        isPartial: Boolean(payload.isPartial),
+        sources: Array.isArray(payload.sources) ? payload.sources : [],
+      });
+    } catch {
+      setError(copy.loadError);
+    } finally {
+      setLoading(false);
+    }
+  }, [lang, copy.loadError]);
+
+  useEffect(() => {
+    void loadBriefing();
+  }, [loadBriefing]);
+
+  const askQuestion = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const prompt = question.trim();
+    if (!prompt || asking) return;
+    setQuestion("");
+    setError("");
+    setAsking(true);
+    setMessages((current) => [...current, { role: "user", text: prompt }]);
+
+    try {
+      const response = await apiFetch("/api/news/briefing/ask", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({
+          question: prompt,
+          language: lang,
+          history: messages.slice(-6),
+        }),
+      });
+      const payload = await response.json() as { answer?: string; error?: string };
+      if (!response.ok || !payload.answer) throw new Error(payload.error || copy.askError);
+      setMessages((current) => [...current, { role: "model", text: payload.answer! }]);
+    } catch {
+      setError(copy.askError);
+    } finally {
+      setAsking(false);
+    }
+  };
+
+  const dateLabel = briefing?.date
+    ? new Date(`${briefing.date}T00:00:00+05:30`).toLocaleDateString(locale, {
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      })
+    : "";
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex items-center justify-between gap-2">
+        <button type="button" onClick={onBack} className="inline-flex items-center gap-2 text-sm font-semibold text-green-200 hover:text-green-100">
+          <ArrowLeft size={17} /> {copy.back}
+        </button>
+        <button
+          type="button"
+          onClick={() => void loadBriefing(true)}
+          disabled={loading}
+          className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-green-200 disabled:opacity-50"
+          style={{ background: "rgba(74, 222, 128, 0.1)", border: "1px solid rgba(74, 222, 128, 0.25)" }}
+        >
+          <RefreshCw size={13} className={loading ? "animate-spin" : ""} /> {copy.refresh}
+        </button>
+      </div>
+
+      <section className="rounded-2xl p-4 sm:p-5" style={{ background: "linear-gradient(145deg, rgba(5, 42, 20, 0.96), rgba(0, 15, 8, 0.96))", border: "1px solid rgba(74, 222, 128, 0.28)" }}>
+        <div className="flex items-start gap-3 mb-4">
+          <div className="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: "rgba(74, 222, 128, 0.14)" }}>
+            <Bot size={22} className="text-green-300" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-green-300 text-[10px] font-black uppercase tracking-[0.18em]">SENSOTECH AI</p>
+            <h2 className="text-white font-black text-xl mt-1">{copy.title}</h2>
+            <p className="text-white/55 text-xs mt-1">{dateLabel || copy.subtitle}</p>
+          </div>
+        </div>
+        <p className="text-white/65 text-sm mb-4">{copy.subtitle}</p>
+
+        {briefing?.isPartial && (
+          <div className="rounded-lg p-3 mb-3 text-xs text-amber-100/90" style={{ background: "rgba(245, 158, 11, 0.1)", border: "1px solid rgba(245, 158, 11, 0.22)" }}>
+            {copy.partial}
+          </div>
+        )}
+
+        {loading ? (
+          <div className="rounded-xl p-5 text-sm text-white/60 text-center" style={{ background: "rgba(0,0,0,0.22)" }}>
+            <RefreshCw size={19} className="animate-spin mx-auto mb-2 text-green-300" />
+            {copy.generating}
+          </div>
+        ) : error && !briefing ? (
+          <div className="rounded-xl p-4 text-sm text-red-100" style={{ background: "rgba(127, 29, 29, 0.18)", border: "1px solid rgba(248, 113, 113, 0.24)" }}>
+            {error}
+            <button type="button" onClick={() => void loadBriefing(true)} className="block mt-2 font-bold underline underline-offset-2">{copy.refresh}</button>
+          </div>
+        ) : briefing ? (
+          <>
+            <div className="flex items-center justify-between gap-2 mb-3 text-[11px] text-white/45">
+              <span>{briefing.itemCount} {copy.sourceCount}</span>
+              <span>{copy.generated}</span>
+            </div>
+            <div className="rounded-xl p-4 text-sm leading-7 text-white/90 whitespace-pre-wrap" style={{ background: "rgba(0,0,0,0.25)", border: "1px solid rgba(255,255,255,0.07)" }}>
+              {briefing.summary}
+            </div>
+            {briefing.sources.length > 0 && (
+              <div className="mt-4">
+                <h3 className="text-green-200 text-xs font-bold mb-2">{copy.sources}</h3>
+                <div className="flex flex-col gap-2">
+                  {briefing.sources.map((source, index) => (
+                    <a key={source.url} href={source.url} target="_blank" rel="noopener noreferrer" className="rounded-lg p-3 flex items-center justify-between gap-3 text-xs text-white/75 hover:bg-white/5" style={{ background: "rgba(255,255,255,0.035)", border: "1px solid rgba(255,255,255,0.07)" }}>
+                      <span className="min-w-0">
+                        <span className="block text-green-200/70 mb-1">{source.category} · {source.source}</span>
+                        <span className="block line-clamp-2">{index + 1}. {source.title}</span>
+                      </span>
+                      <ExternalLink size={14} className="flex-shrink-0 text-green-300" />
+                    </a>
+                  ))}
+                </div>
+              </div>
+            )}
+          </>
+        ) : null}
+      </section>
+
+      <section className="rounded-2xl p-4" style={{ background: "rgba(0, 15, 0, 0.78)", border: "1px solid rgba(74, 222, 128, 0.2)" }}>
+        <div className="flex items-center gap-2 mb-3">
+          <Sparkles size={18} className="text-green-300" />
+          <h3 className="text-white font-bold text-base">{copy.askTitle}</h3>
+        </div>
+        {messages.length > 0 && (
+          <div className="flex flex-col gap-3 mb-4">
+            {messages.map((message, index) => (
+              <div key={index} className={`max-w-[92%] rounded-xl p-3 text-sm leading-6 whitespace-pre-wrap ${message.role === "user" ? "self-end bg-green-800/70 text-white" : "self-start bg-white/5 text-white/85 border border-white/10"}`}>
+                {message.role === "model" && <Bot size={15} className="inline mr-2 text-green-300" />}
+                {message.text}
+              </div>
+            ))}
+          </div>
+        )}
+        {error && briefing && <p className="text-red-200 text-xs mb-3">{error}</p>}
+        {asking && <p className="text-green-200/70 text-xs mb-3 inline-flex items-center gap-2"><RefreshCw size={13} className="animate-spin" /> {copy.thinking}</p>}
+        <form onSubmit={askQuestion} className="flex items-end gap-2">
+          <textarea
+            value={question}
+            onChange={(event) => setQuestion(event.target.value)}
+            rows={2}
+            maxLength={800}
+            placeholder={copy.placeholder}
+            className="flex-1 resize-none rounded-xl px-3 py-3 text-sm text-white placeholder:text-white/35 outline-none focus:ring-2 focus:ring-green-500/60"
+            style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(74, 222, 128, 0.18)" }}
+          />
+          <button type="submit" disabled={asking || !question.trim()} aria-label={copy.send} className="w-11 h-11 rounded-xl flex items-center justify-center text-black disabled:opacity-40" style={{ background: "linear-gradient(135deg, #4ade80, #86efac)" }}>
+            <Send size={17} />
+          </button>
+        </form>
+      </section>
     </div>
   );
 }
