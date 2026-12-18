@@ -5,6 +5,7 @@ import { fetchOpenMeteoForecastForLocation, formatOpenMeteoFarmContext } from ".
 import { buildPdkvAdvisoryContext } from "../lib/agronomy/pdkv-akola";
 import { buildPdkvAgresco2026Context } from "../lib/agronomy/pdkv-agresco-2026";
 import { buildMpkv2026Context } from "../lib/agronomy/mpkv-rahuri-2026";
+import { buildVnmkv2026Context } from "../lib/agronomy/vnmkv-parbhani-2026";
 
 const router = Router();
 const SATELLITE_CONTEXT_KEY = "sensotechSatelliteAdvisorContextV1";
@@ -298,6 +299,7 @@ async function createActionPlan(context: ReturnType<typeof buildFarmContext>, la
   pdkvAdvisories: ReturnType<typeof buildPdkvAdvisoryContext>["matchedAdvisories"];
   pdkv2026Recommendations: ReturnType<typeof buildPdkvAgresco2026Context>["matchedRecommendations"];
   mpkv2026Recommendations: ReturnType<typeof buildMpkv2026Context>["matchedRecommendations"];
+  vnmkv2026VarietyReferences: ReturnType<typeof buildVnmkv2026Context>["matchedRecommendations"];
 }> {
   if (!isAIConfigured()) throw new Error("FARM_AI_NOT_CONFIGURED");
   const [weather, satellite] = await Promise.all([
@@ -334,6 +336,7 @@ async function createActionPlan(context: ReturnType<typeof buildFarmContext>, la
     productionSystem: context.productionSystem,
     cropPurpose: context.cropPurpose,
   });
+  const vnmkv2026 = buildVnmkv2026Context({ crop: context.crop, location: context.location });
 
   const systemPrompt = [
     "You are SENSOTECH Farm Intelligence, helping Indian farmers make safe, practical decisions.",
@@ -385,6 +388,7 @@ async function createActionPlan(context: ReturnType<typeof buildFarmContext>, la
     pdkv.promptContext,
     pdkv2026.promptContext,
     mpkv2026.promptContext,
+    vnmkv2026.promptContext,
     "Task: Create a simple action plan for the next 3 days. Do not invent exact fertilizer amounts or irrigation timings.",
   ].join("\n\n");
 
@@ -492,6 +496,7 @@ async function createActionPlan(context: ReturnType<typeof buildFarmContext>, la
     pdkvAdvisories: pdkv.matchedAdvisories,
     pdkv2026Recommendations: pdkv2026.matchedRecommendations,
     mpkv2026Recommendations: mpkv2026.matchedRecommendations,
+    vnmkv2026VarietyReferences: vnmkv2026.matchedRecommendations,
   };
 }
 
@@ -564,6 +569,7 @@ router.post("/ask", async (req, res) => {
       productionSystem: context.productionSystem,
       cropPurpose: context.cropPurpose,
     });
+    const vnmkv2026 = buildVnmkv2026Context({ crop: context.crop, location: context.location });
     const systemPrompt = [
       "You are SENSOTECH, a practical farm helper for Indian farmers.",
       "Reply only in " + languageName(input.language) + ". Use everyday words a young child can understand.",
@@ -575,6 +581,7 @@ router.post("/ask", async (req, res) => {
       pdkv.promptContext,
       pdkv2026.promptContext,
       mpkv2026.promptContext,
+      vnmkv2026.promptContext,
       "PDKV Soil Science entries describe nutrient/soil management research; they are not evidence that a crop is suitable to plant and must not be used alone to rank or recommend crops.",
       "Only describe a PDKV advisory if the module confirms a match; otherwise say no matching PDKV advisory is available.",
       "A missing reading is unknown. Never fill it with a guessed or typical value.",
@@ -621,6 +628,8 @@ router.post("/ask", async (req, res) => {
         pdkv2026Recommendations: pdkv2026.matchedRecommendations,
         mpkv2026RecommendationsAvailable: mpkv2026.matchedRecommendations.length > 0,
         mpkv2026Recommendations: mpkv2026.matchedRecommendations,
+        vnmkv2026VarietyReferencesAvailable: vnmkv2026.matchedRecommendations.length > 0,
+        vnmkv2026VarietyReferences: vnmkv2026.matchedRecommendations,
       },
     });
   } catch (error: unknown) {
@@ -680,7 +689,7 @@ router.post("/action-plan", async (req, res) => {
       req.log.warn("Farm AI returned an incomplete structured plan; sending clearly labelled safe checks.");
       res.json({
         plan: createSafeFallbackPlan(input.language),
-        sources: { sensorFresh: false, weatherAvailable: false, satelliteAvailable: false, pdkvAdvisories: [], pdkv2026Recommendations: [], mpkv2026Recommendations: [], fallback: true },
+        sources: { sensorFresh: false, weatherAvailable: false, satelliteAvailable: false, pdkvAdvisories: [], pdkv2026Recommendations: [], mpkv2026Recommendations: [], vnmkv2026VarietyReferences: [], fallback: true },
         generatedAt: new Date().toISOString(),
       });
     } else {
