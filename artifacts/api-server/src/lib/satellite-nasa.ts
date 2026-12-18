@@ -1,3 +1,4 @@
+import { inflateSync } from "node:zlib";
 import type { SatelliteGeometry } from "./satellite-geometry";
 
 /**
@@ -13,7 +14,7 @@ export const NASA_GIBS_LAYERS = [
     description: "Daily regional optical context",
     resolution: "250 m",
     limitation: "A 250 m pixel covers 6.25 hectares. Small farms may occupy only part of one pixel; use this for regional context, not field-level diagnosis.",
-    format: "image/jpeg",
+    format: "image/png",
   },
   {
     id: "modis-aqua-true-color",
@@ -22,7 +23,7 @@ export const NASA_GIBS_LAYERS = [
     description: "Afternoon regional optical context",
     resolution: "250 m",
     limitation: "A 250 m pixel covers 6.25 hectares. Small farms may occupy only part of one pixel; use this for regional context, not field-level diagnosis.",
-    format: "image/jpeg",
+    format: "image/png",
   },
   {
     id: "viirs-snpp-true-color",
@@ -31,7 +32,7 @@ export const NASA_GIBS_LAYERS = [
     description: "Daily regional optical context",
     resolution: "375 m",
     limitation: "This coarse browse image is useful for regional context only. It cannot resolve individual small farms or diagnose crop stress within a field.",
-    format: "image/jpeg",
+    format: "image/png",
   },
   {
     id: "landsat-8-9-hls-l30",
@@ -40,7 +41,7 @@ export const NASA_GIBS_LAYERS = [
     description: "30 m · Harmonized surface reflectance",
     resolution: "30 m",
     limitation: "HLS L30 is a 30 m harmonized surface-reflectance product derived from Landsat 8/9. A 30 m pixel covers 900 m², so a one-acre field contains only about 4–5 pixels. Use it for broad field patterns, not plant-level diagnosis or exact fertilizer decisions.",
-    format: "image/jpeg",
+    format: "image/png",
   },
   {
     id: "modis-terra-ndvi-8day",
@@ -165,12 +166,7 @@ function getLatestDateFromExtent(extent: string, notAfter: string): string | nul
   return latest;
 }
 
-/** Parse a WMS GetCapabilities document and return the layer's newest date. */
-export function parseLatestGibsLayerDate(
-  xml: string,
-  layerId: string,
-  notAfter: string,
-): string | null {
+function getLayerTimeValues(xml: string, layerId: string): string[] | null {
   const stack: GibsLayerTimeNode[] = [];
   let target: GibsLayerTimeNode | null = null;
   const tokenPattern =
@@ -199,8 +195,13 @@ export function parseLatestGibsLayerDate(
     if (!current) continue;
 
     if (/^<(?:\w+:)?Name\b/i.test(token)) {
-      const name = token.replace(/^<[\s\S]*?>/, "").replace(/<\/[\s\S]*$/, "");
-      current.name = decodeXmlText(name.trim());
+      // A WMS Layer can contain nested Style/Name elements after its real
+      // direct-child Name. Never let <Style><Name>default</Name> overwrite
+      // the actual layer identifier.
+      if (current.name === null) {
+        const name = token.replace(/^<[\s\S]*?>/, "").replace(/<\/[\s\S]*$/, "");
+        current.name = decodeXmlText(name.trim());
+      }
       continue;
     }
 
@@ -219,13 +220,213 @@ export function parseLatestGibsLayerDate(
     values.push(...node.extents, ...node.defaults);
     node = node.parent;
   }
+  return values;
+}
 
-  let latest: string | null = null;
-  for (const value of values) {
-    const date = getLatestDateFromExtent(value, notAfter);
-    if (date && (!latest || date > latest)) latest = date;
+/**
+ * Return recent published dates for one exact GIBS layer, newest first.
+ * The dates are selected from the layer's own WMS time extent (including
+ * inherited parent extents), not guessed from a fixed delay.
+ */
+export function parseRecentGibsLayerDates(
+  xml: string,
+  layerId: string,
+  notAfter: string,
+  limit = 12,
+): string[] {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(notAfter) || !Number.isInteger(limit) || limit < 1) {
+    return [];
   }
-  return latest;
+  const values = getLayerTimeValues(xml, layerId);
+  if (!values) return [];
+
+  const dates: string[] = [];
+  let upperDate = notAfter;
+  const maxDates = Math.min(limit, 32);
+  while (dates.length < maxDates) {
+    let latest: string | null = null;
+    for (const value of values) {
+      const date = getLatestDateFromExtent(value, upperDate);
+      if (date && (!latest || date > latest)) latest = date;
+    }
+    if (!latest || dates.includes(latest)) break;
+    dates.push(latest);
+    upperDate = new Date(Date.parse(latest + "T00:00:00.000Z") - 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+  }
+  return dates;
+}
+
+/** Parse a WMS GetCapabilities document and return the layer's newest date. */
+export function parseLatestGibsLayerDate(
+  xml: string,
+  layerId: string,
+  notAfter: string,
+): string | null {
+  return parseRecentGibsLayerDates(xml, layerId, notAfter, 1)[0] ?? null;
+}
+
+const PNG_SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+
+function paethPredictor(left: number, up: number, upperLeft: number): number {
+  const estimate = left + up - upperLeft;
+  const leftDistance = Math.abs(estimate - left);
+  const upDistance = Math.abs(estimate - up);
+  const upperLeftDistance = Math.abs(estimate - upperLeft);
+  if (leftDistance <= upDistance && leftDistance <= upperLeftDistance) return left;
+  if (upDistance <= upperLeftDistance) return up;
+  return upperLeft;
+}
+
+/**
+ * WMS can return HTTP 200 with a valid PNG that is entirely transparent or
+ * black when a published date has no usable pixels around the requested farm.
+ * Decode ordinary 8-bit PNGs and reject those no-data previews before display.
+ */
+export function isUsableNasaGibsPng(image: Uint8Array): boolean {
+  try {
+    const png = Buffer.from(image);
+    if (png.length < 45 || !png.subarray(0, 8).equals(PNG_SIGNATURE)) return false;
+
+    let width = 0;
+    let height = 0;
+    let bitDepth = 0;
+    let colorType = -1;
+    let interlace = -1;
+    let palette: Buffer | null = null;
+    let paletteAlpha: Buffer | null = null;
+    const compressedData: Buffer[] = [];
+
+    let offset = 8;
+    while (offset + 12 <= png.length) {
+      const length = png.readUInt32BE(offset);
+      const type = png.toString("ascii", offset + 4, offset + 8);
+      const dataStart = offset + 8;
+      const dataEnd = dataStart + length;
+      if (dataEnd + 4 > png.length) return false;
+      const chunk = png.subarray(dataStart, dataEnd);
+
+      if (type === "IHDR") {
+        if (length !== 13) return false;
+        width = chunk.readUInt32BE(0);
+        height = chunk.readUInt32BE(4);
+        bitDepth = chunk[8];
+        colorType = chunk[9];
+        interlace = chunk[12];
+      } else if (type === "PLTE") {
+        palette = Buffer.from(chunk);
+      } else if (type === "tRNS") {
+        paletteAlpha = Buffer.from(chunk);
+      } else if (type === "IDAT") {
+        compressedData.push(Buffer.from(chunk));
+      } else if (type === "IEND") {
+        break;
+      }
+      offset = dataEnd + 4;
+    }
+
+    const channelsByType: Record<number, number> = {
+      0: 1,
+      2: 3,
+      3: 1,
+      4: 2,
+      6: 4,
+    };
+    const channels = channelsByType[colorType];
+    if (
+      !width ||
+      !height ||
+      width > 4096 ||
+      height > 4096 ||
+      width * height > 4_000_000 ||
+      bitDepth !== 8 ||
+      interlace !== 0 ||
+      !channels ||
+      compressedData.length === 0 ||
+      (colorType === 3 && (!palette || palette.length < 3 || palette.length % 3 !== 0))
+    ) {
+      return false;
+    }
+
+    const rowBytes = width * channels;
+    const inflated = inflateSync(Buffer.concat(compressedData));
+    if (inflated.length !== height * (rowBytes + 1)) return false;
+    const pixels = Buffer.alloc(height * rowBytes);
+
+    for (let y = 0; y < height; y += 1) {
+      const sourceRow = y * (rowBytes + 1);
+      const filter = inflated[sourceRow];
+      if (filter > 4) return false;
+      const targetRow = y * rowBytes;
+      const priorRow = targetRow - rowBytes;
+
+      for (let x = 0; x < rowBytes; x += 1) {
+        const raw = inflated[sourceRow + 1 + x];
+        const left = x >= channels ? pixels[targetRow + x - channels] : 0;
+        const up = y > 0 ? pixels[priorRow + x] : 0;
+        const upperLeft =
+          y > 0 && x >= channels ? pixels[priorRow + x - channels] : 0;
+        let predictor = 0;
+
+        if (filter === 1) predictor = left;
+        else if (filter === 2) predictor = up;
+        else if (filter === 3) predictor = Math.floor((left + up) / 2);
+        else if (filter === 4) predictor = paethPredictor(left, up, upperLeft);
+
+        pixels[targetRow + x] = (raw + predictor) & 0xff;
+      }
+    }
+
+    let visiblePixels = 0;
+    let nonBlackPixels = 0;
+    const totalPixels = width * height;
+
+    for (let index = 0; index < totalPixels; index += 1) {
+      const pixelOffset = index * channels;
+      let red = 0;
+      let green = 0;
+      let blue = 0;
+      let alpha = 255;
+
+      if (colorType === 0) {
+        red = green = blue = pixels[pixelOffset];
+      } else if (colorType === 2) {
+        red = pixels[pixelOffset];
+        green = pixels[pixelOffset + 1];
+        blue = pixels[pixelOffset + 2];
+      } else if (colorType === 3) {
+        const paletteIndex = pixels[pixelOffset];
+        const paletteOffset = paletteIndex * 3;
+        if (paletteOffset + 2 >= (palette?.length ?? 0)) return false;
+        red = palette![paletteOffset];
+        green = palette![paletteOffset + 1];
+        blue = palette![paletteOffset + 2];
+        alpha = paletteAlpha?.[paletteIndex] ?? 255;
+      } else if (colorType === 4) {
+        red = green = blue = pixels[pixelOffset];
+        alpha = pixels[pixelOffset + 1];
+      } else {
+        red = pixels[pixelOffset];
+        green = pixels[pixelOffset + 1];
+        blue = pixels[pixelOffset + 2];
+        alpha = pixels[pixelOffset + 3];
+      }
+
+      if (alpha > 8) {
+        visiblePixels += 1;
+        if (Math.max(red, green, blue) > 4) nonBlackPixels += 1;
+      }
+    }
+
+    const minimumUsefulPixels = Math.max(10, Math.ceil(totalPixels * 0.001));
+    return (
+      visiblePixels >= minimumUsefulPixels &&
+      nonBlackPixels >= minimumUsefulPixels
+    );
+  } catch {
+    return false;
+  }
 }
 
 async function fetchGibsCapabilities(): Promise<string> {
@@ -263,12 +464,27 @@ async function fetchGibsCapabilities(): Promise<string> {
   }
 }
 
+export async function findRecentNasaGibsDates(
+  layer: NasaGibsLayer,
+  notAfter: string,
+  limit = 12,
+): Promise<string[]> {
+  const xml = await fetchGibsCapabilities();
+  const dates = parseRecentGibsLayerDates(
+    xml,
+    getNasaGibsLayer(layer).layerId,
+    notAfter,
+    limit,
+  );
+  if (!dates.length) throw new Error("NASA_GIBS_NO_AVAILABLE_DATE");
+  return dates;
+}
+
 export async function findLatestNasaGibsDate(
   layer: NasaGibsLayer,
   notAfter: string,
 ): Promise<string> {
-  const xml = await fetchGibsCapabilities();
-  const latest = parseLatestGibsLayerDate(xml, getNasaGibsLayer(layer).layerId, notAfter);
+  const latest = (await findRecentNasaGibsDates(layer, notAfter, 1))[0];
   if (!latest) throw new Error("NASA_GIBS_NO_AVAILABLE_DATE");
   return latest;
 }
@@ -323,9 +539,9 @@ function getImageDimensions(geometry: SatelliteGeometry) {
 }
 
 /**
- * Request the newest published NASA GIBS WMS image on or before the chosen
- * upper date for the saved farm boundary. The imageDate returned to callers
- * is taken from the layer's live GetCapabilities time extent.
+ * Request the newest published NASA GIBS image with usable local pixels.
+ * If the newest global layer date is empty over the farm, step back through
+ * recent dates published for that same layer and return the first usable PNG.
  */
 export async function requestNasaGibsImage(
   geometry: SatelliteGeometry,
@@ -333,32 +549,57 @@ export async function requestNasaGibsImage(
   notAfter: string,
 ): Promise<{ response: Response; imageDate: string }> {
   const definition = getNasaGibsLayer(layer);
-  const imageDate = await findLatestNasaGibsDate(layer, notAfter);
+  const imageDates = await findRecentNasaGibsDates(layer, notAfter, 12);
   const bounds = getBounds(geometry);
   const { width, height } = getImageDimensions(geometry);
-  const query = new URLSearchParams({
-    SERVICE: "WMS",
-    REQUEST: "GetMap",
-    VERSION: "1.1.1",
-    LAYERS: definition.layerId,
-    STYLES: "",
-    SRS: "EPSG:4326",
-    BBOX: [
-      bounds.minLongitude,
-      bounds.minLatitude,
-      bounds.maxLongitude,
-      bounds.maxLatitude,
-    ].join(","),
-    WIDTH: String(width),
-    HEIGHT: String(height),
-    FORMAT: definition.format,
-    TRANSPARENT: "FALSE",
-    TIME: imageDate,
-  });
 
-  const response = await fetch(GIBS_WMS_URL + "?" + query.toString(), {
-    headers: { Accept: definition.format },
-    signal: AbortSignal.timeout(45_000),
-  });
-  return { response, imageDate };
+  for (const imageDate of imageDates) {
+    const query = new URLSearchParams({
+      SERVICE: "WMS",
+      REQUEST: "GetMap",
+      VERSION: "1.1.1",
+      LAYERS: definition.layerId,
+      STYLES: "",
+      SRS: "EPSG:4326",
+      BBOX: [
+        bounds.minLongitude,
+        bounds.minLatitude,
+        bounds.maxLongitude,
+        bounds.maxLatitude,
+      ].join(","),
+      WIDTH: String(width),
+      HEIGHT: String(height),
+      FORMAT: "image/png",
+      TRANSPARENT: "TRUE",
+      TIME: imageDate,
+    });
+
+    const providerResponse = await fetch(GIBS_WMS_URL + "?" + query.toString(), {
+      headers: { Accept: "image/png" },
+      signal: AbortSignal.timeout(45_000),
+    });
+
+    if (providerResponse.status === 429) {
+      throw new Error("NASA_GIBS_RATE_LIMIT");
+    }
+    if (!providerResponse.ok) continue;
+
+    const contentType = providerResponse.headers.get("content-type") || "";
+    if (!contentType.toLowerCase().includes("image/png")) continue;
+
+    const imageBytes = Buffer.from(await providerResponse.arrayBuffer());
+    if (!imageBytes.length || imageBytes.length > 8 * 1024 * 1024) continue;
+    if (!isUsableNasaGibsPng(imageBytes)) continue;
+
+    return {
+      response: new Response(imageBytes, {
+        status: 200,
+        headers: { "Content-Type": "image/png" },
+      }),
+      imageDate,
+    };
+  }
+
+  throw new Error("NASA_GIBS_NO_LOCAL_IMAGE");
 }
+
