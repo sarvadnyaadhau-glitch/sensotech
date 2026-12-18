@@ -67,11 +67,7 @@ test("builds one NASA AppEEARS point task for Terra/Aqua vegetation and day/nigh
   });
   assert.equal(task.task_type, "point");
   assert.equal(task.task_name, "SENSOTECH-MODIS-mauli-20260201");
-  const params = task.params as {
-    dates: Array<{ startDate: string; endDate: string }>;
-    layers: Array<{ product: string; layer: string }>;
-    coordinates: Array<{ id: string; latitude: number; longitude: number }>;
-  };
+  const params = task.params;
   assert.deepEqual(params.dates, [{ startDate: "01-01-2026", endDate: "02-01-2026" }]);
   assert.deepEqual(
     new Set(params.layers.map((layer) => layer.product)),
