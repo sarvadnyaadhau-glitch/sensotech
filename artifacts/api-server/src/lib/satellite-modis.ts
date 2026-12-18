@@ -6,7 +6,7 @@ const RESULT_CACHE_TTL_MS = 10 * 60 * 1000;
 const MAX_CSV_BYTES = 6 * 1024 * 1024;
 const TASK_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export const MODIS_MAX_RANGE_DAYS = 365;
+export const MODIS_MAX_RANGE_DAYS = 1095;
 export const MODIS_COLLECTION = "061";
 
 export const MODIS_PRODUCTS = [
