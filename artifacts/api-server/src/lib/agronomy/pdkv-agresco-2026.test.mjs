@@ -21,7 +21,7 @@ function ids(result) {
 
 test("indexes a substantial but explicitly partial subset of the official PDKV document", () => {
   assert.equal(PDKV_AGRESCO_2026_OFFICIAL_CROP_TECH_RECOMMENDATION_COUNT, 76);
-  assert.ok(PDKV_AGRESCO_2026_INDEXED_RECORD_COUNT >= 59);
+  assert.ok(PDKV_AGRESCO_2026_INDEXED_RECORD_COUNT >= 65);
   assert.ok(PDKV_AGRESCO_2026_INDEXED_RECORD_COUNT > 25);
 });
 
@@ -141,4 +141,99 @@ test("source metadata is preserved in matched references without exposing raw de
   assert.equal(record.researchSeason, "2025-26");
   assert.equal(record.approvalYear, 2026);
   assert.ok(!JSON.stringify(record).includes("75 ppm"));
+});
+
+
+test("green gram seed-treatment record matches the exact PDKV Rhizobium isolate reference", () => {
+  const result = buildPdkvAgresco2026Context({
+    ...base,
+    crop: "Green gram",
+    cropStage: "pre-sowing seed treatment",
+  });
+  const record = result.matchedRecommendations.find(
+    (item) => item.id === "pdkv-2026-green-gram-rhizobium-seed-treatment",
+  );
+  assert.ok(record);
+  assert.equal(record.sourceRecommendationNumber, 37);
+});
+
+test("pigeonpea pod-fly record requires a matching pod-formation stage", () => {
+  const beforePods = buildPdkvAgresco2026Context({
+    ...base,
+    crop: "Pigeonpea",
+    cropStage: "flowering",
+  });
+  const podStage = buildPdkvAgresco2026Context({
+    ...base,
+    crop: "Pigeonpea",
+    cropStage: "50% pod formation",
+  });
+  assert.ok(!ids(beforePods).includes("pdkv-2026-pigeonpea-pod-borer"));
+  assert.ok(ids(podStage).includes("pdkv-2026-pigeonpea-pod-borer"));
+  const record = podStage.matchedRecommendations.find(
+    (item) => item.id === "pdkv-2026-pigeonpea-pod-borer",
+  );
+  assert.match(record.title, /pod-fly/i);
+});
+
+test("stored-pulse UV reference is limited to a post-harvest storage context", () => {
+  const fieldCrop = buildPdkvAgresco2026Context({
+    ...base,
+    crop: "Bengal Gram",
+    cropStage: "vegetative",
+  });
+  const storedCrop = buildPdkvAgresco2026Context({
+    ...base,
+    crop: "Bengal Gram",
+    cropStage: "post-harvest storage",
+  });
+  assert.ok(!ids(fieldCrop).includes("pdkv-2026-stored-pulse-uv-beetle-control"));
+  assert.ok(ids(storedCrop).includes("pdkv-2026-stored-pulse-uv-beetle-control"));
+  assert.doesNotMatch(storedCrop.promptContext, /60 minutes|10 centimetres|10 cm/i);
+});
+
+test("nutrition-garden evidence matches household garden requests, not normal crop fields", () => {
+  const field = buildPdkvAgresco2026Context({
+    ...base,
+    crop: "Cotton",
+    cropStage: "vegetative",
+  });
+  const garden = buildPdkvAgresco2026Context({
+    ...base,
+    crop: "Nutrition garden",
+    cropStage: "kitchen garden",
+  });
+  assert.ok(!ids(field).includes("pdkv-2026-nutrition-garden-extension"));
+  assert.ok(ids(garden).includes("pdkv-2026-nutrition-garden-extension"));
+});
+
+test("West Vidarbha mustard demonstration evidence is region-specific", () => {
+  const akola = buildPdkvAgresco2026Context({
+    ...base,
+    crop: "Mustard",
+    cropStage: "farmer training and demonstration",
+    location: "Akola, Maharashtra",
+  });
+  const nashik = buildPdkvAgresco2026Context({
+    ...base,
+    crop: "Mustard",
+    cropStage: "farmer training and demonstration",
+    location: "Nashik, Maharashtra",
+  });
+  assert.ok(ids(akola).includes("pdkv-2026-west-vidarbha-mustard-demonstration"));
+  assert.ok(!ids(nashik).includes("pdkv-2026-west-vidarbha-mustard-demonstration"));
+});
+
+test("PDKV extension outcomes are labelled as evidence, not individual-farm guarantees", () => {
+  const result = buildPdkvAgresco2026Context({
+    ...base,
+    crop: "Mustard",
+    cropStage: "farmer training and demonstration",
+  });
+  const record = result.matchedRecommendations.find(
+    (item) => item.id === "pdkv-2026-west-vidarbha-mustard-demonstration",
+  );
+  assert.ok(record);
+  assert.match(record.applicability, /West Vidarbha/i);
+  assert.match(record.verificationStatus, /Official PDKV PDF/i);
 });
