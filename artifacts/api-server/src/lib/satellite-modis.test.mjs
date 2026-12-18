@@ -134,7 +134,7 @@ test("parses Terra and Aqua vegetation samples with QA filtering and scaled NDVI
     longitude: 77.01,
   });
 
-  assert.equal(result.vegetation.length, 2);
+  assert.equal(result.vegetation.length, 3);
   assert.deepEqual(result.vegetation[0], {
     date: "2026-01-01",
     terraNdvi: 0.65,
@@ -148,6 +148,13 @@ test("parses Terra and Aqua vegetation samples with QA filtering and scaled NDVI
     terraEvi: null,
     aquaNdvi: 0.6,
     aquaEvi: 0.4,
+  });
+  assert.deepEqual(result.vegetation[2], {
+    date: "2026-01-17",
+    terraNdvi: null,
+    terraEvi: null,
+    aquaNdvi: null,
+    aquaEvi: null,
   });
   assert.equal(result.quality.terraVegetationAccepted, 1);
   assert.equal(result.quality.terraVegetationRejected, 1);
