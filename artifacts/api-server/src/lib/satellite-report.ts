@@ -53,6 +53,7 @@ const SENTINEL2_MEANINGS: Record<SatelliteLayer, string> = {
 };
 
 const SENTINEL2_20M = new Set<SatelliteLayer>([
+  "swir-composite",
   "red-edge-composite", "ndre", "ndre2", "ndre3", "reci", "mtci", "mcari",
   "tcari", "ndmi", "msi", "mndwi", "bsi", "ndbi", "nbr", "nbr2", "ndsi",
 ]);
@@ -128,7 +129,7 @@ export const SATELLITE_REPORT_LAYERS: SatelliteReportLayer[] = [
     label: SENTINEL1_DETAILS[id].label,
     mode: "sentinel-1" as const,
     source: "Copernicus Sentinel-1 GRD",
-    resolution: "10 m output grid",
+    resolution: "10 m-class source; 640 px report preview",
     meaning: SENTINEL1_DETAILS[id].meaning,
     limitation: "Radar depends on crop structure, surface roughness, soil/wetness, geometry and acquisition conditions. It is not a direct soil-moisture or nutrient test.",
   })),
