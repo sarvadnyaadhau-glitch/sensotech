@@ -11,10 +11,12 @@
  * DBSKKV, Dapoli. It lists released crop varieties and 76 crop-production
  * technology recommendations.
  *
- * This module indexes a selected farmer-relevant subset of the official PDF,
- * including released varieties and agronomy, crop-protection, horticulture,
- * storage and extension records. It is NOT a complete transcription of all 76
- * numbered recommendations or the separate machinery releases.
+ * This module indexes seven released-variety records plus all 76 numbered
+ * recommendations from the official crop-production technology list. The
+ * numbered records include agronomy, crop protection, horticulture, livestock,
+ * post-harvest, farm machinery, value addition and extension/enterprise studies.
+ * The 76 numbered recommendations are distinct from the separately released
+ * varieties and the separate 10 farm-implement/machinery releases.
  *
  * Safety/data policy:
  * - Match recommendations only against explicit crop, district, season,
