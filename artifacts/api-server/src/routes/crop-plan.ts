@@ -3,6 +3,7 @@ import { Router, type Request } from "express";
 import { ai, isAIConfigured } from "@workspace/integrations-gemini-ai";
 import { buildPdkvAgresco2026Context, type PdkvAgresco2026Reference } from "../lib/agronomy/pdkv-agresco-2026";
 import { buildMpkv2026Context, type Mpkv2026Reference } from "../lib/agronomy/mpkv-rahuri-2026";
+import { buildVnmkv2026Context, type Vnmkv2026Reference } from "../lib/agronomy/vnmkv-parbhani-2026";
 
 const router = Router();
 
@@ -110,6 +111,24 @@ function buildCropPlanningMpkvReferences(
       cropPurpose: optionalText(details.cropPurpose, 100),
     }).matchedRecommendations;
 
+    return matched.length ? [{ crop, recommendations: matched }] : [];
+  });
+}
+
+type VnmkvCropReferenceGroup = {
+  crop: string;
+  recommendations: Vnmkv2026Reference[];
+};
+
+function buildCropPlanningVnmkvReferences(
+  crops: string[],
+  details: Record<string, unknown>,
+): VnmkvCropReferenceGroup[] {
+  const location = optionalText(details.farmLocation ?? details.location, 160);
+  if (!location) return [];
+
+  return crops.flatMap((crop) => {
+    const matched = buildVnmkv2026Context({ crop, location }).matchedRecommendations;
     return matched.length ? [{ crop, recommendations: matched }] : [];
   });
 }
@@ -521,6 +540,7 @@ router.post("/recommend", async (req, res) => {
     const mpkv2026References = buildCropPlanningMpkvReferences(crops, {
       farmLocation, soilType, irrigationMethod, season, cropSequence, productionSystem, cropPurpose, cropStage,
     });
+    const vnmkv2026References = buildCropPlanningVnmkvReferences(crops, { farmLocation });
     const response = formatRecommendation(crops, sensorData, language || "en");
     res.json({
       type: "recommendation",
@@ -528,6 +548,7 @@ router.post("/recommend", async (req, res) => {
       answer: response,
       pdkv2026References,
       mpkv2026References,
+      vnmkv2026References,
     });
   } catch {
     res.status(500).json({ answer: "Failed to generate recommendations." });
@@ -651,6 +672,7 @@ router.post("/ask", async (req, res) => {
     const mpkv2026References = buildCropPlanningMpkvReferences(crops, {
       farmLocation, soilType, irrigationMethod, season, cropSequence, productionSystem, cropPurpose, cropStage,
     });
+    const vnmkv2026References = buildCropPlanningVnmkvReferences(crops, { farmLocation });
     const response = formatRecommendation(crops, sensorData, l);
     return res.json({
       type: "recommendation",
@@ -658,6 +680,7 @@ router.post("/ask", async (req, res) => {
       answer: response,
       pdkv2026References,
       mpkv2026References,
+      vnmkv2026References,
     });
   }
 
