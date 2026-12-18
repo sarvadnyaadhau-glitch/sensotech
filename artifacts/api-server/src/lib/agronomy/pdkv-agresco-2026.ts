@@ -292,7 +292,7 @@ const ENTRIES: PdkvAgresco2026Entry[] = [
     verificationStatus: SOURCE_VERIFICATION,
     cropAliases: ["maize", "corn", "मका", "मक्का"],
     farmerGuidance: "PDKV's Joint AGRESCO 2026 document includes a paired-row planting and nutrient-management recommendation for hybrid maize. Match the hybrid, soil test, irrigation and planting arrangement before any fertilizer schedule is calculated.",
-    sourceDetail: "The source gives paired rows 45-90-45 × 20 cm, 5 tonnes FYM/ha and 150:75:75 kg N:P2O5:K2O per ha.",
+    sourceDetail: "The source gives paired rows 45-90-45 × 20 cm, 5 tonnes FYM/ha and 150:75:75 kg N:P:K per ha as printed in the Marathi document. Confirm the phosphorus/potassium nutrient basis before calculator use.",
   },
   {
     id: "pdkv-2026-sunflower-nutrient-management",
@@ -308,7 +308,7 @@ const ENTRIES: PdkvAgresco2026Entry[] = [
     verificationStatus: SOURCE_VERIFICATION,
     cropAliases: ["sunflower", "सूर्यफूल", "सूरजमुखी"],
     farmerGuidance: "PDKV's Joint AGRESCO 2026 document includes a sunflower nutrient-management practice with organic manure and foliar micronutrients at defined crop stages. Check the soil-test report, product labels and current local package before deciding quantities.",
-    sourceDetail: "The source lists 100% recommended fertilizer dose (80:60:30 N:P2O5:K2O kg/ha) plus FYM 5 t/ha, and 0.25% Zn-EDTA, 0.25% Fe-EDTA and 0.2% borax sprays at 35 and 55 days after sowing.",
+    sourceDetail: "The source lists 100% recommended fertilizer dose (80:60:30 kg N:P:K/ha, as printed) plus FYM 5 t/ha, and 0.25% Zn-EDTA, 0.25% Fe-EDTA and 0.2% borax sprays at 35 and 55 days after sowing. Confirm the nutrient basis and local product labels before calculator use.",
   },
   {
     id: "pdkv-2026-soybean-bbf",
@@ -375,7 +375,7 @@ const ENTRIES: PdkvAgresco2026Entry[] = [
     verificationStatus: SOURCE_VERIFICATION,
     cropAliases: ["linseed", "alsi", "अंबाडी", "जवस"],
     farmerGuidance: "PDKV's Joint AGRESCO 2026 document includes a linseed nutrient-management practice combining a reduced mineral nutrient dose with vermicompost. Verify the locally applicable recommended dose and soil-test result before calculating actual quantities.",
-    sourceDetail: "The source lists 75% of the recommended nutrient dose (30:15:15 kg N:P2O5:K2O/ha) plus 750 kg vermicompost/ha.",
+    sourceDetail: "The source lists 75% of the recommended nutrient dose (30:15:15 kg N:P:K/ha, as printed) plus 750 kg vermicompost/ha. Confirm the phosphorus/potassium nutrient basis before calculator use.",
   },
   {
     id: "pdkv-2026-mustard-nutrient-management",
@@ -391,7 +391,7 @@ const ENTRIES: PdkvAgresco2026Entry[] = [
     verificationStatus: SOURCE_VERIFICATION,
     cropAliases: ["mustard", "rai", "sarson", "मोहरी", "सरसों"],
     farmerGuidance: "PDKV's Joint AGRESCO 2026 document includes a mustard nutrient-management practice with split nitrogen and sulphur. Validate the current soil test and the current package of practices before choosing fertilizer products or quantities.",
-    sourceDetail: "The source recommends 80:40:0 kg N:P2O5:K2O/ha plus 30 kg sulphur/ha; half the nitrogen at sowing and half 30 days after sowing, with sulphur at sowing.",
+    sourceDetail: "The source recommends 80:40:0 kg N:P:K/ha as printed, plus 30 kg sulphur/ha; half the nitrogen at sowing and half 30 days after sowing, with sulphur at sowing. Confirm the phosphorus/potassium nutrient basis before calculator use.",
   },
   {
     id: "pdkv-2026-rainfed-cotton-potassium-schoenite",
