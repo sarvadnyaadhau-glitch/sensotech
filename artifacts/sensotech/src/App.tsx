@@ -259,7 +259,11 @@ function DeviceProfileSync() {
 
       root.dataset.device = device;
       root.dataset.input = hasTouch ? "touch" : "pointer";
-      root.dataset.orientation = width >= viewportHeight ? "landscape" : "portrait";
+      const orientation = window.screen.orientation?.type;
+      const isLandscape = orientation
+        ? orientation.startsWith("landscape")
+        : window.innerWidth >= window.innerHeight;
+      root.dataset.orientation = isLandscape ? "landscape" : "portrait";
       root.style.setProperty("--sens-viewport-height", `${Math.round(viewportHeight)}px`);
     };
 
