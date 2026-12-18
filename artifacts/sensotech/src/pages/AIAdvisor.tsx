@@ -130,6 +130,9 @@ export default function AIAdvisor({
           soilType,
           irrigationMethod,
           cropSequence,
+          cropSeason,
+          productionSystem,
+          cropPurpose,
           farmLocation,
           sensorData: sensor.data,
           sensorStatus: {
