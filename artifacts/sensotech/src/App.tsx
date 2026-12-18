@@ -241,6 +241,48 @@ function AuthExperience({
   );
 }
 
+
+function DeviceProfileSync() {
+  useEffect(() => {
+    const root = document.documentElement;
+    const pointerQuery = window.matchMedia("(pointer: coarse)");
+    const updateProfile = () => {
+      const width = window.innerWidth;
+      const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
+      const hasTouch = pointerQuery.matches || (navigator.maxTouchPoints ?? 0) > 0;
+      const device = width < 768
+        ? "mobile"
+        : hasTouch && width <= 1366
+          ? "tablet"
+          : "desktop";
+
+      root.dataset.device = device;
+      root.dataset.input = hasTouch ? "touch" : "pointer";
+      root.dataset.orientation = width >= viewportHeight ? "landscape" : "portrait";
+      root.style.setProperty("--sens-viewport-height", `${Math.round(viewportHeight)}px`);
+    };
+
+    updateProfile();
+    window.addEventListener("resize", updateProfile, { passive: true });
+    window.addEventListener("orientationchange", updateProfile, { passive: true });
+    window.visualViewport?.addEventListener("resize", updateProfile, { passive: true });
+    pointerQuery.addEventListener("change", updateProfile);
+
+    return () => {
+      window.removeEventListener("resize", updateProfile);
+      window.removeEventListener("orientationchange", updateProfile);
+      window.visualViewport?.removeEventListener("resize", updateProfile);
+      pointerQuery.removeEventListener("change", updateProfile);
+      delete root.dataset.device;
+      delete root.dataset.input;
+      delete root.dataset.orientation;
+      root.style.removeProperty("--sens-viewport-height");
+    };
+  }, []);
+
+  return null;
+}
+
 function ClerkApiAuthBridge() {
   const { getToken } = useAuth();
 
@@ -555,6 +597,7 @@ export default function App() {
           window.dispatchEvent(new PopStateEvent("popstate"));
         }}
       >
+        <DeviceProfileSync />
         <ClerkApiAuthBridge />
         <ClerkRoutes />
       </ClerkProvider>
