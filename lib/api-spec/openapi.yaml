@@ -44,6 +44,63 @@ paths:
           description: Authentication required
         "502":
           description: News sources are temporarily unavailable
+  /news/briefing:
+    get:
+      operationId: getDailyFarmerNewsBriefing
+      tags: [news]
+      summary: Get today's AI farmer news briefing
+      description: Uses only relevant stories published on the current India-local calendar date from the connected agriculture news feeds.
+      parameters:
+        - name: language
+          in: query
+          schema:
+            type: string
+            enum: [en, hi, mr]
+        - name: refresh
+          in: query
+          description: Force a fresh news-feed fetch and briefing generation.
+          schema:
+            type: string
+            enum: ["1"]
+      responses:
+        "200":
+          description: AI-generated daily farmer briefing and source list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NewsBriefingResponse"
+        "401":
+          description: Authentication required
+        "502":
+          description: News sources or AI briefing service unavailable
+        "503":
+          description: Gemini AI is not configured
+  /news/briefing/ask:
+    post:
+      operationId: askDailyFarmerNewsAssistant
+      tags: [news]
+      summary: Ask a follow-up question about today's agriculture news
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewsBriefingAskRequest"
+      responses:
+        "200":
+          description: Farmer-friendly answer grounded in today's connected news
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NewsBriefingAskResponse"
+        "400":
+          description: Question is required
+        "401":
+          description: Authentication required
+        "502":
+          description: News sources or AI assistant unavailable
+        "503":
+          description: Gemini AI is not configured
   /farm-ai/ask:
     post:
       operationId: askFarmAI
@@ -148,6 +205,87 @@ components:
         - fetchedAt
         - isStale
         - isPartial
+    NewsBriefingSource:
+      type: object
+      properties:
+        title:
+          type: string
+        source:
+          type: string
+        category:
+          type: string
+        url:
+          type: string
+          format: uri
+        publishedAt:
+          type: string
+          format: date-time
+          nullable: true
+      required: [title, source, category, url, publishedAt]
+    NewsBriefingResponse:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+        summary:
+          type: string
+        generatedAt:
+          type: string
+          format: date-time
+        itemCount:
+          type: integer
+        isPartial:
+          type: boolean
+        sources:
+          type: array
+          items:
+            $ref: "#/components/schemas/NewsBriefingSource"
+      required: [date, summary, generatedAt, itemCount, isPartial, sources]
+    NewsBriefingChatMessage:
+      type: object
+      properties:
+        role:
+          type: string
+          enum: [user, model]
+        text:
+          type: string
+          maxLength: 800
+      required: [role, text]
+    NewsBriefingAskRequest:
+      type: object
+      properties:
+        question:
+          type: string
+          maxLength: 800
+        language:
+          type: string
+          enum: [en, hi, mr]
+        history:
+          type: array
+          maxItems: 6
+          items:
+            $ref: "#/components/schemas/NewsBriefingChatMessage"
+      required: [question, language]
+    NewsBriefingAskResponse:
+      type: object
+      properties:
+        answer:
+          type: string
+        sources:
+          type: array
+          items:
+            type: object
+            properties:
+              title:
+                type: string
+              source:
+                type: string
+              url:
+                type: string
+                format: uri
+            required: [title, source, url]
+      required: [answer, sources]
     HealthStatus:
       type: object
       properties:
