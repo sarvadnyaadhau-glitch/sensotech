@@ -275,7 +275,6 @@ export function buildPdkvAdvisoryContext(input: PdkvFarmInput): {
       "Applicability: " + advisory.applicability,
       "Why matched: " + advisory.matchReason,
       "Farmer-facing summary: " + advisory.farmerGuidance,
-      "Research source text (reference only; not a current dose): " + advisory.sourceRecommendation,
     ].join("\n"),
   );
 
