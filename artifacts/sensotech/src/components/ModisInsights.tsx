@@ -158,7 +158,9 @@ export default function ModisInsights({
   useEffect(() => {
     if (!taskId || taskStatus === "done" || taskStatus === "error") return;
     let active = true;
-    const timer = window.setTimeout(async () => {
+    let timer: number | undefined;
+
+    const poll = async () => {
       try {
         const response = await apiFetch("/api/satellite/modis/analysis/" + encodeURIComponent(taskId));
         const payload = (await response.json().catch(() => ({}))) as TaskPollResponse & { error?: string };
@@ -166,23 +168,28 @@ export default function ModisInsights({
         if (!active) return;
         setTaskStatus(payload.status);
         setProgress(payload.progress);
+
         if (payload.status === "done" && payload.result) {
           setResult(payload.result);
           setError(null);
         } else if (payload.status === "error") {
           setError(payload.error || "NASA could not produce usable MODIS results for this date range.");
+        } else {
+          timer = window.setTimeout(() => void poll(), 12_000);
         }
       } catch (cause) {
         if (!active) return;
         setError(cause instanceof Error ? cause.message : "NASA MODIS results are temporarily unavailable.");
         setTaskStatus("error");
       }
-    }, 12_000);
+    };
+
+    timer = window.setTimeout(() => void poll(), 12_000);
     return () => {
       active = false;
-      window.clearTimeout(timer);
+      if (timer !== undefined) window.clearTimeout(timer);
     };
-  }, [taskId, taskStatus, progress]);
+  }, [taskId, taskStatus]);
 
   const startAnalysis = async () => {
     if (!boundarySaved || !provider?.configured || isSubmitting) return;
