@@ -76,6 +76,20 @@ type Vnmkv2026Source = {
   verificationStatus: string;
 };
 
+type PocraDistrictOption = { dtncode: number; dtname: string; is_pocra: number };
+type PocraTalukaOption = { thncode: number; thname: string; dtncode: number };
+type PocraVillageOption = { vincode: number; vlname: string; thncode: number; dtncode: number };
+type PocraSoilSource = {
+  available: boolean;
+  district?: { code: number; name: string };
+  taluka?: { code: number; name: string };
+  village?: { code: number; name: string };
+  parameters: Array<{ id: number; parameter: string; min: number; max: number; unit: string }>;
+  sourceUrl: string;
+  dataDate: null;
+  notice: string;
+};
+
 type RecommendationCard = {
   status: "ready" | "check" | "hold";
   title: string;
@@ -106,6 +120,14 @@ export default function AIAdvisor({
   const [cropSeason, setCropSeason] = useState("not-specified");
   const [productionSystem, setProductionSystem] = useState("not-specified");
   const [cropPurpose, setCropPurpose] = useState("");
+  const [pocraDistricts, setPocraDistricts] = useState<PocraDistrictOption[]>([]);
+  const [pocraTalukas, setPocraTalukas] = useState<PocraTalukaOption[]>([]);
+  const [pocraVillages, setPocraVillages] = useState<PocraVillageOption[]>([]);
+  const [pocraDistrictCode, setPocraDistrictCode] = useState("");
+  const [pocraTalukaCode, setPocraTalukaCode] = useState("");
+  const [pocraVillageCode, setPocraVillageCode] = useState("");
+  const [pocraLoading, setPocraLoading] = useState(false);
+  const [pocraOptionsError, setPocraOptionsError] = useState("");
   const [actionPlan, setActionPlan] = useState<{
     summary: string;
     recommendations: {
@@ -118,7 +140,7 @@ export default function AIAdvisor({
   } | null>(null);
   const [planning, setPlanning] = useState(false);
   const [planError, setPlanError] = useState("");
-  const [planSources, setPlanSources] = useState<{ sensorFresh: boolean; weatherAvailable: boolean; satelliteAvailable: boolean; pdkvAdvisories?: PdkvAdvisorySource[]; pdkv2026Recommendations?: PdkvAgresco2026Source[]; mpkv2026Recommendations?: Mpkv2026Source[]; vnmkv2026VarietyReferences?: Vnmkv2026Source[] } | null>(null);
+  const [planSources, setPlanSources] = useState<{ sensorFresh: boolean; weatherAvailable: boolean; satelliteAvailable: boolean; pdkvAdvisories?: PdkvAdvisorySource[]; pdkv2026Recommendations?: PdkvAgresco2026Source[]; mpkv2026Recommendations?: Mpkv2026Source[]; vnmkv2026VarietyReferences?: Vnmkv2026Source[]; pocraSoilContext?: PocraSoilSource } | null>(null);
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState("");
   const [error, setError] = useState("");
@@ -136,6 +158,21 @@ export default function AIAdvisor({
     error: lang === "hi" ? "सेंसर कनेक्शन में समस्या" : lang === "mr" ? "सेन्सर कनेक्शनमध्ये अडचण" : "Sensor connection problem",
     loading: lang === "hi" ? "सेंसर जांच रहे हैं…" : lang === "mr" ? "सेन्सर तपासत आहोत…" : "Checking sensor…",
   }[sensor.status];
+
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        const response = await apiFetch("/api/farm-ai/pocra/districts");
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(payload.error || "PoCRA district list unavailable");
+        if (active) setPocraDistricts(Array.isArray(payload.districts) ? payload.districts : []);
+      } catch {
+        if (active) setPocraOptionsError("PoCRA village selector is temporarily unavailable.");
+      }
+    })();
+    return () => { active = false; };
+  }, []);
 
   const askAdvisor = async (value = question) => {
     const cleanQuestion = value.trim();
@@ -164,6 +201,9 @@ export default function AIAdvisor({
           productionSystem,
           cropPurpose,
           farmLocation,
+          pocraLocation: pocraDistrictCode && pocraTalukaCode && pocraVillageCode
+            ? { districtCode: pocraDistrictCode, talukaCode: pocraTalukaCode, villageCode: pocraVillageCode }
+            : null,
           sensorData: sensor.data,
           sensorStatus: {
             status: sensor.status,
@@ -213,6 +253,9 @@ export default function AIAdvisor({
           productionSystem,
           cropPurpose,
           farmLocation,
+          pocraLocation: pocraDistrictCode && pocraTalukaCode && pocraVillageCode
+            ? { districtCode: pocraDistrictCode, talukaCode: pocraTalukaCode, villageCode: pocraVillageCode }
+            : null,
           sensorData: sensor.data,
           sensorStatus: {
             status: sensor.status,
@@ -233,7 +276,7 @@ export default function AIAdvisor({
     } finally {
       setPlanning(false);
     }
-  }, [planning, farmId, currentFarmName, lang, cropTypeInput, cropStage, soilType, irrigationMethod, cropSequence, cropSeason, productionSystem, cropPurpose, farmLocation, sensor.data, sensor.status, sensor.isFresh, sensor.isDemoFallback, sensor.lastUpdatedAt]);
+  }, [planning, farmId, currentFarmName, lang, cropTypeInput, cropStage, soilType, irrigationMethod, cropSequence, cropSeason, productionSystem, cropPurpose, farmLocation, pocraDistrictCode, pocraTalukaCode, pocraVillageCode, sensor.data, sensor.status, sensor.isFresh, sensor.isDemoFallback, sensor.lastUpdatedAt]);
 
   useEffect(() => {
     if (sensor.loading) return;
@@ -509,6 +552,73 @@ export default function AIAdvisor({
               <p className="text-xs text-white/45">{lang === "hi" ? "मौसम का स्थान" : lang === "mr" ? "हवामानाचे ठिकाण" : "Weather location"}</p>
               <p className="mt-1 text-sm font-semibold text-white">📍 Akola, Maharashtra</p>
             </div>
+            <div className="rounded-xl border border-cyan-700/30 bg-cyan-950/15 p-3 sm:col-span-2">
+              <p className="text-xs font-semibold text-cyan-100">PoCRA / NBSS village soil reference (optional)</p>
+              <p className="mt-1 text-[11px] leading-5 text-white/50">Choose the exact village to load its published soil-property ranges. These are village-wide references, not your farm's test report.</p>
+              <div className="mt-3 grid gap-2 sm:grid-cols-3">
+                <label className="text-xs text-white/65">
+                  District
+                  <select value={pocraDistrictCode} onChange={async (event) => {
+                    const code = event.target.value;
+                    setPocraDistrictCode(code);
+                    setPocraTalukaCode("");
+                    setPocraVillageCode("");
+                    setPocraTalukas([]);
+                    setPocraVillages([]);
+                    setPocraOptionsError("");
+                    if (!code) return;
+                    setPocraLoading(true);
+                    try {
+                      const response = await apiFetch(`/api/farm-ai/pocra/districts/${code}/talukas`);
+                      const payload = await response.json().catch(() => ({}));
+                      if (!response.ok) throw new Error(payload.error || "Taluka list unavailable");
+                      setPocraTalukas(Array.isArray(payload.talukas) ? payload.talukas : []);
+                    } catch {
+                      setPocraOptionsError("Could not load talukas. Please retry.");
+                    } finally {
+                      setPocraLoading(false);
+                    }
+                  }} className="mt-1 w-full rounded-xl border border-white/15 bg-[#102014] px-3 py-2.5 text-sm text-white outline-none focus:border-cyan-500">
+                    <option value="">Select district</option>
+                    {pocraDistricts.map((item) => <option key={item.dtncode} value={item.dtncode}>{item.dtname}{item.is_pocra ? " · PoCRA" : ""}</option>)}
+                  </select>
+                </label>
+                <label className="text-xs text-white/65">
+                  Taluka
+                  <select value={pocraTalukaCode} disabled={!pocraDistrictCode || pocraLoading} onChange={async (event) => {
+                    const code = event.target.value;
+                    setPocraTalukaCode(code);
+                    setPocraVillageCode("");
+                    setPocraVillages([]);
+                    setPocraOptionsError("");
+                    if (!code) return;
+                    setPocraLoading(true);
+                    try {
+                      const response = await apiFetch(`/api/farm-ai/pocra/talukas/${code}/villages`);
+                      const payload = await response.json().catch(() => ({}));
+                      if (!response.ok) throw new Error(payload.error || "Village list unavailable");
+                      setPocraVillages(Array.isArray(payload.villages) ? payload.villages : []);
+                    } catch {
+                      setPocraOptionsError("Could not load villages. Please retry.");
+                    } finally {
+                      setPocraLoading(false);
+                    }
+                  }} className="mt-1 w-full rounded-xl border border-white/15 bg-[#102014] px-3 py-2.5 text-sm text-white outline-none focus:border-cyan-500 disabled:opacity-40">
+                    <option value="">Select taluka</option>
+                    {pocraTalukas.map((item) => <option key={item.thncode} value={item.thncode}>{item.thname}</option>)}
+                  </select>
+                </label>
+                <label className="text-xs text-white/65">
+                  Village
+                  <select value={pocraVillageCode} disabled={!pocraTalukaCode || pocraLoading} onChange={(event) => setPocraVillageCode(event.target.value)} className="mt-1 w-full rounded-xl border border-white/15 bg-[#102014] px-3 py-2.5 text-sm text-white outline-none focus:border-cyan-500 disabled:opacity-40">
+                    <option value="">Select village</option>
+                    {pocraVillages.map((item) => <option key={item.vincode} value={item.vincode}>{item.vlname}</option>)}
+                  </select>
+                </label>
+              </div>
+              {pocraLoading && <p className="mt-2 text-[11px] text-cyan-100/70">Loading PoCRA locations…</p>}
+              {pocraOptionsError && <p role="status" className="mt-2 text-[11px] text-amber-200">{pocraOptionsError}</p>}
+            </div>
             <label className="text-xs text-white/65">
               {lang === "hi" ? "मिट्टी का प्रकार (पता हो तो)" : lang === "mr" ? "मातीचा प्रकार (माहित असल्यास)" : "Soil type (optional)"}
               <input value={soilType} onChange={(event) => setSoilType(event.target.value)} placeholder="e.g. Black cotton soil" maxLength={80} className="mt-1 w-full rounded-xl border border-white/15 bg-black/30 px-3 py-2.5 text-sm text-white outline-none focus:border-green-500" />
@@ -563,6 +673,24 @@ export default function AIAdvisor({
                 <span className="rounded-full border border-white/10 px-2.5 py-1">Weather: {planSources.weatherAvailable ? "available" : "unavailable"}</span>
                 <span className="rounded-full border border-white/10 px-2.5 py-1">Satellite: {planSources.satelliteAvailable ? "saved analysis used" : "not available"}</span>
               </div>}
+              {planSources?.pocraSoilContext?.available && (
+                <div className="rounded-xl border border-cyan-700/30 bg-cyan-950/15 p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs font-semibold text-cyan-100">PoCRA / NBSS village soil reference</p>
+                    <a href={planSources.pocraSoilContext.sourceUrl} target="_blank" rel="noreferrer" className="text-[10px] text-cyan-200 underline">Official source</a>
+                  </div>
+                  <p className="mt-1 text-[11px] text-white/55">{planSources.pocraSoilContext.village?.name}, {planSources.pocraSoilContext.taluka?.name}, {planSources.pocraSoilContext.district?.name}</p>
+                  <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                    {planSources.pocraSoilContext.parameters.map((item) => (
+                      <div key={item.id} className="rounded-lg border border-white/10 bg-black/20 p-2">
+                        <p className="text-[10px] text-white/55">{item.parameter}</p>
+                        <p className="mt-1 text-xs font-semibold text-white">{item.min}–{item.max} <span className="font-normal text-white/50">{item.unit}</span></p>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="mt-2 text-[10px] leading-4 text-amber-100/80">{planSources.pocraSoilContext.notice}</p>
+                </div>
+              )}
               {planSources?.pdkvAdvisories?.map((source) => (
                 <a
                   key={source.id}
