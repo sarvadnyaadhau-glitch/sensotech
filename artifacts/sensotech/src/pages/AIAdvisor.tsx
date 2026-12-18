@@ -35,7 +35,7 @@ type PdkvAdvisorySource = {
 type PdkvAgresco2026Source = {
   id: string;
   title: string;
-  kind: "variety" | "crop-practice" | "nutrient-management" | "cropping-system";
+  kind: "variety" | "crop-practice" | "nutrient-management" | "cropping-system" | "post-harvest" | "livestock" | "value-addition" | "farm-machinery" | "agri-enterprise" | "research-evidence";
   applicability: string;
   matchReason: string;
   sourceLabel: string;
