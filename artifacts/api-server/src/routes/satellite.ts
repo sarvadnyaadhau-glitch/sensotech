@@ -581,7 +581,7 @@ router.post("/modis/analysis", async (req, res) => {
     (Date.parse(to + "T00:00:00Z") - Date.parse(from + "T00:00:00Z")) /
     86_400_000;
   if (rangeDays > MODIS_MAX_RANGE_DAYS) {
-    res.status(400).json({ error: "Choose a MODIS date range of 365 days or less." });
+    res.status(400).json({ error: "Choose a MODIS date range of 3 years or less." });
     return;
   }
   if (!isModisConfigured()) {
