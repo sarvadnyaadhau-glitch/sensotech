@@ -1095,6 +1095,7 @@ export default function SatelliteView({
       setSatelliteAIMessages((current) => [...current, { role: "user", content: question }]);
       setSatelliteAIQuestion("");
     } else {
+      setSatelliteAIMessages([]);
       setSatelliteReport(null);
       setSatelliteReportImages([]);
       setSatelliteReportUnavailableLayers([]);
