@@ -43,6 +43,7 @@ type PdkvAgresco2026Source = {
   approvalYear: 2026;
   researchSeason: "2025-26";
   sourcePage: string;
+  sourceRecommendationNumber?: number;
   verificationStatus: string;
 };
 
@@ -554,7 +555,7 @@ export default function AIAdvisor({
                   title={source.applicability + " | " + source.matchReason + " | " + source.sourcePage}
                   className="inline-flex rounded-full border border-cyan-700/40 bg-cyan-900/20 px-2.5 py-1 text-[10px] text-cyan-100 hover:bg-cyan-800/40"
                 >
-                  PDKV AGRESCO 2026 · {source.title}
+                  PDKV AGRESCO 2026 · {source.sourceRecommendationNumber ? `#${source.sourceRecommendationNumber} · ` : ""}{source.title}
                 </a>
               ))}
               {actionPlan.actions.map((item, index) => (
