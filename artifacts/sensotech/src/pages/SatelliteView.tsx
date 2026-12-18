@@ -1143,15 +1143,15 @@ export default function SatelliteView({
 
   return (
     <main
-      className="relative min-h-screen overflow-hidden"
+      className="sens-app-screen sens-app-satellite relative min-h-screen overflow-hidden"
       style={{
         background:
           "radial-gradient(ellipse at top, rgba(20, 83, 45, 0.35), transparent 55%), #020a04",
       }}
     >
-      <div className="relative z-10 flex min-h-screen flex-col">
+      <div className="sens-app-inner relative z-10 flex min-h-screen flex-col">
         <header
-          className="flex items-center gap-3 border-b px-4 py-4"
+          className="sens-app-header flex items-center gap-3 border-b px-4 py-4"
           style={{ borderColor: "rgba(74, 222, 128, 0.15)" }}
         >
           <AppSidebar currentFarmName={currentFarmName} onNavigate={onMenuNavigate} />
@@ -1184,7 +1184,7 @@ export default function SatelliteView({
           </span>
         </header>
 
-        <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-5 px-4 py-5 pb-10 sm:px-6">
+        <div className="sens-app-content sens-satellite-content mx-auto flex w-full max-w-6xl flex-1 flex-col gap-5 px-4 py-5 pb-10 sm:px-6">
           <section
             className="rounded-2xl border p-4 sm:p-5"
             style={{
