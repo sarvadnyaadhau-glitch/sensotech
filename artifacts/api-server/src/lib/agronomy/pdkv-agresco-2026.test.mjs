@@ -168,10 +168,10 @@ test("pigeonpea pod-fly record requires a matching pod-formation stage", () => {
     crop: "Pigeonpea",
     cropStage: "50% pod formation",
   });
-  assert.ok(!ids(beforePods).includes("pdkv-2026-pigeonpea-pod-borer"));
-  assert.ok(ids(podStage).includes("pdkv-2026-pigeonpea-pod-borer"));
+  assert.ok(!ids(beforePods).includes("pdkv-2026-pigeonpea-pod-fly"));
+  assert.ok(ids(podStage).includes("pdkv-2026-pigeonpea-pod-fly"));
   const record = podStage.matchedRecommendations.find(
-    (item) => item.id === "pdkv-2026-pigeonpea-pod-borer",
+    (item) => item.id === "pdkv-2026-pigeonpea-pod-fly",
   );
   assert.match(record.title, /pod-fly/i);
 });
