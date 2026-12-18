@@ -248,15 +248,15 @@ test("pre-existing crop-practice records retain their official numbered AGRESCO 
   const mustard = buildPdkvAgresco2026Context({
     ...base,
     crop: "Mustard",
-    cropStage: "late sowing",
+    cropStage: "vegetative",
     season: "rabi",
   });
   const chitosan = soybean.matchedRecommendations.find(
     (item) => item.id === "pdkv-2026-soybean-chitosan-copper-nano",
   );
-  const mustardVariety = mustard.matchedRecommendations.find(
-    (item) => item.id === "pdkv-2026-mustard-kartik-late-sowing",
+  const mustardPractice = mustard.matchedRecommendations.find(
+    (item) => item.id === "pdkv-2026-mustard-nutrient-management",
   );
   assert.equal(chitosan?.sourceRecommendationNumber, 1);
-  assert.equal(mustardVariety?.sourceRecommendationNumber, 2);
+  assert.equal(mustardPractice?.sourceRecommendationNumber, 18);
 });
