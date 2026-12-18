@@ -334,17 +334,6 @@ async function createActionPlan(context: ReturnType<typeof buildFarmContext>, la
     productionSystem: context.productionSystem,
     cropPurpose: context.cropPurpose,
   });
-  const mpkv2026 = buildMpkv2026Context({
-    crop: context.crop,
-    cropStage: context.cropStage,
-    soilType: context.soilType,
-    irrigationMethod: context.irrigationMethod,
-    location: context.location,
-    season: context.cropSeason,
-    cropSequence: context.cropSequence,
-    productionSystem: context.productionSystem,
-    cropPurpose: context.cropPurpose,
-  });
 
   const systemPrompt = [
     "You are SENSOTECH Farm Intelligence, helping Indian farmers make safe, practical decisions.",
@@ -554,6 +543,17 @@ router.post("/ask", async (req, res) => {
       cropSequence: context.cropSequence,
     });
     const pdkv2026 = buildPdkvAgresco2026Context({
+      crop: context.crop,
+      cropStage: context.cropStage,
+      soilType: context.soilType,
+      irrigationMethod: context.irrigationMethod,
+      location: context.location,
+      season: context.cropSeason,
+      cropSequence: context.cropSequence,
+      productionSystem: context.productionSystem,
+      cropPurpose: context.cropPurpose,
+    });
+    const mpkv2026 = buildMpkv2026Context({
       crop: context.crop,
       cropStage: context.cropStage,
       soilType: context.soilType,
