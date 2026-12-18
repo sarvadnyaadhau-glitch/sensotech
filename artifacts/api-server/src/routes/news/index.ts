@@ -742,7 +742,6 @@ router.post("/briefing/ask", async (req, res) => {
         },
       ],
       // Leave enough room for a complete answer in English, Hindi, and Marathi.
-      maxOutputTokens: 1400,
       config: { systemInstruction, maxOutputTokens: 1400 },
     });
     let answer = response.text?.trim() ?? "";
