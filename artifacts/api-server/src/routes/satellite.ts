@@ -4,6 +4,7 @@ import { ai, isAIConfigured } from "@workspace/integrations-gemini-ai";
 import { getSatelliteEvalscript, isSatelliteLayer, type SatelliteLayer } from "../lib/satellite-indices";
 import { getSentinel1Evalscript, isSentinel1Layer, type Sentinel1Layer } from "../lib/satellite-sar";
 import { getNasaGibsBounds, getNasaGibsLayer, isNasaGibsLayer, requestNasaGibsImage, type NasaGibsLayer } from "../lib/satellite-nasa";
+import { getSatelliteReportLayerCatalog } from "../lib/satellite-report";
 import { isEcostressLayer, requestEcostressPreview } from "../lib/satellite-ecostress";
 import {
   AppEearsTaskSubmissionError,
@@ -35,7 +36,11 @@ const OWNER_EMAILS = new Set([
   "vanshalmadhau@gmail.com",
 ]);
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
+const MAX_REPORT_LAYER_IMAGE_BYTES = 2 * 1024 * 1024;
+const MAX_REPORT_TOTAL_IMAGE_BYTES = 12 * 1024 * 1024;
+const REPORT_IMAGE_DIMENSION = 640;
 const MAX_DATE_RANGE_DAYS = 60;
+const MAX_SATELLITE_REPORT_CONTEXT_AGE_DAYS = 30;
 
 interface SavedBoundary {
   geometry: SatelliteGeometry;
@@ -52,6 +57,138 @@ let cachedTokenExpiresAt = 0;
 function getAuthUserId(req: Request): string | null {
   const { userId } = getAuth(req);
   return userId ?? null;
+}
+
+function normalizeGeminiHistory(value: unknown) {
+  if (!Array.isArray(value)) return [];
+  return value
+    .slice(-8)
+    .filter(
+      (item: unknown) =>
+        !!item &&
+        typeof item === "object" &&
+        ((item as Record<string, unknown>).role === "user" ||
+          (item as Record<string, unknown>).role === "assistant") &&
+        typeof (item as Record<string, unknown>).content === "string",
+    )
+    .map((item: Record<string, unknown>) => ({
+      role: item.role === "assistant" ? "model" : "user",
+      parts: [{ text: String(item.content).slice(0, 3000) }],
+    }));
+}
+
+async function mapWithConcurrency<T, R>(
+  items: T[],
+  concurrency: number,
+  worker: (item: T, index: number) => Promise<R>,
+): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let nextIndex = 0;
+  const runWorker = async () => {
+    while (true) {
+      const index = nextIndex;
+      nextIndex += 1;
+      if (index >= items.length) return;
+      results[index] = await worker(items[index], index);
+    }
+  };
+  await Promise.all(
+    Array.from({ length: Math.min(Math.max(1, concurrency), items.length) }, () => runWorker()),
+  );
+  return results;
+}
+
+interface SavedSatelliteReportContext {
+  source: string;
+  layer: string;
+  from: string;
+  to: string;
+  generatedAt: string;
+  answer: string;
+  imageCount: number;
+}
+
+async function getSavedSatelliteReportContext(
+  userId: string,
+  farmId: string,
+): Promise<SavedSatelliteReportContext | null> {
+  try {
+    const user = await clerkClient.users.getUser(userId);
+    const privateMetadata = (user.privateMetadata ?? {}) as Record<string, unknown>;
+    const contexts = privateMetadata[SATELLITE_ADVISOR_CONTEXT_KEY];
+    if (!contexts || typeof contexts !== "object" || Array.isArray(contexts)) return null;
+    const raw = (contexts as Record<string, unknown>)[farmId];
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+    const item = raw as Record<string, unknown>;
+    const generatedAt = typeof item.generatedAt === "string" ? item.generatedAt : "";
+    const generatedTime = Date.parse(generatedAt);
+    const age = Date.now() - generatedTime;
+    if (
+      !Number.isFinite(generatedTime) ||
+      age < -5 * 60_000 ||
+      age > MAX_SATELLITE_REPORT_CONTEXT_AGE_DAYS * 86_400_000 ||
+      typeof item.answer !== "string" ||
+      !item.answer.trim()
+    ) {
+      return null;
+    }
+    return {
+      source: typeof item.source === "string" ? item.source.slice(0, 140) : "Multi-source satellite report",
+      layer: typeof item.layer === "string" ? item.layer.slice(0, 100) : "All available image layers",
+      from: typeof item.from === "string" ? item.from.slice(0, 20) : "",
+      to: typeof item.to === "string" ? item.to.slice(0, 20) : "",
+      generatedAt,
+      answer: item.answer.slice(0, 4200),
+      imageCount: Number.isFinite(Number(item.imageCount)) ? Number(item.imageCount) : 0,
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function saveSatelliteReportContext(
+  userId: string,
+  farmId: string,
+  context: Omit<SavedSatelliteReportContext, "answer"> & { answer: string; farmName: string },
+): Promise<boolean> {
+  try {
+    const user = await clerkClient.users.getUser(userId);
+    const privateMetadata = (user.privateMetadata ?? {}) as Record<string, unknown>;
+    const existingRaw = privateMetadata[SATELLITE_ADVISOR_CONTEXT_KEY];
+    const existing =
+      existingRaw && typeof existingRaw === "object" && !Array.isArray(existingRaw)
+        ? (existingRaw as Record<string, unknown>)
+        : {};
+
+    for (const answerLimit of [3600, 2800, 2200, 1600]) {
+      const nextContexts = {
+        ...existing,
+        [farmId]: {
+          farmName: context.farmName.slice(0, 120),
+          source: context.source.slice(0, 140),
+          satelliteMode: "multi-layer",
+          layer: context.layer.slice(0, 100),
+          from: context.from,
+          to: context.to,
+          generatedAt: context.generatedAt,
+          imageCount: context.imageCount,
+          answer: context.answer.slice(0, answerLimit),
+        },
+      };
+      const nextPrivateMetadata = {
+        ...privateMetadata,
+        [SATELLITE_ADVISOR_CONTEXT_KEY]: nextContexts,
+      };
+      if (serializedMetadataBytes(nextPrivateMetadata) > MAX_PRIVATE_METADATA_BYTES) continue;
+      await clerkClient.users.updateUserMetadata(userId, {
+        privateMetadata: nextPrivateMetadata,
+      });
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
 }
 
 async function canAccessSatelliteFarm(userId: string, farmId: string): Promise<boolean> {
@@ -179,6 +316,7 @@ function getImageBoundsGeometry(bounds: [number, number, number, number]): Satel
 
 function getImageDimensions(
   geometry: SatelliteGeometry,
+  maxDimension = 1920,
 ): { width: number; height: number } {
   const polygons =
     geometry.type === "Polygon"
@@ -203,7 +341,6 @@ function getImageDimensions(
   // The Sentinel preview now covers a wider context (about 3x the farm bounds).
   // Increase the output raster proportionally so the added context does not
   // unnecessarily reduce the ground sampling detail of the original preview.
-  const maxDimension = 1920;
   if (ratio >= 1) {
     return { width: maxDimension, height: Math.max(480, Math.round(maxDimension / ratio)) };
   }
@@ -260,11 +397,12 @@ async function requestSatelliteImage(
   layer: SatelliteLayer,
   from: string,
   to: string,
+  maxDimension = 1920,
 ): Promise<Response> {
   const accessToken = await getAccessToken();
   const imageBounds = getExpandedImageBounds(geometry);
   const imageGeometry = getImageBoundsGeometry(imageBounds);
-  const { width, height } = getImageDimensions(imageGeometry);
+  const { width, height } = getImageDimensions(imageGeometry, maxDimension);
   const requestBody = {
     input: {
       bounds: {
@@ -324,11 +462,12 @@ async function requestSentinel1Image(
   layer: Sentinel1Layer,
   from: string,
   to: string,
+  maxDimension = 1920,
 ): Promise<Response> {
   const accessToken = await getAccessToken();
   const imageBounds = getExpandedImageBounds(geometry);
   const imageGeometry = getImageBoundsGeometry(imageBounds);
-  const { width, height } = getImageDimensions(imageGeometry);
+  const { width, height } = getImageDimensions(imageGeometry, maxDimension);
   const requestBody = {
     input: {
       bounds: {
