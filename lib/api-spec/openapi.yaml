@@ -346,6 +346,10 @@ components:
               type:
                 - number
                 - "null"
+            salinity:
+              type:
+                - number
+                - "null"
             nitrogen:
               type:
                 - number
@@ -441,6 +445,8 @@ components:
         ph:
           type: [number, "null"]
         ec:
+          type: [number, "null"]
+        salinity:
           type: [number, "null"]
         nitrogen:
           type: [number, "null"]
