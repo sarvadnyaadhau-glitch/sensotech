@@ -731,20 +731,44 @@ router.post("/briefing/ask", async (req, res) => {
       "Always write the brand as SENSOTECH.",
     ].join("\n");
 
-    const response = await gemini.ai.models.generateContent({
+    const questionContent = `Farmer's question: ${question}\nTODAY'S INDIA-LOCAL-DATE (${today.dateKey}) NEWS JSON:\n${buildNewsContext(today.items)}`;
+    let response = await gemini.ai.models.generateContent({
       model: "gemini-3-flash-preview",
       contents: [
         ...history,
         {
           role: "user",
-          parts: [{
-            text: `Farmer's question: ${question}\nTODAY'S INDIA-LOCAL-DATE (${today.dateKey}) NEWS JSON:\n${buildNewsContext(today.items)}`,
-          }],
+          parts: [{ text: questionContent }],
         },
       ],
-      config: { systemInstruction, maxOutputTokens: 620 },
+      // Leave enough room for a complete answer in English, Hindi, and Marathi.
+      config: { systemInstruction, maxOutputTokens: 1400 },
     });
-    const answer = response.text?.trim() ?? "";
+    let answer = response.text?.trim() ?? "";
+    let finishReason = String(response.candidates?.[0]?.finishReason ?? "");
+
+    // Do not silently return a cut-off answer when Gemini reaches its token cap.
+    // Continue from the generated text, without repeating the earlier response.
+    for (let attempt = 0; answer && finishReason === "MAX_TOKENS" && attempt < 2; attempt += 1) {
+      response = await gemini.ai.models.generateContent({
+        model: "gemini-3-flash-preview",
+        contents: [
+          ...history,
+          { role: "user", parts: [{ text: questionContent }] },
+          { role: "model", parts: [{ text: answer }] },
+          {
+            role: "user",
+            parts: [{
+              text: "Continue from the exact point where the previous answer stopped. Do not repeat any earlier points or sentences. Finish the explanation clearly, including any remaining steps or important cautions.",
+            }],
+          },
+        ],
+        config: { systemInstruction, maxOutputTokens: 900 },
+      });
+      const continuation = response.text?.trim() ?? "";
+      if (continuation) answer = `${answer}\n\n${continuation}`;
+      finishReason = String(response.candidates?.[0]?.finishReason ?? "");
+    }
     if (!answer) {
       res.status(502).json({ error: "SENSOTECH AI returned an empty answer. Please try again." });
       return;
