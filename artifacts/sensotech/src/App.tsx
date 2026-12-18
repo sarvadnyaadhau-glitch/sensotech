@@ -22,12 +22,13 @@ import FarmDashboard from "@/pages/FarmDashboard";
 import AIAdvisor from "@/pages/AIAdvisor";
 import VoiceAI from "@/pages/VoiceAI";
 import SatelliteView from "@/pages/SatelliteView";
+import CameraAI from "@/pages/CameraAI";
 import { type SidebarDestination } from "@/components/AppSidebar";
 import { type Language } from "@/lib/translations";
 import { setApiAuthTokenGetter } from "@/lib/api-url";
 import { setAuthTokenGetter } from "@workspace/api-client-react";
 
-type Step = "language" | "profile" | "home" | "dashboard" | "ai" | "voiceai" | "satellite";
+type Step = "language" | "profile" | "home" | "dashboard" | "ai" | "voiceai" | "satellite" | "camera";
 type NavTab = "home" | "chat" | "news";
 
 interface Profile {
@@ -463,6 +464,18 @@ function AuthenticatedApp() {
         profileModalRequest={profileModalRequest}
         onProfileModalHandled={() => setProfileModalRequest(false)}
         onMenuNavigate={handleMenuNavigate}
+        onOpenCamera={() => setStep("camera")}
+      />
+    );
+  }
+
+  if (step === "camera") {
+    return (
+      <CameraAI
+        farmId={activeFarm || defaultFarmId}
+        farmName={currentFarmName}
+        lang={lang}
+        onBack={() => setStep("home")}
       />
     );
   }
