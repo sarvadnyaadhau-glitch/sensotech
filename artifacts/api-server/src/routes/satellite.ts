@@ -634,6 +634,13 @@ router.post("/modis/analysis", async (req, res) => {
       [MODIS_TASKS_METADATA_KEY]: nextTaskMap,
     };
 
+    if (serializedMetadataBytes(nextPrivateMetadata) > MAX_PRIVATE_METADATA_BYTES) {
+      res.status(413).json({
+        error: "Your account metadata is full. Remove an old saved boundary or unused account metadata before starting another MODIS task.",
+      });
+      return;
+    }
+
     await clerkClient.users.updateUserMetadata(userId, {
       privateMetadata: nextPrivateMetadata,
     });
