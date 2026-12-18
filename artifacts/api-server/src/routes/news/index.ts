@@ -99,6 +99,13 @@ const AGRICULTURE_TERMS = [
   "खत",
   "हवामान",
   "पाऊस",
+  "शेतकऱ्य",
+  "शेतकऱ्यांसाठी",
+  "शेतकऱ्यांना",
+  "पिक",
+  "पिकांसाठी",
+  "शेतमाल",
+  "बाजारभाव",
 ];
 
 const SPECIFIC_FARMER_SCHEME_TERMS = [
@@ -213,6 +220,12 @@ const EXCLUDED_CONTENT_FORMAT_TERMS = [
   "चर्चासत्र",
   "परिचर्चा",
 ];
+  "episode",
+  "ep.",
+  "livestream",
+  "radio show",
+  "conversation with",
+  "discussion with",
 
 function hasAnyTerm(text: string, terms: string[]): boolean {
   return terms.some((term) => text.includes(term));
