@@ -6,8 +6,36 @@ import { buildPdkvAdvisoryContext } from "../lib/agronomy/pdkv-akola";
 import { buildPdkvAgresco2026Context } from "../lib/agronomy/pdkv-agresco-2026";
 import { buildMpkv2026Context } from "../lib/agronomy/mpkv-rahuri-2026";
 import { buildVnmkv2026Context } from "../lib/agronomy/vnmkv-parbhani-2026";
+import { buildPocraVillageSoilContext, fetchPocraDistricts, fetchPocraTalukas, fetchPocraVillages, type PocraVillageSelection } from "../lib/agronomy/pocra-soil-context";
 
 const router = Router();
+
+router.get("/pocra/districts", async (req, res) => {
+  if (!getAuth(req).userId) return res.status(401).json({ error: "Authentication required." });
+  try {
+    res.json({ districts: await fetchPocraDistricts() });
+  } catch {
+    res.status(502).json({ error: "PoCRA district list is temporarily unavailable." });
+  }
+});
+
+router.get("/pocra/districts/:districtCode/talukas", async (req, res) => {
+  if (!getAuth(req).userId) return res.status(401).json({ error: "Authentication required." });
+  try {
+    res.json({ talukas: await fetchPocraTalukas(req.params.districtCode) });
+  } catch {
+    res.status(502).json({ error: "PoCRA taluka list is temporarily unavailable." });
+  }
+});
+
+router.get("/pocra/talukas/:talukaCode/villages", async (req, res) => {
+  if (!getAuth(req).userId) return res.status(401).json({ error: "Authentication required." });
+  try {
+    res.json({ villages: await fetchPocraVillages(req.params.talukaCode) });
+  } catch {
+    res.status(502).json({ error: "PoCRA village list is temporarily unavailable." });
+  }
+});
 const SATELLITE_CONTEXT_KEY = "sensotechSatelliteAdvisorContextV1";
 const MAX_CONTEXT_AGE_DAYS = 30;
 const OWNER_EMAILS = new Set([
@@ -286,6 +314,13 @@ function buildFarmContext(input: Record<string, unknown>) {
     productionSystem: cleanText(input.productionSystem, 40),
     cropPurpose: cleanText(input.cropPurpose, 80),
     location: cleanText(input.farmLocation, 180),
+    pocraLocation: input.pocraLocation && typeof input.pocraLocation === "object" && !Array.isArray(input.pocraLocation)
+      ? {
+          districtCode: cleanText((input.pocraLocation as Record<string, unknown>).districtCode, 8),
+          talukaCode: cleanText((input.pocraLocation as Record<string, unknown>).talukaCode, 8),
+          villageCode: cleanText((input.pocraLocation as Record<string, unknown>).villageCode, 8),
+        } satisfies PocraVillageSelection
+      : null,
     sensorData,
     sensorStatus,
     fresh,
@@ -300,11 +335,13 @@ async function createActionPlan(context: ReturnType<typeof buildFarmContext>, la
   pdkv2026Recommendations: ReturnType<typeof buildPdkvAgresco2026Context>["matchedRecommendations"];
   mpkv2026Recommendations: ReturnType<typeof buildMpkv2026Context>["matchedRecommendations"];
   vnmkv2026VarietyReferences: ReturnType<typeof buildVnmkv2026Context>["matchedRecommendations"];
+  pocraSoilContext: Awaited<ReturnType<typeof buildPocraVillageSoilContext>>;
 }> {
   if (!isAIConfigured()) throw new Error("FARM_AI_NOT_CONFIGURED");
-  const [weather, satellite] = await Promise.all([
+  const [weather, satellite, pocraSoilContext] = await Promise.all([
     getWeatherContext(context.location),
     getSatelliteContext(userId, context.farmId),
+    buildPocraVillageSoilContext(context.pocraLocation),
   ]);
   const pdkv = buildPdkvAdvisoryContext({
     crop: context.crop,
@@ -370,6 +407,7 @@ async function createActionPlan(context: ReturnType<typeof buildFarmContext>, la
     "PDKV Soil Science entries describe nutrient/soil management research; they are not evidence that a crop is suitable to plant and must not be used alone to rank or recommend crops.",
     "The PDKV Soil Science page does not show the approval year for each listed entry. Never call these entries 2026 or claim they are the latest package. Treat them as research references only, not direct current fertilizer prescriptions.",
     "Do not output numeric fertilizer rates, concentrations, amendment doses or schedules from PDKV context. For exact input amounts require a current applicable university package and a laboratory soil test.",
+    "PoCRA NBSS village soil ranges are regional background only, never the selected farm's own readings. Never diagnose deficiencies or calculate fertilizer/amendment doses from these min/max ranges. Prefer verified lab tests and calibrated field measurements.",
     "Always spell the brand SENSOTECH in uppercase.",
   ].join("\n");
 
@@ -389,6 +427,7 @@ async function createActionPlan(context: ReturnType<typeof buildFarmContext>, la
     pdkv2026.promptContext,
     mpkv2026.promptContext,
     vnmkv2026.promptContext,
+    pocraSoilContext.promptContext,
     "Task: Create a simple action plan for the next 3 days. Do not invent exact fertilizer amounts or irrigation timings.",
   ].join("\n\n");
 
@@ -497,6 +536,7 @@ async function createActionPlan(context: ReturnType<typeof buildFarmContext>, la
     pdkv2026Recommendations: pdkv2026.matchedRecommendations,
     mpkv2026Recommendations: mpkv2026.matchedRecommendations,
     vnmkv2026VarietyReferences: vnmkv2026.matchedRecommendations,
+    pocraSoilContext,
   };
 }
 
@@ -535,9 +575,10 @@ router.post("/ask", async (req, res) => {
 
   try {
     const context = buildFarmContext(input);
-    const [weather, satellite] = await Promise.all([
+    const [weather, satellite, pocraSoilContext] = await Promise.all([
       getWeatherContext(context.location),
       getSatelliteContext(userId, context.farmId),
+      buildPocraVillageSoilContext(context.pocraLocation),
     ]);
     const pdkv = buildPdkvAdvisoryContext({
       crop: context.crop,
@@ -582,6 +623,8 @@ router.post("/ask", async (req, res) => {
       pdkv2026.promptContext,
       mpkv2026.promptContext,
       vnmkv2026.promptContext,
+      pocraSoilContext.promptContext,
+      "PoCRA village ranges are not plot-specific test results. Never infer deficiency or calculate fertilizer doses from them.",
       "PDKV Soil Science entries describe nutrient/soil management research; they are not evidence that a crop is suitable to plant and must not be used alone to rank or recommend crops.",
       "Only describe a PDKV advisory if the module confirms a match; otherwise say no matching PDKV advisory is available.",
       "A missing reading is unknown. Never fill it with a guessed or typical value.",
@@ -630,6 +673,7 @@ router.post("/ask", async (req, res) => {
         mpkv2026Recommendations: mpkv2026.matchedRecommendations,
         vnmkv2026VarietyReferencesAvailable: vnmkv2026.matchedRecommendations.length > 0,
         vnmkv2026VarietyReferences: vnmkv2026.matchedRecommendations,
+        pocraSoilContext,
       },
     });
   } catch (error: unknown) {
@@ -677,6 +721,7 @@ router.post("/action-plan", async (req, res) => {
         pdkvAdvisories: result.pdkvAdvisories,
         pdkv2026Recommendations: result.pdkv2026Recommendations,
         mpkv2026Recommendations: result.mpkv2026Recommendations,
+        pocraSoilContext: result.pocraSoilContext,
       },
       generatedAt: new Date().toISOString(),
     });
@@ -689,7 +734,7 @@ router.post("/action-plan", async (req, res) => {
       req.log.warn("Farm AI returned an incomplete structured plan; sending clearly labelled safe checks.");
       res.json({
         plan: createSafeFallbackPlan(input.language),
-        sources: { sensorFresh: false, weatherAvailable: false, satelliteAvailable: false, pdkvAdvisories: [], pdkv2026Recommendations: [], mpkv2026Recommendations: [], vnmkv2026VarietyReferences: [], fallback: true },
+        sources: { sensorFresh: false, weatherAvailable: false, satelliteAvailable: false, pdkvAdvisories: [], pdkv2026Recommendations: [], mpkv2026Recommendations: [], vnmkv2026VarietyReferences: [], pocraSoilContext: { available: false, parameters: [], sourceUrl: "https://gis.mahapocra.gov.in/html/soil-services/nbss-soil-advisory.html", dataDate: null, promptContext: "No verified PoCRA village context is available.", notice: "Fallback response." }, fallback: true },
         generatedAt: new Date().toISOString(),
       });
     } else {
