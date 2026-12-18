@@ -501,7 +501,7 @@ export function getNasaGibsLayer(value: NasaGibsLayer) {
   return LAYER_BY_ID.get(value)!;
 }
 
-function getBounds(geometry: SatelliteGeometry) {
+export function getNasaGibsBounds(geometry: SatelliteGeometry) {
   const polygons =
     geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates;
   const positions = polygons.flat(2);
@@ -526,7 +526,7 @@ function getBounds(geometry: SatelliteGeometry) {
 }
 
 function getImageDimensions(geometry: SatelliteGeometry) {
-  const bounds = getBounds(geometry);
+  const bounds = getNasaGibsBounds(geometry);
   const meanLatitude = (bounds.minLatitude + bounds.maxLatitude) / 2;
   const longitudeSpan =
     (bounds.maxLongitude - bounds.minLongitude) *
@@ -550,7 +550,7 @@ export async function requestNasaGibsImage(
 ): Promise<{ response: Response; imageDate: string }> {
   const definition = getNasaGibsLayer(layer);
   const imageDates = await findRecentNasaGibsDates(layer, notAfter, 12);
-  const bounds = getBounds(geometry);
+  const bounds = getNasaGibsBounds(geometry);
   const { width, height } = getImageDimensions(geometry);
 
   for (const imageDate of imageDates) {

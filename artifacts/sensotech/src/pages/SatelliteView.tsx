@@ -479,6 +479,22 @@ function getOutlinePoints(geometry: SatelliteGeometry): string[] {
   );
 }
 
+
+function parseImageryBounds(value: string | null): [number, number, number, number] | null {
+  if (!value) return null;
+  const values = value.split(",").map(Number);
+  if (values.length !== 4 || !values.every(Number.isFinite) || values[0] >= values[2] || values[1] >= values[3]) return null;
+  return values as [number, number, number, number];
+}
+function getBoundaryOverlayPoints(geometry: SatelliteGeometry, bounds: [number, number, number, number]): string[] {
+  const [west, south, east, north] = bounds;
+  return getRings(geometry).map((ring) => ring.map(([longitude, latitude]) => {
+    const x = ((longitude - west) / (east - west)) * 1000;
+    const y = ((north - latitude) / (north - south)) * 1000;
+    return x.toFixed(2) + "," + y.toFixed(2);
+  }).join(" "));
+}
+
 function geometryToCoordinateText(geometry: SatelliteGeometry): string {
   const firstRing = getRings(geometry)[0] || [];
   return firstRing
@@ -635,6 +651,7 @@ export default function SatelliteView({
   const [dateTo, setDateTo] = useState(localDateValue(today));
   const [isLoadingImage, setIsLoadingImage] = useState(false);
   const [imageryUrl, setImageryUrl] = useState<string | null>(null);
+  const [imageryBounds, setImageryBounds] = useState<[number, number, number, number] | null>(null);
   const [imageryRange, setImageryRange] = useState("");
   const [imagerySource, setImagerySource] = useState("");
   const [imageryError, setImageryError] = useState<string | null>(null);
@@ -664,6 +681,9 @@ export default function SatelliteView({
     setCoordinateText("");
     setFileName("");
     setBoundarySaved(false);
+    setImageryUrl(null);
+    setImageryBounds(null);
+    setImageryError(null);
 
     apiFetch("/api/satellite/boundaries/" + encodeURIComponent(farmId))
       .then(async (response) => {
@@ -792,6 +812,7 @@ export default function SatelliteView({
       setFileName(file.name);
       setBoundarySaved(false);
       setImageryUrl(null);
+      setImageryBounds(null);
       setImageryError(null);
     } catch (error) {
       setBoundaryError(
@@ -808,6 +829,7 @@ export default function SatelliteView({
       setFileName("GPS coordinates");
       setBoundarySaved(false);
       setImageryUrl(null);
+      setImageryBounds(null);
       setImageryError(null);
     } catch (error) {
       setBoundaryError(
@@ -853,6 +875,7 @@ export default function SatelliteView({
       setCoordinateText("");
       setFileName("");
       setImageryUrl(null);
+      setImageryBounds(null);
       setImageryError(null);
       setBoundaryError(null);
       return;
@@ -873,6 +896,7 @@ export default function SatelliteView({
       setFileName("");
       setBoundarySaved(false);
       setImageryUrl(null);
+      setImageryBounds(null);
       setImageryError(null);
     } catch (error) {
       setBoundaryError(
@@ -914,6 +938,7 @@ export default function SatelliteView({
       if (!blob.size) throw new Error("Satellite service returned an empty image.");
 
       setImageryUrl(URL.createObjectURL(blob));
+      setImageryBounds(parseImageryBounds(response.headers.get("x-satellite-bounds")));
       setImageryRange(dateFrom + " to " + dateTo);
       setImagerySource(
         response.headers.get("x-satellite-source") || "Copernicus Sentinel-2 L2A",
@@ -958,6 +983,7 @@ export default function SatelliteView({
       if (!blob.size) throw new Error("Sentinel-1 service returned an empty image.");
 
       setImageryUrl(URL.createObjectURL(blob));
+      setImageryBounds(parseImageryBounds(response.headers.get("x-satellite-bounds")));
       setImageryRange(dateFrom + " to " + dateTo);
       setImagerySource(
         response.headers.get("x-satellite-source") || "Copernicus Sentinel-1 GRD",
@@ -993,6 +1019,11 @@ export default function SatelliteView({
       const blob = await response.blob();
       if (!blob.size) throw new Error("NASA GIBS returned an empty image.");
       setImageryUrl(URL.createObjectURL(blob));
+      setImageryBounds(
+        nasaOpenLayer === "ecostress-iss-thermal"
+          ? null
+          : parseImageryBounds(response.headers.get("x-satellite-bounds")),
+      );
       const acquiredDate = response.headers.get("x-satellite-date-range") || dateTo;
       const nasaDateAdjusted = response.headers.get("x-satellite-date-adjusted") === "true";
       setImageryRange(
@@ -1423,6 +1454,7 @@ export default function SatelliteView({
                   onClick={() => {
                     setSatelliteMode("sentinel-2");
                     setImageryUrl(null);
+      setImageryBounds(null);
                     setImageryError(null);
                   }}
                   aria-pressed={satelliteMode === "sentinel-2"}
@@ -1440,6 +1472,7 @@ export default function SatelliteView({
                   onClick={() => {
                     setSatelliteMode("sentinel-1");
                     setImageryUrl(null);
+      setImageryBounds(null);
                     setImageryError(null);
                   }}
                   aria-pressed={satelliteMode === "sentinel-1"}
@@ -1457,6 +1490,7 @@ export default function SatelliteView({
                   onClick={() => {
                     setSatelliteMode("nasa-gibs");
                     setImageryUrl(null);
+      setImageryBounds(null);
                     setImageryError(null);
                   }}
                   aria-pressed={satelliteMode === "nasa-gibs"}
@@ -1480,7 +1514,8 @@ export default function SatelliteView({
                       {group.layers.map((option) => {
                         const active = layer === option.id;
                         return (
-                          <button key={option.id} type="button" onClick={() => { setLayer(option.id); setImageryUrl(null); setImageryError(null); }} aria-pressed={active} title={option.note} className="rounded-xl border p-3 text-left transition" style={{ borderColor: active ? "rgba(74,222,128,0.6)" : "rgba(255,255,255,0.1)", background: active ? "rgba(74,222,128,0.1)" : "rgba(0,0,0,0.18)" }}>
+                          <button key={option.id} type="button" onClick={() => { setLayer(option.id); setImageryUrl(null);
+      setImageryBounds(null); setImageryError(null); }} aria-pressed={active} title={option.note} className="rounded-xl border p-3 text-left transition" style={{ borderColor: active ? "rgba(74,222,128,0.6)" : "rgba(255,255,255,0.1)", background: active ? "rgba(74,222,128,0.1)" : "rgba(0,0,0,0.18)" }}>
                             <span className="block text-xs font-bold text-white">{option.label}</span>
                             <span className="mt-1 block text-[10px] leading-relaxed text-white/45">{option.description}</span>
                           </button>
@@ -1497,7 +1532,8 @@ export default function SatelliteView({
       {SENTINEL1_LAYERS.map((option) => {
         const active = sentinel1Layer === option.id;
         return (
-          <button key={option.id} type="button" onClick={() => { setSentinel1Layer(option.id); setImageryUrl(null); setImageryError(null); }} aria-pressed={active} title={option.note} className="rounded-xl border p-3 text-left transition" style={{ borderColor: active ? "rgba(74,222,128,0.6)" : "rgba(255,255,255,0.1)", background: active ? "rgba(74,222,128,0.1)" : "rgba(0,0,0,0.18)" }}>
+          <button key={option.id} type="button" onClick={() => { setSentinel1Layer(option.id); setImageryUrl(null);
+      setImageryBounds(null); setImageryError(null); }} aria-pressed={active} title={option.note} className="rounded-xl border p-3 text-left transition" style={{ borderColor: active ? "rgba(74,222,128,0.6)" : "rgba(255,255,255,0.1)", background: active ? "rgba(74,222,128,0.1)" : "rgba(0,0,0,0.18)" }}>
             <span className="block text-xs font-bold text-white">{option.label}</span>
             <span className="mt-1 block text-[10px] leading-relaxed text-white/45">{option.description}</span>
           </button>
@@ -1512,7 +1548,8 @@ export default function SatelliteView({
       {NASA_OPEN_LAYERS.map((option) => {
         const active = nasaOpenLayer === option.id;
         return (
-          <button key={option.id} type="button" onClick={() => { setNasaOpenLayer(option.id); setImageryUrl(null); setImageryError(null); }} aria-pressed={active} title={option.note} className="rounded-xl border p-3 text-left transition" style={{ borderColor: active ? "rgba(74,222,128,0.6)" : "rgba(255,255,255,0.1)", background: active ? "rgba(74,222,128,0.1)" : "rgba(0,0,0,0.18)" }}>
+          <button key={option.id} type="button" onClick={() => { setNasaOpenLayer(option.id); setImageryUrl(null);
+      setImageryBounds(null); setImageryError(null); }} aria-pressed={active} title={option.note} className="rounded-xl border p-3 text-left transition" style={{ borderColor: active ? "rgba(74,222,128,0.6)" : "rgba(255,255,255,0.1)", background: active ? "rgba(74,222,128,0.1)" : "rgba(0,0,0,0.18)" }}>
             <span className="block text-xs font-bold text-white">{option.label}</span>
             <span className="mt-1 block text-[10px] leading-relaxed text-white/45">{option.description}</span>
           </button>
@@ -1539,6 +1576,7 @@ export default function SatelliteView({
                       onChange={(event) => {
                         setDateFrom(event.target.value);
                         setImageryUrl(null);
+      setImageryBounds(null);
                         setImageryError(null);
                       }}
                       className="mt-1 w-full rounded-lg border px-2 py-2 text-xs text-white"
@@ -1556,6 +1594,7 @@ export default function SatelliteView({
                     onChange={(event) => {
                       setDateTo(event.target.value);
                       setImageryUrl(null);
+      setImageryBounds(null);
                       setImageryError(null);
                     }}
                     className="mt-1 w-full rounded-lg border px-2 py-2 text-xs text-white"
@@ -1593,11 +1632,23 @@ export default function SatelliteView({
 
               {imageryUrl && (
                 <div className="mt-4 overflow-hidden rounded-xl border" style={{ borderColor: "rgba(74,222,128,0.28)" }}>
-                  <img
-                    src={imageryUrl}
-                    alt={`${satelliteMode === "sentinel-2" ? selectedLayer.label : satelliteMode === "sentinel-1" ? selectedSentinel1Layer.label : selectedNasaOpenLayer.label} satellite analysis of ${currentFarmName}`}
-                    className="block w-full bg-black object-contain"
-                  />
+                  <div className="relative w-full bg-black">
+                    <div className="absolute left-3 top-3 z-10 rounded-full border border-red-300/40 bg-black/70 px-3 py-1.5 text-[10px] font-semibold text-red-100">
+                      - - - Your saved farm boundary
+                    </div>
+                    <img
+                      src={imageryUrl}
+                      alt={`${satelliteMode === "sentinel-2" ? selectedLayer.label : satelliteMode === "sentinel-1" ? selectedSentinel1Layer.label : selectedNasaOpenLayer.label} satellite analysis of ${currentFarmName}`}
+                      className="block h-auto w-full object-contain"
+                    />
+                    {geometry && imageryBounds && (
+                      <svg viewBox="0 0 1000 1000" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 h-full w-full" role="img" aria-label={`Saved farm boundary for ${currentFarmName}`}>
+                        {getBoundaryOverlayPoints(geometry, imageryBounds).map((points, index) => (
+                          <polygon key={index} points={points} fill="rgba(248, 45, 65, 0.10)" stroke="#ff334f" strokeWidth="4" strokeDasharray="12 8" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+                        ))}
+                      </svg>
+                    )}
+                  </div>
                   <div className="flex flex-wrap items-center justify-between gap-2 p-3" style={{ background: "rgba(0,0,0,0.3)" }}>
                     <div>
                       <p className="text-xs font-bold text-green-100">{(satelliteMode === "sentinel-2" ? selectedLayer.label : satelliteMode === "sentinel-1" ? selectedSentinel1Layer.label : selectedNasaOpenLayer.label) + " layer"}</p>
