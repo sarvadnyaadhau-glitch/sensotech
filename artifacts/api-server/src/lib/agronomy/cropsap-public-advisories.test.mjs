@@ -16,6 +16,7 @@ const samplePage = `
   <select name="crop_id" id="crop_id">
     <option value="">Select Crop</option>
     <option value="41">Soybean</option>
+    <option value="48">Cotton</option>
     <option value="18">Gram / Chickpea / Bengal gram</option>
   </select>
   <select name="district_id" id="district_id">
@@ -79,6 +80,7 @@ test("parses the published crop and district filters from the public dashboard",
   const filters = parseCropsapFilters(samplePage);
   assert.deepEqual(filters.crops, [
     { id: "41", name: "Soybean" },
+    { id: "48", name: "Cotton" },
     { id: "18", name: "Gram / Chickpea / Bengal gram" },
   ]);
   assert.deepEqual(filters.districts, [
