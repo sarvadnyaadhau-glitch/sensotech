@@ -1041,3 +1041,32 @@ input, textarea, select {
     padding-bottom: calc(12px + env(safe-area-inset-bottom));
   }
 }
+
+
+/* Wide touch tablets (including large iPad landscape) keep the tablet navigation model. */
+@media (min-width: 1200px) and (max-width: 1366px) and (pointer: coarse) {
+  .sens-app-content--bottom-nav { padding-bottom: 116px !important; }
+  .sens-app-home .sens-home-farms-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+  }
+  .sens-app-home .farm-card { height: clamp(220px, 25vw, 300px) !important; }
+  .sens-dashboard-content {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+    gap: 20px;
+    padding: 26px 28px 124px;
+  }
+  .sens-dashboard-section { margin: 0; }
+  .sens-dashboard-pump { grid-column: 1 / -1; }
+  .sens-sensor-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .sens-ai-content { max-width: 960px !important; }
+  .sens-satellite-content { max-width: 1200px; }
+  .sens-voice-chat {
+    width: 100%;
+    max-width: 1080px;
+    margin-inline: auto;
+  }
+}
