@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import type { ReactNode } from "react";
 import {
   AlertCircle,
   CheckCircle2,
@@ -129,7 +130,7 @@ export default function ModisInsights({
 }: ModisInsightsProps) {
   const [provider, setProvider] = useState<ProviderStatus | null>(null);
   const [providerError, setProviderError] = useState<string | null>(null);
-  const [from, setFrom] = useState(daysAgo(365));
+  const [from, setFrom] = useState(daysAgo(1095));
   const [to, setTo] = useState(dateValue(new Date()));
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [taskId, setTaskId] = useState<string | null>(null);
@@ -190,8 +191,8 @@ export default function ModisInsights({
       return;
     }
     const range = (Date.parse(to + "T00:00:00Z") - Date.parse(from + "T00:00:00Z")) / 86_400_000;
-    if (range > 365) {
-      setError("Choose a date range of 365 days or less.");
+    if (range > 1095) {
+      setError("Choose a date range of 3 years or less.");
       return;
     }
 
@@ -223,8 +224,6 @@ export default function ModisInsights({
   const vegetationData = useMemo(() => result?.vegetation ?? [], [result]);
   const thermalData = useMemo(() => result?.thermal ?? [], [result]);
 
-  const latestVegetation = vegetationData[vegetationData.length - 1];
-  const latestThermal = thermalData[thermalData.length - 1];
 
   const statusLabel = taskStatus === "pending"
     ? "Queued with NASA"
@@ -381,6 +380,9 @@ export default function ModisInsights({
               <Info size={14} className="text-sky-200"/> Sampling and data quality
             </div>
             <p className="mt-2 text-[11px] leading-relaxed text-white/60">
+              Thermal QA-approved observations — Terra day: {result.quality.terraThermalDayAccepted}; Terra night: {result.quality.terraThermalNightAccepted}; Aqua day: {result.quality.aquaThermalDayAccepted}; Aqua night: {result.quality.aquaThermalNightAccepted}.
+            </p>
+            <p className="mt-2 text-[11px] leading-relaxed text-white/60">
               Interior sample point: {result.samplePoint.latitude.toFixed(6)}, {result.samplePoint.longitude.toFixed(6)}. This is one MODIS pixel near the largest parcel's interior, not a farm-wide average. Terra vegetation good-QA points: {result.quality.terraVegetationAccepted}; rejected: {result.quality.terraVegetationRejected}. Aqua vegetation good-QA points: {result.quality.aquaVegetationAccepted}; rejected: {result.quality.aquaVegetationRejected}.
             </p>
             <p className="mt-2 text-[11px] leading-relaxed text-white/60">
@@ -409,7 +411,7 @@ function MetricCard({
   value,
   detail,
 }: {
-  icon: React.ReactNode;
+  icon: ReactNode;
   title: string;
   value: string;
   detail: string;
@@ -430,7 +432,7 @@ function ChartPanel({
 }: {
   title: string;
   subtitle: string;
-  children: React.ReactNode;
+  children: ReactNode;
 }) {
   return (
     <div className="rounded-xl border border-white/10 bg-black/20 p-3">
