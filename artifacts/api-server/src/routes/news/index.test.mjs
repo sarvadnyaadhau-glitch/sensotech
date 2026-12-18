@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { classifyNewsContent, parseFeed, uniqueAndSort } from "./index.ts";
+import { classifyNewsContent, filterNewsForIndiaDate, getIndiaDateKey, parseFeed, uniqueAndSort } from "./index.ts";
 
 const feed = {
   source: "DD Kisan",
@@ -209,5 +209,25 @@ test("rejects episode-style farm talk content that is not a direct farmer update
       "A conversation with farmers about agriculture.",
     ),
     null,
+  );
+});
+
+
+test("uses the India-local calendar date when selecting today's news", () => {
+  const justAfterIndiaMidnight = new Date("2026-12-17T19:00:00.000Z");
+  assert.equal(getIndiaDateKey(justAfterIndiaMidnight), "2026-12-18");
+});
+
+test("keeps only stories published on today's India-local date", () => {
+  const items = [
+    { id: "a", publishedAt: "2026-12-17T19:00:00.000Z" },
+    { id: "b", publishedAt: "2026-12-18T18:59:59.000Z" },
+    { id: "c", publishedAt: "2026-12-18T19:00:00.000Z" },
+    { id: "d", publishedAt: null },
+  ];
+
+  assert.deepEqual(
+    filterNewsForIndiaDate(items, "2026-12-18").map((item) => item.id),
+    ["a", "b"],
   );
 });
