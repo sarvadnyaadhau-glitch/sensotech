@@ -25,6 +25,13 @@ function clean(value: unknown, limit: number): string {
   return typeof value === "string" ? value.trim().slice(0, limit) : "";
 }
 
+function hasValidImageHeader(bytes: Buffer, mimeType: string): boolean {
+  if (mimeType === "image/jpeg") return bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  if (mimeType === "image/png") return bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+  if (mimeType === "image/webp") return bytes.length >= 12 && bytes.subarray(0, 4).toString("ascii") === "RIFF" && bytes.subarray(8, 12).toString("ascii") === "WEBP";
+  return false;
+}
+
 function list(value: unknown, limit: number): string[] {
   if (!Array.isArray(value)) return [];
   return value.filter((item): item is string => typeof item === "string")
@@ -70,6 +77,9 @@ router.post("/diagnose", async (req, res) => {
     if (!bytes.length || bytes.length > MAX_IMAGE_BYTES) {
       return res.status(413).json({ error: "Each photo must be 2 MB or smaller." });
     }
+    if (!hasValidImageHeader(bytes, mimeType)) {
+      return res.status(400).json({ error: "One selected file is not a valid image." });
+    }
     totalBytes += bytes.length;
     if (totalBytes > MAX_TOTAL_BYTES) {
       return res.status(413).json({ error: "Combined photo size must be 8 MB or smaller." });
@@ -95,7 +105,7 @@ router.post("/diagnose", async (req, res) => {
     "Limit issues to 3, each action list to 4, and photoTips to 3. No extra keys. Always spell SENSOTECH uppercase.",
   ].join("\n");
 
-  const parts: Array<Record<string, unknown>> = [{
+  const parts: any[] = [{
     text: "Farm: " + farmName + ". Crop supplied by farmer: " + crop + ". Growth stage: " + stage + ". Review all attached user-submitted crop photos together.",
   }];
   for (let index = 0; index < images.length; index += 1) {
