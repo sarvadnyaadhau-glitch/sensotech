@@ -55,6 +55,19 @@ type MpkvCropReference = {
   verificationStatus: string;
 };
 
+type VnmkvCropReference = {
+  id: string;
+  title: string;
+  crop: string;
+  sourceLabel: string;
+  sourceUrl: string;
+  sourcePage: string;
+  approvalMeeting: string;
+  applicability: string;
+  matchReason: string;
+  verificationStatus: string;
+};
+
 type PdkvCropReferenceGroup = {
   crop: string;
   recommendations: PdkvCropReference[];
@@ -499,6 +512,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
   const [recommendedCrops, setRecommendedCrops] = useState<string[]>([]);
   const [pdkvReferences, setPdkvReferences] = useState<PdkvCropReferenceGroup[]>([]);
   const [mpkvReferences, setMpkvReferences] = useState<Array<{ crop: string; recommendations: MpkvCropReference[] }>>([]);
+  const [vnmkvReferences, setVnmkvReferences] = useState<Array<{ crop: string; recommendations: VnmkvCropReference[] }>>([]);
   const [selectedCrop, setSelectedCrop] = useState<string>("");
 
   const recognitionRef = useRef<SpeechRecognition | null>(null);
@@ -688,6 +702,9 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
     setMpkvReferences(
       Array.isArray(json.mpkv2026References) ? (json.mpkv2026References as Array<{ crop: string; recommendations: MpkvCropReference[] }>) : [],
     );
+    setVnmkvReferences(
+      Array.isArray(json.vnmkv2026References) ? (json.vnmkv2026References as Array<{ crop: string; recommendations: VnmkvCropReference[] }>) : [],
+    );
     return json.answer || ui.errAI;
   };
 
@@ -761,6 +778,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
     if (!question.trim()) return;
     setPdkvReferences([]);
     setMpkvReferences([]);
+    setVnmkvReferences([]);
     addMessage("user", question);
     setPhase("processing");
     setError("");
@@ -1480,6 +1498,48 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
                           className="block text-xs text-violet-300/90 underline underline-offset-2 py-1"
                         >
                           #{item.sourceRecommendationNumber} · {item.title} · {item.sourcePage} ↗
+                        </a>
+                      ))}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {vnmkvReferences.length > 0 && (
+                <div
+                  className="ml-9 rounded-2xl px-4 py-3"
+                  style={{
+                    background: "rgba(120,53,15,0.16)",
+                    border: "1px solid rgba(251,191,36,0.22)",
+                  }}
+                >
+                  <p className="text-amber-300 text-xs font-bold mb-1">
+                    {lang === "hi"
+                      ? "VNMKV Parbhani 2026 variety-release references"
+                      : lang === "mr"
+                        ? "VNMKV परभणी २०२६ वाण-मुक्तता संदर्भ"
+                        : "VNMKV Parbhani 2026 variety-release references"}
+                  </p>
+                  <p className="text-white/45 text-xs leading-relaxed mb-2">
+                    {lang === "hi"
+                      ? "Ye release references hain, kheti ke liye suitability ki guarantee nahi."
+                      : lang === "mr"
+                        ? "हे वाण-मुक्तता संदर्भ आहेत; लागवडीसाठी योग्यतेची हमी नाही."
+                        : "Release references only; they do not confirm crop suitability or a full cultivation package."}
+                  </p>
+                  {vnmkvReferences.map((group) => (
+                    <div key={group.crop} className="mb-2 last:mb-0">
+                      <p className="text-white/75 text-xs font-semibold mb-1">{group.crop}</p>
+                      {group.recommendations.map((item) => (
+                        <a
+                          key={item.id}
+                          href={item.sourceUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title={item.applicability + " | " + item.verificationStatus}
+                          className="block text-xs text-amber-300/90 underline underline-offset-2 py-1"
+                        >
+                          {item.title} · {item.sourcePage} ↗
                         </a>
                       ))}
                     </div>
