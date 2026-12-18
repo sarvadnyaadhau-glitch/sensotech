@@ -11,7 +11,10 @@ import { buildPocraVillageSoilContext, fetchPocraDistricts, fetchPocraTalukas, f
 const router = Router();
 
 router.get("/pocra/districts", async (req, res) => {
-  if (!getAuth(req).userId) return res.status(401).json({ error: "Authentication required." });
+  if (!getAuth(req).userId) {
+    res.status(401).json({ error: "Authentication required." });
+    return;
+  }
   try {
     res.json({ districts: await fetchPocraDistricts() });
   } catch {
@@ -20,7 +23,10 @@ router.get("/pocra/districts", async (req, res) => {
 });
 
 router.get("/pocra/districts/:districtCode/talukas", async (req, res) => {
-  if (!getAuth(req).userId) return res.status(401).json({ error: "Authentication required." });
+  if (!getAuth(req).userId) {
+    res.status(401).json({ error: "Authentication required." });
+    return;
+  }
   try {
     res.json({ talukas: await fetchPocraTalukas(req.params.districtCode) });
   } catch {
@@ -29,7 +35,10 @@ router.get("/pocra/districts/:districtCode/talukas", async (req, res) => {
 });
 
 router.get("/pocra/talukas/:talukaCode/villages", async (req, res) => {
-  if (!getAuth(req).userId) return res.status(401).json({ error: "Authentication required." });
+  if (!getAuth(req).userId) {
+    res.status(401).json({ error: "Authentication required." });
+    return;
+  }
   try {
     res.json({ villages: await fetchPocraVillages(req.params.talukaCode) });
   } catch {
