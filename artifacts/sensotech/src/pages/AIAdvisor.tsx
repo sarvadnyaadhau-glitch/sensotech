@@ -32,6 +32,20 @@ type PdkvAdvisorySource = {
   publicationYear: number | null;
 };
 
+type PdkvAgresco2026Source = {
+  id: string;
+  title: string;
+  kind: "variety" | "crop-practice" | "nutrient-management" | "cropping-system";
+  applicability: string;
+  matchReason: string;
+  sourceLabel: string;
+  sourceUrl: string;
+  approvalYear: 2026;
+  researchSeason: "2025-26";
+  sourcePage: string;
+  verificationStatus: string;
+};
+
 type RecommendationCard = {
   status: "ready" | "check" | "hold";
   title: string;
@@ -59,6 +73,9 @@ export default function AIAdvisor({
   const [soilType, setSoilType] = useState("");
   const [irrigationMethod, setIrrigationMethod] = useState("not-sure");
   const [cropSequence, setCropSequence] = useState("");
+  const [cropSeason, setCropSeason] = useState("not-specified");
+  const [productionSystem, setProductionSystem] = useState("not-specified");
+  const [cropPurpose, setCropPurpose] = useState("");
   const [actionPlan, setActionPlan] = useState<{
     summary: string;
     recommendations: {
@@ -71,7 +88,7 @@ export default function AIAdvisor({
   } | null>(null);
   const [planning, setPlanning] = useState(false);
   const [planError, setPlanError] = useState("");
-  const [planSources, setPlanSources] = useState<{ sensorFresh: boolean; weatherAvailable: boolean; satelliteAvailable: boolean; pdkvAdvisories?: PdkvAdvisorySource[] } | null>(null);
+  const [planSources, setPlanSources] = useState<{ sensorFresh: boolean; weatherAvailable: boolean; satelliteAvailable: boolean; pdkvAdvisories?: PdkvAdvisorySource[]; pdkv2026Recommendations?: PdkvAgresco2026Source[] } | null>(null);
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState("");
   const [error, setError] = useState("");
@@ -158,6 +175,10 @@ export default function AIAdvisor({
           cropStage,
           soilType,
           irrigationMethod,
+          cropSequence,
+          cropSeason,
+          productionSystem,
+          cropPurpose,
           farmLocation,
           sensorData: sensor.data,
           sensorStatus: {
@@ -179,7 +200,7 @@ export default function AIAdvisor({
     } finally {
       setPlanning(false);
     }
-  }, [planning, farmId, currentFarmName, lang, cropTypeInput, cropStage, soilType, irrigationMethod, cropSequence, farmLocation, sensor.data, sensor.status, sensor.isFresh, sensor.isDemoFallback, sensor.lastUpdatedAt]);
+  }, [planning, farmId, currentFarmName, lang, cropTypeInput, cropStage, soilType, irrigationMethod, cropSequence, cropSeason, productionSystem, cropPurpose, farmLocation, sensor.data, sensor.status, sensor.isFresh, sensor.isDemoFallback, sensor.lastUpdatedAt]);
 
   useEffect(() => {
     if (sensor.loading) return;
@@ -470,6 +491,28 @@ export default function AIAdvisor({
               </select>
             </label>
             <label className="text-xs text-white/65">
+              {lang === "hi" ? "फसल का मौसम" : lang === "mr" ? "पिकाचा हंगाम" : "Cropping season"}
+              <select value={cropSeason} onChange={(event) => setCropSeason(event.target.value)} className="mt-1 w-full rounded-xl border border-white/15 bg-[#102014] px-3 py-2.5 text-sm text-white outline-none focus:border-green-500">
+                <option value="not-specified">Not specified</option>
+                <option value="kharif">Kharif / खरीप</option>
+                <option value="rabi">Rabi / रब्बी</option>
+                <option value="summer">Summer / उन्हाळी</option>
+                <option value="perennial">Perennial / बहुवर्षीय</option>
+              </select>
+            </label>
+            <label className="text-xs text-white/65">
+              {lang === "hi" ? "खेती की पद्धति" : lang === "mr" ? "शेती पद्धत" : "Production system"}
+              <select value={productionSystem} onChange={(event) => setProductionSystem(event.target.value)} className="mt-1 w-full rounded-xl border border-white/15 bg-[#102014] px-3 py-2.5 text-sm text-white outline-none focus:border-green-500">
+                <option value="not-specified">Not specified</option>
+                <option value="conventional">Conventional</option>
+                <option value="organic">Organic / सेंद्रिय</option>
+              </select>
+            </label>
+            <label className="text-xs text-white/65">
+              {lang === "hi" ? "उत्पादन का उद्देश्य (वैकल्पिक)" : lang === "mr" ? "उत्पादनाचा उद्देश (पर्यायी)" : "Crop purpose (optional)"}
+              <input value={cropPurpose} onChange={(event) => setCropPurpose(event.target.value)} placeholder="e.g. Seed production" maxLength={80} className="mt-1 w-full rounded-xl border border-white/15 bg-black/30 px-3 py-2.5 text-sm text-white outline-none focus:border-green-500" />
+            </label>
+            <label className="text-xs text-white/65">
               {lang === "hi" ? "फसल चक्र (यदि पता हो)" : lang === "mr" ? "पीक फेरपालट (माहित असल्यास)" : "Crop sequence (optional)"}
               <input value={cropSequence} onChange={(event) => setCropSequence(event.target.value)} placeholder="e.g. Soybean-Wheat" maxLength={160} className="mt-1 w-full rounded-xl border border-white/15 bg-black/30 px-3 py-2.5 text-sm text-white outline-none focus:border-green-500" />
             </label>
@@ -496,7 +539,19 @@ export default function AIAdvisor({
                   title={source.applicability}
                   className="inline-flex rounded-full border border-green-700/40 bg-green-900/20 px-2.5 py-1 text-[10px] text-green-200 hover:bg-green-800/40"
                 >
-                  PDKV · {source.title}
+                  PDKV Soil Science · {source.title}
+                </a>
+              ))}
+              {planSources?.pdkv2026Recommendations?.map((source) => (
+                <a
+                  key={source.id}
+                  href={source.sourceUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  title={source.applicability + " | " + source.matchReason + " | " + source.sourcePage}
+                  className="inline-flex rounded-full border border-cyan-700/40 bg-cyan-900/20 px-2.5 py-1 text-[10px] text-cyan-100 hover:bg-cyan-800/40"
+                >
+                  PDKV AGRESCO 2026 · {source.title}
                 </a>
               ))}
               {actionPlan.actions.map((item, index) => (
