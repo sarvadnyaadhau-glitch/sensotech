@@ -38,6 +38,7 @@ type PdkvCropReference = {
   sourceLabel: string;
   sourceUrl: string;
   sourcePage: string;
+  sourceRecommendationNumber?: number;
   applicability: string;
   matchReason: string;
 };
@@ -1417,7 +1418,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
                           rel="noopener noreferrer"
                           className="block text-xs text-green-300/90 underline underline-offset-2 py-1"
                         >
-                          {item.title} · {item.sourcePage} ↗
+                          {item.sourceRecommendationNumber ? `#${item.sourceRecommendationNumber} · ` : ""}{item.title} · {item.sourcePage} ↗
                         </a>
                       ))}
                     </div>
