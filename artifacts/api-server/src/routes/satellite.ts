@@ -200,10 +200,14 @@ function getImageDimensions(
     Math.min(4, longitudeSpan / Math.max(latitudeSpan, 0.00001)),
   );
 
+  // The Sentinel preview now covers a wider context (about 3x the farm bounds).
+  // Increase the output raster proportionally so the added context does not
+  // unnecessarily reduce the ground sampling detail of the original preview.
+  const maxDimension = 1920;
   if (ratio >= 1) {
-    return { width: 640, height: Math.max(160, Math.round(640 / ratio)) };
+    return { width: maxDimension, height: Math.max(480, Math.round(maxDimension / ratio)) };
   }
-  return { width: Math.max(160, Math.round(640 * ratio)), height: 640 };
+  return { width: Math.max(480, Math.round(maxDimension * ratio)), height: maxDimension };
 }
 
 async function getAccessToken(forceRefresh = false): Promise<string> {
