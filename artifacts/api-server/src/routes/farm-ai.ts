@@ -221,7 +221,8 @@ async function getSatelliteContext(userId: string, farmId: string): Promise<stri
       "Layer: " + cleanText(item.layer, 80),
       "Observation window: " + cleanText(item.from, 20) + " to " + cleanText(item.to, 20),
       "Analysis time: " + generatedAt,
-      "Earlier satellite AI answer: " + cleanText(item.answer, 1800),
+      "Images analysed: " + cleanText(String(item.imageCount ?? ""), 12),
+      "Earlier multi-layer satellite AI report: " + cleanText(item.answer, 4200),
       "Treat this as an earlier AI interpretation, not a confirmed field diagnosis. Re-check the image date and verify concerns in the field.",
     ].join("\n");
   } catch {
