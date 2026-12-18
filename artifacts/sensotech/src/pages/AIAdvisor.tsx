@@ -113,6 +113,30 @@ type CropsapSource = {
   staleRecordsExcluded: number;
 };
 
+type IpmSourceReference = {
+  id: string;
+  title: string;
+  crop: string;
+  studyLocation: string;
+  studyPeriod: string;
+  matchType: "local-validation" | "regional-reference" | "general-guide";
+  applicability: string;
+  sourceLabel: string;
+  sourceUrl: string;
+  farmerGuidance: string;
+};
+type IpmSource = {
+  available: boolean;
+  sourceUrl: string;
+  principlesSourceUrl: string;
+  retrievedAt: string;
+  localModules: IpmSourceReference[];
+  regionalReferences: IpmSourceReference[];
+  generalGuides: IpmSourceReference[];
+  promptContext: string;
+  notice: string;
+};
+
 type RecommendationCard = {
   status: "ready" | "check" | "hold";
   title: string;
@@ -163,11 +187,12 @@ export default function AIAdvisor({
   } | null>(null);
   const [planning, setPlanning] = useState(false);
   const [planError, setPlanError] = useState("");
-  const [planSources, setPlanSources] = useState<{ sensorFresh: boolean; weatherAvailable: boolean; satelliteAvailable: boolean; pdkvAdvisories?: PdkvAdvisorySource[]; pdkv2026Recommendations?: PdkvAgresco2026Source[]; mpkv2026Recommendations?: Mpkv2026Source[]; vnmkv2026VarietyReferences?: Vnmkv2026Source[]; pocraSoilContext?: PocraSoilSource; cropsapContext?: CropsapSource } | null>(null);
+  const [planSources, setPlanSources] = useState<{ sensorFresh: boolean; weatherAvailable: boolean; satelliteAvailable: boolean; pdkvAdvisories?: PdkvAdvisorySource[]; pdkv2026Recommendations?: PdkvAgresco2026Source[]; mpkv2026Recommendations?: Mpkv2026Source[]; vnmkv2026VarietyReferences?: Vnmkv2026Source[]; pocraSoilContext?: PocraSoilSource; cropsapContext?: CropsapSource; ipmContext?: IpmSource } | null>(null);
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState("");
   const [answerPocraSource, setAnswerPocraSource] = useState<PocraSoilSource | null>(null);
   const [answerCropsapSource, setAnswerCropsapSource] = useState<CropsapSource | null>(null);
+  const [answerIpmSource, setAnswerIpmSource] = useState<IpmSource | null>(null);
   const [error, setError] = useState("");
   const [asking, setAsking] = useState(false);
   const autoPlanKey = useRef("");
@@ -208,6 +233,7 @@ export default function AIAdvisor({
     setAnswer("");
     setAnswerPocraSource(null);
     setAnswerCropsapSource(null);
+    setAnswerIpmSource(null);
     setQuestion(cleanQuestion);
 
     try {
@@ -244,7 +270,7 @@ export default function AIAdvisor({
       const payload = (await response.json().catch(() => ({}))) as {
         answer?: string;
         error?: string;
-        dataSources?: { pocraSoilContext?: PocraSoilSource; cropsapContext?: CropsapSource };
+        dataSources?: { pocraSoilContext?: PocraSoilSource; cropsapContext?: CropsapSource; ipmContext?: IpmSource };
       };
 
       if (!response.ok || !payload.answer) {
@@ -253,6 +279,7 @@ export default function AIAdvisor({
       setAnswer(payload.answer);
       setAnswerPocraSource(payload.dataSources?.pocraSoilContext?.available ? payload.dataSources.pocraSoilContext : null);
       setAnswerCropsapSource(payload.dataSources?.cropsapContext?.available ? payload.dataSources.cropsapContext : null);
+      setAnswerIpmSource(payload.dataSources?.ipmContext?.available ? payload.dataSources.ipmContext : null);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "AI service is temporarily unavailable.");
     } finally {
@@ -579,6 +606,35 @@ export default function AIAdvisor({
               <p className="mt-2 text-[10px] leading-4 text-amber-100/75">{answerCropsapSource.notice}</p>
             </div>
           )}
+          {answerIpmSource?.available && (
+            <div className="mt-2 rounded-xl border border-emerald-700/30 bg-emerald-950/15 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[10px] font-bold uppercase tracking-wide text-emerald-100">ICAR-NRIIPM IPM references</p>
+                <div className="flex gap-3 text-[10px]">
+                  <a href={answerIpmSource.sourceUrl} target="_blank" rel="noreferrer" className="text-emerald-200 underline">Official modules</a>
+                  <a href={answerIpmSource.principlesSourceUrl} target="_blank" rel="noreferrer" className="text-emerald-200 underline">IPM principles</a>
+                </div>
+              </div>
+              <div className="mt-2 space-y-2">
+                {[...answerIpmSource.localModules, ...answerIpmSource.generalGuides].map((item) => (
+                  <div key={item.id} className="rounded-lg border border-white/10 bg-black/20 p-2">
+                    <p className="text-xs font-semibold text-white">{item.title}</p>
+                    <p className="mt-1 text-[10px] text-white/55">{item.studyLocation} · {item.studyPeriod}</p>
+                    <a href={item.sourceUrl} target="_blank" rel="noreferrer" className="mt-1 inline-flex text-[10px] text-emerald-200 underline">Open source</a>
+                  </div>
+                ))}
+                {answerIpmSource.regionalReferences.map((item) => (
+                  <div key={item.id} className="rounded-lg border border-amber-700/20 bg-amber-950/10 p-2">
+                    <p className="text-xs font-semibold text-white">{item.title} <span className="font-normal text-amber-200">· Regional research only</span></p>
+                    <p className="mt-1 text-[10px] text-white/55">{item.studyLocation} · {item.studyPeriod}</p>
+                    <a href={item.sourceUrl} target="_blank" rel="noreferrer" className="mt-1 inline-flex text-[10px] text-amber-200 underline">Open source</a>
+                  </div>
+                ))}
+              </div>
+              <p className="mt-2 text-[10px] leading-4 text-amber-100/75">{answerIpmSource.notice}</p>
+            </div>
+          )}
+
         </section>
 
         <section className="rounded-2xl border border-green-800/50 bg-[#09170c] p-4">
@@ -751,6 +807,37 @@ export default function AIAdvisor({
                     ))}
                   </div>
                   <p className="mt-2 text-[10px] leading-4 text-amber-100/75">{planSources.cropsapContext.notice}</p>
+                </div>
+              )}
+              {planSources?.ipmContext?.available && (
+                <div className="rounded-xl border border-emerald-700/30 bg-emerald-950/15 p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs font-semibold text-emerald-100">ICAR-NRIIPM integrated pest management</p>
+                    <div className="flex gap-3 text-[10px]">
+                      <a href={planSources.ipmContext.sourceUrl} target="_blank" rel="noreferrer" className="text-emerald-200 underline">IPM modules</a>
+                      <a href={planSources.ipmContext.principlesSourceUrl} target="_blank" rel="noreferrer" className="text-emerald-200 underline">IPM principles</a>
+                    </div>
+                  </div>
+                  <div className="mt-2 space-y-2">
+                    {[...planSources.ipmContext.localModules, ...planSources.ipmContext.generalGuides].map((item) => (
+                      <div key={item.id} className="rounded-lg border border-white/10 bg-black/20 p-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p className="text-xs font-semibold text-white">{item.title}</p>
+                          <span className="text-[10px] text-emerald-200">{item.matchType === "local-validation" ? "Local field validation" : "General crop guide"}</span>
+                        </div>
+                        <p className="mt-1 text-[10px] text-white/55">{item.studyLocation} · {item.studyPeriod}</p>
+                        <a href={item.sourceUrl} target="_blank" rel="noreferrer" className="mt-1 inline-flex text-[10px] text-emerald-200 underline">Open source</a>
+                      </div>
+                    ))}
+                    {planSources.ipmContext.regionalReferences.map((item) => (
+                      <div key={item.id} className="rounded-lg border border-amber-700/20 bg-amber-950/10 p-2">
+                        <p className="text-xs font-semibold text-white">{item.title} <span className="font-normal text-amber-200">· Regional research only</span></p>
+                        <p className="mt-1 text-[10px] text-white/55">{item.studyLocation} · {item.studyPeriod}</p>
+                        <a href={item.sourceUrl} target="_blank" rel="noreferrer" className="mt-1 inline-flex text-[10px] text-amber-200 underline">Open source</a>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="mt-2 text-[10px] leading-4 text-amber-100/75">{planSources.ipmContext.notice}</p>
                 </div>
               )}
               {planSources?.pocraSoilContext?.available && (
