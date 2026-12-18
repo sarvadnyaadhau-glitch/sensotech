@@ -73,6 +73,27 @@ type PdkvCropReferenceGroup = {
   recommendations: PdkvCropReference[];
 };
 
+type CropsapVoiceReference = {
+  id: string;
+  advisoryDate: string;
+  crop: string;
+  pest: string;
+  incidenceStatus: string;
+  district: string;
+  taluka: string;
+  village: string;
+};
+type CropsapVoiceSource = {
+  available: boolean;
+  sourceUrl: string;
+  retrievedAt: string;
+  district?: { id: string; name: string };
+  crop?: { id: string; name: string };
+  totalAdvisories: number;
+  advisories: CropsapVoiceReference[];
+  notice: string;
+};
+
 type Phase = "idle" | "listening" | "processing" | "speaking";
 
 type CropFlowState =
@@ -513,6 +534,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
   const [pdkvReferences, setPdkvReferences] = useState<PdkvCropReferenceGroup[]>([]);
   const [mpkvReferences, setMpkvReferences] = useState<Array<{ crop: string; recommendations: MpkvCropReference[] }>>([]);
   const [vnmkvReferences, setVnmkvReferences] = useState<Array<{ crop: string; recommendations: VnmkvCropReference[] }>>([]);
+  const [cropsapSource, setCropsapSource] = useState<CropsapVoiceSource | null>(null);
   const [selectedCrop, setSelectedCrop] = useState<string>("");
 
   const recognitionRef = useRef<SpeechRecognition | null>(null);
@@ -769,7 +791,11 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
       }),
     });
 
-    const json = await resp.json();
+    const json = await resp.json() as {
+      answer?: string;
+      dataSources?: { cropsapContext?: CropsapVoiceSource };
+    };
+    setCropsapSource(json.dataSources?.cropsapContext?.available ? json.dataSources.cropsapContext : null);
     return json.answer || ui.errAI;
   };
 
@@ -779,6 +805,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
     setPdkvReferences([]);
     setMpkvReferences([]);
     setVnmkvReferences([]);
+    setCropsapSource(null);
     addMessage("user", question);
     setPhase("processing");
     setError("");
@@ -1544,6 +1571,36 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
                       ))}
                     </div>
                   ))}
+                </div>
+              )}
+
+              {cropsapSource?.available && (
+                <div
+                  className="ml-9 rounded-2xl px-4 py-3"
+                  style={{
+                    background: "rgba(146,64,14,0.14)",
+                    border: "1px solid rgba(251,191,36,0.22)",
+                  }}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-amber-300 text-xs font-bold">CROPSAP public pest-surveillance reference</p>
+                    <a href={cropsapSource.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-amber-200 text-xs underline">Official register ↗</a>
+                  </div>
+                  <p className="mt-1 text-white/45 text-[11px]">
+                    {cropsapSource.district?.name}{cropsapSource.crop ? " · " + cropsapSource.crop.name : ""} · {cropsapSource.totalAdvisories} matching source records
+                  </p>
+                  <div className="mt-2 space-y-2">
+                    {cropsapSource.advisories.slice(0, 4).map((item) => (
+                      <div key={item.id} className="rounded-lg border border-white/10 bg-black/20 p-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p className="text-white/85 text-xs font-semibold">{item.crop} · {item.pest}</p>
+                          <span className="text-amber-200 text-[10px]">{item.incidenceStatus}</span>
+                        </div>
+                        <p className="text-white/45 text-[10px] mt-1">{item.advisoryDate} · {item.taluka} · {item.village}</p>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="text-amber-100/70 text-[10px] leading-relaxed mt-2">{cropsapSource.notice}</p>
                 </div>
               )}
 
