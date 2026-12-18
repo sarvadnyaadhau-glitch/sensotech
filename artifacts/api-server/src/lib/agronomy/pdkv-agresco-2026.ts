@@ -875,7 +875,7 @@ const ADDITIONAL_ENTRIES: PdkvAgresco2026EntryDraft[] = [
     "sourceDetail": "The source compares drone spraying with knapsack and power sprayers. Flight and spray settings are not passed to the farmer-facing model."
   },
   {
-    "id": "pdkv-2026-pigeonpea-pod-borer",
+    "id": "pdkv-2026-pigeonpea-pod-fly",
     "title": "Pigeonpea pod-fly stage-based management research",
     "kind": "crop-practice",
     "sourceRecommendationNumber": 42,
