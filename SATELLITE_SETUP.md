@@ -31,6 +31,63 @@ This provider requires no API key or Render secret. SENSOTECH reads each layer's
 
 NASA GIBS documentation: https://nasa-gibs.github.io/gibs-api-docs/access-basics/ (WMS GetCapabilities publishes each layer's time dimension, including default and time extent.)
 
+## MODIS Terra + Aqua numerical intelligence (NASA AppEEARS)
+
+SENSOTECH adds an optional numerical MODIS workflow alongside the existing NASA GIBS browse-image layers. It uses NASA LP DAAC AppEEARS point extraction (not the GIBS PNG) to retrieve quality-flagged values for a reproducible interior sample point in the saved farm boundary.
+
+### Products requested
+
+| Platform | Product | Variables | Native pixel / cadence |
+|---|---|---|---|
+| Terra | MOD13Q1.061 | NDVI, EVI, SummaryQA | 250 m, 16-day composite |
+| Aqua | MYD13Q1.061 | NDVI, EVI, SummaryQA | 250 m, 16-day composite |
+| Terra | MOD11A1.061 | Day LST, Night LST, QC_Day, QC_Night | 1 km, daily |
+| Aqua | MYD11A1.061 | Day LST, Night LST, QC_Day, QC_Night | 1 km, daily |
+
+Vegetation indices use the product scale factor of 0.0001. Thermal values use the 0.02 Kelvin scale factor and are converted to Celsius. The service retains only SummaryQA == 0 for vegetation, and only thermal pixels with good mandatory/data QA plus acceptable emissivity/LST error flags. Missing, fill, cloud-affected, marginal or rejected values remain gaps; they are never filled with zero.
+
+The UI supports date ranges up to three years so farmers can inspect the historical time series and compare multiple growing seasons. MODIS vegetation observations are best-pixel 16-day composites; MODIS thermal LST is a daily clear-sky product when local observations pass QA. Terra and Aqua have different overpass times and should not be treated as identical or simultaneous measurements.
+
+### Spatial interpretation — critical
+
+This service submits one point request at a deterministic point inside the largest saved farm polygon (including a check against polygon holes). It does **not** calculate a farm-polygon mean, median, or map of every pixel.
+
+A 250 m MODIS vegetation pixel covers about 6.25 hectares. A 1 km thermal pixel covers about 100 hectares. For most small farms, one MODIS pixel can include roads, neighbouring fields, settlements, water and other land outside the saved boundary. SENSOTECH must label this as a representative nearby pixel sample and must not present it as a farm-wide result or make field-level fertilizer, disease or irrigation prescriptions from these values alone.
+
+Land-surface temperature is surface skin temperature, not air temperature, leaf temperature, soil temperature at root depth, or a direct soil-moisture measurement. Pair it with Sentinel-2, ECOSTRESS where available, Open-Meteo context, ground inspection and the actual SENSOTECH soil probe.
+
+### Terra archive and Aqua continuation
+
+NASA's Terra MODIS science observations ended on 1 December 2026. Its older observations remain useful as a historical archive; do not expect new Terra acquisitions after that date. Aqua MODIS observations continue while the Aqua mission remains operational, though product publication is not instantaneous. The application keeps Terra and Aqua series separate and reports their actual observation dates.
+
+For longer-term continuity beyond the MODIS instruments, NASA/NOAA VIIRS products are a separate future continuity stream (for example, VIIRS vegetation indices and daily day/night LST). They have different spatial resolution, product identifiers, calibration and QA rules; do not splice VIIRS values into a MODIS series without explicit cross-sensor harmonization and provenance labels.
+
+### Configure NASA AppEEARS
+
+This numerical integration requires a NASA Earthdata Login and AppEEARS access. The existing GIBS/CMR browse-image integrations continue to work without these credentials.
+
+1. Create or use a NASA Earthdata Login account at https://urs.earthdata.nasa.gov/.
+2. Sign in to NASA AppEEARS at https://appeears.earthdatacloud.nasa.gov/ and complete any required account access or terms.
+3. In the Render API service, add the following server-side environment variables:
+   - NASA_EARTHDATA_USERNAME — Earthdata Login username.
+   - NASA_EARTHDATA_PASSWORD — Earthdata Login password.
+4. Save the Render environment variables and redeploy/restart the API service.
+5. Open SENSOTECH → Satellite View → NASA and run MODIS numerical intelligence for a saved farm boundary.
+
+The browser never receives the Earthdata credentials. The API authenticates to AppEEARS, submits an asynchronous point task, stores the task reference in the authenticated user's private Clerk metadata, polls task status, downloads the result CSVs and applies scale factors and quality checks before returning the chart data. Task references are associated with the submitting account and cannot be polled by another account.
+
+If the credentials are absent, the dashboard shows the configuration requirement and does not display sample or placeholder values.
+
+Official references:
+- NASA LP DAAC AppEEARS API: https://appeears.earthdatacloud.nasa.gov/api/
+- AppEEARS point request tutorial: https://appeears.earthdatacloud.nasa.gov/user-guide/tutorials/point-sample.html
+- MOD13Q1 Terra vegetation indices: https://lpdaac.usgs.gov/products/mod13q1v061/
+- MYD13Q1 Aqua vegetation indices: https://lpdaac.usgs.gov/products/myd13q1v061/
+- MOD11A1 Terra daily LST: https://lpdaac.usgs.gov/products/mod11a1v061/
+- MYD11A1 Aqua daily LST: https://lpdaac.usgs.gov/products/myd11a1v061/
+- Terra MODIS mission status: https://modis.gsfc.nasa.gov/about/terra.php
+- NASA VIIRS land product continuity: https://viirsland.gsfc.nasa.gov/Products/NASA/VIIRS_Products.html
+
 ## NASA ECOSTRESS ISS thermal imagery
 
 Satellite View includes **NASA ECOSTRESS · ISS thermal LST** as a separate NASA open-data layer.

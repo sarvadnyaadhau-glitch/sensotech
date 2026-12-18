@@ -23,6 +23,7 @@ import {
   Upload,
 } from "lucide-react";
 import AppSidebar, { type SidebarDestination } from "@/components/AppSidebar";
+import ModisInsights from "@/components/ModisInsights";
 import { apiFetch } from "@/lib/api-url";
 import { formatWeatherNumber, getOpenMeteoForecastForCoordinates, type OpenMeteoForecast } from "@/lib/open-meteo";
 import { type Language } from "@/lib/translations";
@@ -1630,6 +1631,13 @@ export default function SatelliteView({
             </section>
           </div>
 
+          {satelliteMode === "nasa-gibs" && (
+            <ModisInsights
+              farmId={farmId}
+              farmName={currentFarmName}
+              boundarySaved={boundarySaved}
+            />
+          )}
 
           <section
             className="rounded-2xl border p-4 sm:p-5"
