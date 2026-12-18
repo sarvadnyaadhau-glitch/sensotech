@@ -123,17 +123,17 @@ export class AppEearsTaskSubmissionError extends Error {
  */
 export function sanitizeAppEearsResponsePreview(body: string): string {
   return body
-    .replace(/[\\u0000-\\u001f\\u007f]/g, " ")
-    .replace(/\\bBearer\\s+[A-Za-z0-9._~+\\/-]+=*/gi, "Bearer [REDACTED]")
+    .replace(/[\u0000-\u001f\u007f]/g, " ")
+    .replace(/\bBearer\s+[A-Za-z0-9._~+\/-]+=*/gi, "Bearer [REDACTED]")
     .replace(
-      /("(?:access_token|refresh_token|token|password|client_secret|authorization)"\\s*:\\s*)"[^"]*"/gi,
+      /("(?:access_token|refresh_token|token|password|client_secret|authorization)"\s*:\s*)"[^"]*"/gi,
       '$1"[REDACTED]"',
     )
     .replace(
-      /\\b(access_token|refresh_token|token|password|client_secret|authorization)\\b\\s*[:=]\\s*["']?[^"',\\s}]+["']?/gi,
+      /\b(access_token|refresh_token|token|password|client_secret|authorization)\b\s*[:=]\s*["']?[^"',\s}]+["']?/gi,
       "$1=[REDACTED]",
     )
-    .replace(/\\s+/g, " ")
+    .replace(/\s+/g, " ")
     .trim()
     .slice(0, 1200);
 }
