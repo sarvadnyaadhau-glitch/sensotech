@@ -32,6 +32,8 @@ export type PdkvAgresco2026FarmInput = {
   location: string;
   season?: string;
   cropSequence?: string;
+  productionSystem?: string;
+  cropPurpose?: string;
 };
 
 export type PdkvAgresco2026Reference = {
@@ -56,6 +58,9 @@ type PdkvAgresco2026Entry = PdkvAgresco2026Reference & {
   requiredSeason?: string[];
   requiredSequenceTerms?: string[];
   requiredStageTerms?: string[];
+  requiredLocationTerms?: string[];
+  requiredProductionSystems?: string[];
+  requiredPurposeTerms?: string[];
   sowingWindow?: { startMonth: number; startDay: number; endMonth: number; endDay: number };
   farmerGuidance: string;
   sourceDetail: string;
@@ -435,7 +440,7 @@ const ENTRIES: PdkvAgresco2026Entry[] = [
     sourcePage: "PDF page 10",
     verificationStatus: SOURCE_VERIFICATION,
     cropAliases: ["bottle gourd", "lauki", "dudhi", "दुधी भोपळा", "लौकी"],
-    requiredSoilTerms: ["organic"],
+    requiredProductionSystems: ["organic"],
     farmerGuidance: "PDKV's Joint AGRESCO 2026 document includes an organic nutrient-source recommendation for bottle gourd using vermicompost and farmyard manure. Confirm the organic production plan and field nutrient status before calculating quantities.",
     sourceDetail: "The source recommends vermicompost 4 t/ha plus FYM 8 t/ha.",
   },
@@ -452,7 +457,7 @@ const ENTRIES: PdkvAgresco2026Entry[] = [
     sourcePage: "PDF page 10",
     verificationStatus: SOURCE_VERIFICATION,
     cropAliases: ["vegetable cowpea", "cowpea", "chawli", "चवळी"],
-    requiredStageTerms: ["seed production"],
+    requiredPurposeTerms: ["seed production"],
     farmerGuidance: "PDKV's Joint AGRESCO 2026 document includes a nutrient-management practice specifically for vegetable cowpea seed production. Do not apply it automatically to green-pod production; confirm the crop's purpose and soil-test status.",
     sourceDetail: "The source lists 50:65:30 kg N:P2O5:K2O/ha, with half nitrogen, full phosphorus and potassium at sowing, and remaining half nitrogen 30 days after sowing.",
   },
@@ -539,6 +544,8 @@ function matchesEntry(entry: PdkvAgresco2026Entry, input: PdkvAgresco2026FarmInp
   const season = normalize(input.season ?? "");
   const sequence = normalize(input.cropSequence ?? "");
   const stage = normalize(input.cropStage ?? "");
+  const productionSystem = normalize(input.productionSystem ?? "");
+  const cropPurpose = normalize(input.cropPurpose ?? "");
 
   if (!includesAny(crop, entry.cropAliases)) return false;
   if (!isMaharashtraLocation(input.location)) return false;
@@ -548,6 +555,9 @@ function matchesEntry(entry: PdkvAgresco2026Entry, input: PdkvAgresco2026FarmInp
   if (entry.requiredSeason?.length && !includesAny(season, entry.requiredSeason)) return false;
   if (entry.requiredSequenceTerms?.length && !includesAll(sequence, entry.requiredSequenceTerms)) return false;
   if (entry.requiredStageTerms?.length && !includesAny(stage, entry.requiredStageTerms)) return false;
+  if (entry.requiredLocationTerms?.length && !includesAny(location, entry.requiredLocationTerms)) return false;
+  if (entry.requiredProductionSystems?.length && !includesAny(productionSystem, entry.requiredProductionSystems)) return false;
+  if (entry.requiredPurposeTerms?.length && !includesAny(cropPurpose, entry.requiredPurposeTerms)) return false;
   if (entry.sowingWindow && !isWithinSowingWindow(entry.sowingWindow)) return false;
 
   // Some entries are Vidarbha-only and must not be generalized statewide.
