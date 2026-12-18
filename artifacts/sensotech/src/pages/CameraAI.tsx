@@ -12,7 +12,6 @@ import {
   RefreshCw,
   ShieldCheck,
   Sparkles,
-  Trash2,
   X,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api-url";
@@ -237,6 +236,7 @@ const COPY: Record<Language, Record<string, string>> = {
 };
 
 async function compressPhoto(file: File): Promise<PhotoItem> {
+  if (file.size > 25 * 1024 * 1024) throw new Error("tooLarge");
   if (!file.type.startsWith("image/")) throw new Error("unsupported");
   let bitmap: ImageBitmap;
   try {
@@ -310,8 +310,13 @@ export default function CameraAI({ farmId, farmName, lang, onBack }: CameraAIPro
   useEffect(() => {
     let cancelled = false;
     let stream: MediaStream | null = null;
-    setCameraLoading(true);
+    setCameraLoading(mode === "camera");
     setCameraError("");
+    if (mode !== "camera") {
+      streamRef.current?.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+      return;
+    }
 
     const startCamera = async () => {
       if (!navigator.mediaDevices?.getUserMedia) {
@@ -351,7 +356,7 @@ export default function CameraAI({ farmId, farmName, lang, onBack }: CameraAIPro
       if (stream) stream.getTracks().forEach((track) => track.stop());
       if (streamRef.current === stream) streamRef.current = null;
     };
-  }, [facingMode, copy.cameraUnavailable, copy.cameraDenied]);
+  }, [facingMode, mode, copy.cameraUnavailable, copy.cameraDenied]);
 
   const addFiles = async (files: FileList | File[]) => {
     setError("");
@@ -411,6 +416,12 @@ export default function CameraAI({ farmId, farmName, lang, onBack }: CameraAIPro
     }
     const file = new File([blob], "camera-" + Date.now() + ".jpg", { type: "image/jpeg" });
     await addFiles([file]);
+  };
+
+  const clearPhotos = () => {
+    photosRef.current.forEach((photo) => URL.revokeObjectURL(photo.previewUrl));
+    photosRef.current = [];
+    setPhotos([]);
   };
 
   const removePhoto = (id: string) => {
@@ -690,7 +701,7 @@ export default function CameraAI({ farmId, farmName, lang, onBack }: CameraAIPro
                 <p className="text-xs leading-5 text-amber-100/85">{copy.disclaimer}</p>
               </div>
             </div>
-            <button onClick={() => { setDiagnosis(null); setPhotos([]); setCropType(""); setCropStage(""); setError(""); setMode("camera"); }} className="mt-auto flex min-h-12 items-center justify-center gap-2 rounded-xl bg-emerald-300 px-4 text-sm font-black text-slate-950">
+            <button onClick={() => { setDiagnosis(null); clearPhotos(); setCropType(""); setCropStage(""); setError(""); setMode("camera"); }} className="mt-auto flex min-h-12 items-center justify-center gap-2 rounded-xl bg-emerald-300 px-4 text-sm font-black text-slate-950">
               <RefreshCw size={17} /> {copy.newScan}
             </button>
           </section>
