@@ -192,7 +192,7 @@ function readSensorContext(sensorData: Record<string, unknown>, fresh: boolean):
     "Potassium: " + displayReading(sensorData.potassium) + "; raw device value, unit/calibration not verified",
     "EC: " + displayReading(sensorData.ec) + "; raw device value",
     "Salinity: " + displayReading(sensorData.salinity) + "; raw device value, unit/calibration not verified",
-    "Temperature:  + displayReading(sensorData.temperature) + (sensorData.temperature == null ? "" : "°C"),
+    "Temperature: " + displayReading(sensorData.temperature) + (sensorData.temperature == null ? "" : "°C"),
   ];
   return "Sensor freshness: " + (fresh ? "timestamp checked and within 15 minutes" : "not verified as recent; do not use as current evidence") + ".\n" + readings.join("\n");
 }
