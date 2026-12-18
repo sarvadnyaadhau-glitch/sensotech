@@ -1016,7 +1016,11 @@ export default function SatelliteView({
       const blob = await response.blob();
       if (!blob.size) throw new Error("NASA GIBS returned an empty image.");
       setImageryUrl(URL.createObjectURL(blob));
-      setImageryBounds(parseImageryBounds(response.headers.get("x-satellite-bounds")));
+      setImageryBounds(
+        nasaOpenLayer === "ecostress-iss-thermal"
+          ? null
+          : parseImageryBounds(response.headers.get("x-satellite-bounds")),
+      );
       const acquiredDate = response.headers.get("x-satellite-date-range") || dateTo;
       const nasaDateAdjusted = response.headers.get("x-satellite-date-adjusted") === "true";
       setImageryRange(
