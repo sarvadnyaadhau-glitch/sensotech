@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { ArrowLeft, Bot, ExternalLink, Leaf, RefreshCw, Send, Sparkles } from "lucide-react";
+import { ArrowLeft, Bot, Camera, ExternalLink, Leaf, RefreshCw, Send, Sparkles } from "lucide-react";
 import { t, type Language } from "@/lib/translations";
 import { apiFetch } from "@/lib/api-url";
 import AppSidebar, { type SidebarDestination } from "@/components/AppSidebar";
@@ -16,6 +16,7 @@ interface HomeScreenProps {
   profileModalRequest: boolean;
   onProfileModalHandled: () => void;
   onMenuNavigate: (destination: SidebarDestination) => void;
+  onOpenCamera: () => void;
 }
 
 const farms = [
@@ -42,7 +43,7 @@ const farms = [
   },
 ];
 
-export default function HomeScreen({ profile, onFarmClick, onNav, activeNav, lang, onLogout, isAdmin, currentFarmName, profileModalRequest, onProfileModalHandled, onMenuNavigate }: HomeScreenProps) {
+export default function HomeScreen({ profile, onFarmClick, onNav, activeNav, lang, onLogout, isAdmin, currentFarmName, profileModalRequest, onProfileModalHandled, onMenuNavigate, onOpenCamera }: HomeScreenProps) {
   const [showProfile, setShowProfile] = useState(false);
   const visibleFarms = isAdmin
     ? farms
@@ -114,6 +115,16 @@ export default function HomeScreen({ profile, onFarmClick, onNav, activeNav, lan
                   Admin
                 </span>
               )}
+              <button
+                type="button"
+                onClick={onOpenCamera}
+                aria-label="Open SENSOTECH Camera AI"
+                title="Camera AI"
+                className="relative flex h-10 w-10 items-center justify-center rounded-full border border-emerald-300/50 bg-emerald-400/15 text-emerald-200 shadow-[0_0_18px_rgba(52,211,153,0.16)] transition hover:bg-emerald-400/25 active:scale-95"
+              >
+                <Camera size={20} />
+                <span className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-lime-300 ring-2 ring-[#061a0b]" />
+              </button>
               <button
                 onClick={() => setShowProfile(true)}
                 className="w-11 h-11 rounded-full flex items-center justify-center font-bold text-lg relative"
