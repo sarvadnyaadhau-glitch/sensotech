@@ -43,6 +43,18 @@ type PdkvCropReference = {
   matchReason: string;
 };
 
+type MpkvCropReference = {
+  id: string;
+  title: string;
+  sourceLabel: string;
+  sourceUrl: string;
+  sourcePage: string;
+  sourceRecommendationNumber: number;
+  applicability: string;
+  matchReason: string;
+  verificationStatus: string;
+};
+
 type PdkvCropReferenceGroup = {
   crop: string;
   recommendations: PdkvCropReference[];
@@ -486,6 +498,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
   const [cropFlow, setCropFlow] = useState<CropFlowState>("idle");
   const [recommendedCrops, setRecommendedCrops] = useState<string[]>([]);
   const [pdkvReferences, setPdkvReferences] = useState<PdkvCropReferenceGroup[]>([]);
+  const [mpkvReferences, setMpkvReferences] = useState<Array<{ crop: string; recommendations: MpkvCropReference[] }>>([]);
   const [selectedCrop, setSelectedCrop] = useState<string>("");
 
   const recognitionRef = useRef<SpeechRecognition | null>(null);
@@ -640,6 +653,8 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
 
   // ── API helpers ────────────────────────────────────────────────────
   const callRecommend = async () => {
+    setPdkvReferences([]);
+    setMpkvReferences([]);
     if (!sensor.isFresh || !sensor.hasCompleteReadings) {
       return lang === "hi"
         ? "फसल की सिफारिश के लिए ताज़ा और पूरी सेंसर रीडिंग चाहिए। पहले सेंसर जांचें।"
@@ -669,6 +684,9 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
     setRecommendedCrops(json.crops || []);
     setPdkvReferences(
       Array.isArray(json.pdkv2026References) ? (json.pdkv2026References as PdkvCropReferenceGroup[]) : [],
+    );
+    setMpkvReferences(
+      Array.isArray(json.mpkv2026References) ? (json.mpkv2026References as Array<{ crop: string; recommendations: MpkvCropReference[] }>) : [],
     );
     return json.answer || ui.errAI;
   };
@@ -742,6 +760,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
   const askAI = async (question: string) => {
     if (!question.trim()) return;
     setPdkvReferences([]);
+    setMpkvReferences([]);
     addMessage("user", question);
     setPhase("processing");
     setError("");
@@ -1419,6 +1438,48 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
                           className="block text-xs text-green-300/90 underline underline-offset-2 py-1"
                         >
                           {item.sourceRecommendationNumber ? `#${item.sourceRecommendationNumber} · ` : ""}{item.title} · {item.sourcePage} ↗
+                        </a>
+                      ))}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {mpkvReferences.length > 0 && (
+                <div
+                  className="ml-9 rounded-2xl px-4 py-3"
+                  style={{
+                    background: "rgba(76,29,149,0.16)",
+                    border: "1px solid rgba(167,139,250,0.22)",
+                  }}
+                >
+                  <p className="text-violet-300 text-xs font-bold mb-1">
+                    {lang === "hi"
+                      ? "MPKV Rahuri 2026 ke matched research references"
+                      : lang === "mr"
+                        ? "MPKV राहुरी २०२६ मधील जुळणारे संशोधन संदर्भ"
+                        : "MPKV Rahuri 2026 matched research references"}
+                  </p>
+                  <p className="text-white/45 text-xs leading-relaxed mb-2">
+                    {lang === "hi"
+                      ? "Ye research references hain, crop suitability ya exact dose ki guarantee nahi."
+                      : lang === "mr"
+                        ? "हे संशोधन संदर्भ आहेत; पीक-योग्यता किंवा अचूक मात्रेची हमी नाही."
+                        : "Research references only; they are not a crop-suitability ranking or exact input prescription."}
+                  </p>
+                  {mpkvReferences.map((group) => (
+                    <div key={group.crop} className="mb-2 last:mb-0">
+                      <p className="text-white/75 text-xs font-semibold mb-1">{group.crop}</p>
+                      {group.recommendations.map((item) => (
+                        <a
+                          key={item.id}
+                          href={item.sourceUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title={item.applicability + " | " + item.matchReason + " | " + item.verificationStatus}
+                          className="block text-xs text-violet-300/90 underline underline-offset-2 py-1"
+                        >
+                          #{item.sourceRecommendationNumber} · {item.title} · {item.sourcePage} ↗
                         </a>
                       ))}
                     </div>
