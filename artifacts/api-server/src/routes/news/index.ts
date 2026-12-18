@@ -702,7 +702,8 @@ router.post("/briefing/ask", async (req, res) => {
       res.json({ answer: emptyBriefingMessage(language), sources: [] });
       return;
     }
-    if (!isAIConfigured()) {
+    const gemini = await import("@workspace/integrations-gemini-ai");
+    if (!gemini.isAIConfigured()) {
       res.status(503).json({ error: "The AI news assistant is not configured on the API server." });
       return;
     }
