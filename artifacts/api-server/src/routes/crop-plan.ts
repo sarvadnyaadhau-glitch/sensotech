@@ -2,6 +2,7 @@ import { clerkClient, getAuth } from "@clerk/express";
 import { Router, type Request } from "express";
 import { ai, isAIConfigured } from "@workspace/integrations-gemini-ai";
 import { buildPdkvAgresco2026Context, type PdkvAgresco2026Reference } from "../lib/agronomy/pdkv-agresco-2026";
+import { buildMpkv2026Context, type Mpkv2026Reference } from "../lib/agronomy/mpkv-rahuri-2026";
 
 const router = Router();
 
@@ -69,6 +70,35 @@ function buildCropPlanningPdkvReferences(
 
   return crops.flatMap((crop) => {
     const matched = buildPdkvAgresco2026Context({
+      crop,
+      cropStage: optionalText(details.cropStage, 100),
+      soilType: optionalText(details.soilType, 100),
+      irrigationMethod: optionalText(details.irrigationMethod, 100),
+      location,
+      season: optionalText(details.season, 40),
+      cropSequence: optionalText(details.cropSequence, 160),
+      productionSystem: optionalText(details.productionSystem, 40),
+      cropPurpose: optionalText(details.cropPurpose, 100),
+    }).matchedRecommendations;
+
+    return matched.length ? [{ crop, recommendations: matched }] : [];
+  });
+}
+
+type MpkvCropReferenceGroup = {
+  crop: string;
+  recommendations: Mpkv2026Reference[];
+};
+
+function buildCropPlanningMpkvReferences(
+  crops: string[],
+  details: Record<string, unknown>,
+): MpkvCropReferenceGroup[] {
+  const location = optionalText(details.farmLocation ?? details.location, 160);
+  if (!location) return [];
+
+  return crops.flatMap((crop) => {
+    const matched = buildMpkv2026Context({
       crop,
       cropStage: optionalText(details.cropStage, 100),
       soilType: optionalText(details.soilType, 100),
@@ -488,12 +518,16 @@ router.post("/recommend", async (req, res) => {
     const pdkv2026References = buildCropPlanningPdkvReferences(crops, {
       farmLocation, soilType, irrigationMethod, season, cropSequence, productionSystem, cropPurpose, cropStage,
     });
+    const mpkv2026References = buildCropPlanningMpkvReferences(crops, {
+      farmLocation, soilType, irrigationMethod, season, cropSequence, productionSystem, cropPurpose, cropStage,
+    });
     const response = formatRecommendation(crops, sensorData, language || "en");
     res.json({
       type: "recommendation",
       crops,
       answer: response,
       pdkv2026References,
+      mpkv2026References,
     });
   } catch {
     res.status(500).json({ answer: "Failed to generate recommendations." });
@@ -614,12 +648,16 @@ router.post("/ask", async (req, res) => {
     const pdkv2026References = buildCropPlanningPdkvReferences(crops, {
       farmLocation, soilType, irrigationMethod, season, cropSequence, productionSystem, cropPurpose, cropStage,
     });
+    const mpkv2026References = buildCropPlanningMpkvReferences(crops, {
+      farmLocation, soilType, irrigationMethod, season, cropSequence, productionSystem, cropPurpose, cropStage,
+    });
     const response = formatRecommendation(crops, sensorData, l);
     return res.json({
       type: "recommendation",
       crops,
       answer: response,
       pdkv2026References,
+      mpkv2026References,
     });
   }
 
