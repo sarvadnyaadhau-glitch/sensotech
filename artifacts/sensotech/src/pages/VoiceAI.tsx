@@ -32,6 +32,21 @@ interface ChatMessage {
   timestamp: Date;
 }
 
+type PdkvCropReference = {
+  id: string;
+  title: string;
+  sourceLabel: string;
+  sourceUrl: string;
+  sourcePage: string;
+  applicability: string;
+  matchReason: string;
+};
+
+type PdkvCropReferenceGroup = {
+  crop: string;
+  recommendations: PdkvCropReference[];
+};
+
 type Phase = "idle" | "listening" | "processing" | "speaking";
 
 type CropFlowState =
@@ -469,6 +484,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
   // Crop planning conversation state
   const [cropFlow, setCropFlow] = useState<CropFlowState>("idle");
   const [recommendedCrops, setRecommendedCrops] = useState<string[]>([]);
+  const [pdkvReferences, setPdkvReferences] = useState<PdkvCropReferenceGroup[]>([]);
   const [selectedCrop, setSelectedCrop] = useState<string>("");
 
   const recognitionRef = useRef<SpeechRecognition | null>(null);
@@ -638,6 +654,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
         sensorData,
         language: lang,
         farmId,
+        farmLocation,
         sensorStatus: {
           status: sensor.status,
           isFresh: sensor.isFresh,
@@ -649,6 +666,9 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
     const json = await resp.json();
     if (!resp.ok) throw new Error(json.error || json.answer || ui.errAI);
     setRecommendedCrops(json.crops || []);
+    setPdkvReferences(
+      Array.isArray(json.pdkv2026References) ? (json.pdkv2026References as PdkvCropReferenceGroup[]) : [],
+    );
     return json.answer || ui.errAI;
   };
 
@@ -720,6 +740,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
   // ── Main ask handler with crop planning flow ───────────────────────
   const askAI = async (question: string) => {
     if (!question.trim()) return;
+    setPdkvReferences([]);
     addMessage("user", question);
     setPhase("processing");
     setError("");
@@ -1362,6 +1383,47 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
                   </div>
                 );
               })}
+
+              {pdkvReferences.length > 0 && (
+                <div
+                  className="ml-9 rounded-2xl px-4 py-3"
+                  style={{
+                    background: "rgba(20,83,45,0.18)",
+                    border: "1px solid rgba(74,222,128,0.22)",
+                  }}
+                >
+                  <p className="text-green-300 text-xs font-bold mb-1">
+                    {lang === "hi"
+                      ? "PDKV 2025–26 ke matched research references"
+                      : lang === "mr"
+                        ? "PDKV 2025–26 मधील जुळणारे संशोधन संदर्भ"
+                        : "PDKV 2025–26 matched research references"}
+                  </p>
+                  <p className="text-white/45 text-xs leading-relaxed mb-2">
+                    {lang === "hi"
+                      ? "Ye crop-suitability ranking nahi hai. Sirf sambandhit research records hain."
+                      : lang === "mr"
+                        ? "ही पीक-योग्यता क्रमवारी नाही; हे फक्त संबंधित संशोधन संदर्भ आहेत."
+                        : "These are related research references only, not evidence that a crop is suitable to plant."}
+                  </p>
+                  {pdkvReferences.map((group) => (
+                    <div key={group.crop} className="mb-2 last:mb-0">
+                      <p className="text-white/75 text-xs font-semibold mb-1">{group.crop}</p>
+                      {group.recommendations.map((item) => (
+                        <a
+                          key={item.id}
+                          href={item.sourceUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="block text-xs text-green-300/90 underline underline-offset-2 py-1"
+                        >
+                          {item.title} · {item.sourcePage} ↗
+                        </a>
+                      ))}
+                    </div>
+                  ))}
+                </div>
+              )}
 
               {/* Typing dots */}
               {phase === "processing" && (
