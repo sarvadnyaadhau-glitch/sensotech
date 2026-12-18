@@ -286,23 +286,22 @@ export default function FarmDashboard({
 
   return (
     <div
-      className="relative min-h-screen flex flex-col"
+      className="sens-app-screen sens-app-dashboard relative min-h-screen flex flex-col"
       style={{
         backgroundImage: `url('https://images.unsplash.com/photo-1587132137056-bfbf0166836e?w=1920&q=80')`,
         backgroundSize: "cover",
         backgroundPosition: "center",
-        backgroundAttachment: "fixed",
-      }}
+              }}
     >
       <div
         className="absolute inset-0"
         style={{ background: "rgba(0, 8, 0, 0.72)" }}
       />
 
-      <div className="relative z-10 flex flex-col min-h-screen">
+      <div className="sens-app-inner relative z-10 flex flex-col min-h-screen">
         {/* Header */}
         <div
-          className="flex items-center gap-3 px-4 py-4"
+          className="sens-app-header flex items-center gap-3 px-4 py-4"
           style={{ borderBottom: "1px solid rgba(74, 222, 128, 0.15)" }}
         >
           <AppSidebar currentFarmName={currentFarmName} onNavigate={onMenuNavigate} />
@@ -353,9 +352,9 @@ export default function FarmDashboard({
         </div>
 
         {/* Content */}
-        <div className="flex-1 px-4 pt-4 pb-28 overflow-y-auto">
+        <div className="sens-app-content sens-dashboard-content sens-app-content--bottom-nav flex-1 px-4 pt-4 pb-28 overflow-y-auto">
           {/* Weather */}
-          <div className="mb-5">
+          <div className="sens-dashboard-section sens-dashboard-weather mb-5">
             <div className="flex items-center justify-between mb-3">
               <h2 className="text-white font-bold text-base">
                 {lang === "hi" ? "5-दिन का मौसम" : lang === "mr" ? "५-दिवसांचे हवामान" : "5-day weather"}
@@ -365,7 +364,7 @@ export default function FarmDashboard({
                 <span className="text-white/40 text-xs">{weatherForecast?.location.name || "Akola, Maharashtra"}</span>
               </div>
             </div>
-            <div className="flex gap-2 overflow-x-auto pb-1">
+            <div className="sens-weather-days flex gap-2 overflow-x-auto pb-1">
               {weatherLoading
                 ? Array.from({ length: 5 }).map((_, i) => (
                     <div
@@ -479,7 +478,7 @@ export default function FarmDashboard({
           </div>
 
           {/* Sensor Charts - Large */}
-          <div className="mb-5">
+          <div className="sens-dashboard-section sens-dashboard-sensors mb-5">
             <h2 className="text-white font-bold text-base mb-3">
               {t(lang, "sensorReadings")}
             </h2>
@@ -496,7 +495,7 @@ export default function FarmDashboard({
                 border: "1px solid rgba(74, 222, 128, 0.2)",
               }}
             >
-              <div className="grid grid-cols-2 gap-3 justify-items-center sm:grid-cols-4">
+              <div className="sens-sensor-grid grid grid-cols-2 gap-3 justify-items-center sm:grid-cols-4">
                 <CircleProgress
                   value={sensorData.moisture}
                   max={100}
@@ -567,7 +566,7 @@ export default function FarmDashboard({
           </div>
 
           {/* Pump Control */}
-          <div className="mb-5">
+          <div className="sens-dashboard-section sens-dashboard-pump mb-5">
             <h2 className="text-white font-bold text-base mb-3">
               {lang === "hi" ? "पंप की स्थिति" : lang === "mr" ? "पंपाची स्थिती" : "Pump status"}
             </h2>
@@ -609,7 +608,7 @@ export default function FarmDashboard({
 
         {/* Dashboard Bottom Navigation */}
         <div
-          className="bottom-nav fixed bottom-0 left-0 right-0 flex items-center justify-between px-6 py-3"
+          className="sens-app-bottom-nav bottom-nav fixed bottom-0 left-0 right-0 flex items-center justify-between px-6 py-3"
           style={{
             background: "rgba(0, 8, 0, 0.92)",
             border: "1px solid rgba(74, 222, 128, 0.15)",
