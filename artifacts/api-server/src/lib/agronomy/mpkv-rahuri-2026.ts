@@ -62,12 +62,7 @@ const WESTERN_MAHARASHTRA_DISTRICTS = [
   "ahmednagar","ahilyanagar","dhule","jalgaon","nashik","pune","satara","solapur","sangli","kolhapur"
 ];
 
-type MpkvEntryDraft = Omit<MpkvEntry, "sourceLabel" | "sourceUrl" | "releaseYear" | "verificationStatus"> & {
-  page: string;
-  reason: string;
-  guidance: string;
-  detail: string;
-};
+type MpkvEntryDraft = Omit<MpkvEntry, "sourceLabel" | "sourceUrl" | "releaseYear" | "verificationStatus">;
 
 const RAW_ENTRIES: MpkvEntryDraft[] = [
   {
@@ -1577,3 +1572,9 @@ export function buildMpkv2026Context(input: Mpkv2026FarmInput): {
 export const MPKV_2026_SOURCE_URL=SOURCE_URL;
 export const MPKV_2026_OFFICIAL_NUMBERED_RECOMMENDATION_COUNT=78;
 export const MPKV_2026_INDEXED_RECORD_COUNT=ENTRIES.length;
+const INDEXED_RECOMMENDATION_NUMBERS = new Set(ENTRIES.map((entry) => entry.sourceRecommendationNumber));
+export const MPKV_2026_INDEXED_NUMBERED_RECOMMENDATION_COUNT = INDEXED_RECOMMENDATION_NUMBERS.size;
+export const MPKV_2026_MISSING_RECOMMENDATION_NUMBERS = Array.from(
+  { length: MPKV_2026_OFFICIAL_NUMBERED_RECOMMENDATION_COUNT },
+  (_, index) => index + 1,
+).filter((number) => !INDEXED_RECOMMENDATION_NUMBERS.has(number));
