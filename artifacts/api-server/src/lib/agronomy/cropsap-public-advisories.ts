@@ -179,7 +179,7 @@ export function parseCropsapAdvisories(html: string): {
     seen.add(key);
 
     rows.push({
-      id: key.split("|").slice(0, 7).map(normalized).join("-"),
+      id: key.split("|").slice(0, 7).map(normalized).join("-") + "-" + rows.length,
       advisoryDate,
       crop,
       pest,
@@ -202,8 +202,9 @@ function buildSourceUrl(query: CropsapQuery = {}): string {
   const cropId = validId(query.cropId);
   const talukaId = validId(query.talukaId);
   const villageId = validId(query.villageId);
-  const page = Number.isInteger(query.page) && (query.page ?? 0) >= 1 && (query.page ?? 0) <= 353
-    ? query.page
+  const requestedPage = query.page ?? 1;
+  const page = Number.isInteger(requestedPage) && requestedPage >= 1 && requestedPage <= 353
+    ? requestedPage
     : 1;
   if (districtId) url.searchParams.set("district_id", districtId);
   if (cropId) url.searchParams.set("crop_id", cropId);
