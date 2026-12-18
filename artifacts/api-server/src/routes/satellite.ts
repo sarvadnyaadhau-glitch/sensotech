@@ -1285,6 +1285,52 @@ router.post("/ask", async (req, res) => {
         return;
       }
       const sanitized = answer.replace(/Sensotech/gi, "SENSOTECH");
+      const generatedAt = new Date().toISOString();
+      const sourceName = [...new Set(reportImages.map((image) => image.source))].join(" + ");
+      const layerName =
+        reportImages.length + " of " + catalog.length + " available satellite image layers";
+      const advisorContextSaved = await saveSatelliteReportContext(userId, farmId, {
+        farmName,
+        source: sourceName,
+        layer: layerName,
+        from,
+        to,
+        generatedAt,
+        imageCount: reportImages.length,
+        answer: sanitized,
+      });
+
+      req.log.info(
+        {
+          farmId,
+          intent: "report",
+          requestedImageCount: catalog.length,
+          generatedImageCount: reportImages.length,
+          unavailableImageCount: unavailableLayers.length,
+          imageBytes: totalImageBytes,
+          advisorContextSaved,
+          answerLength: sanitized.length,
+        },
+        "Multi-layer satellite field report generated",
+      );
+      res.json({
+        answer: sanitized,
+        farmName,
+        source: sourceName,
+        layer: layerName,
+        from,
+        to,
+        generatedAt,
+        intent: "report",
+        requestedImageCount: catalog.length,
+        availableImageCount: reportImages.length,
+        unavailableLayers,
+        images: reportImages,
+        advisorContextSaved,
+      });
+      return;
+    }
+
     const generatedAt = new Date().toISOString();
     req.log.info(
       {
