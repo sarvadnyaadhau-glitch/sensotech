@@ -2,6 +2,8 @@ import { clerkClient, getAuth } from "@clerk/express";
 import { Router } from "express";
 import { ai, isAIConfigured } from "@workspace/integrations-gemini-ai";
 import { fetchOpenMeteoForecastForLocation, formatOpenMeteoFarmContext } from "../lib/open-meteo";
+import { buildPdkvAdvisoryContext } from "../lib/agronomy/pdkv-akola";
+import { buildPdkvAgresco2026Context } from "../lib/agronomy/pdkv-agresco-2026";
 
 const router = Router();
 const SATELLITE_CONTEXT_KEY = "sensotechSatelliteAdvisorContextV1";
@@ -277,6 +279,10 @@ function buildFarmContext(input: Record<string, unknown>) {
     cropStage: cleanText(input.cropStage, 80) || "not supplied",
     soilType: cleanText(input.soilType, 100) || "not supplied",
     irrigationMethod: cleanText(input.irrigationMethod, 100) || "not supplied",
+    cropSequence: cleanText(input.cropSequence, 160),
+    cropSeason: cleanText(input.cropSeason, 40),
+    productionSystem: cleanText(input.productionSystem, 40),
+    cropPurpose: cleanText(input.cropPurpose, 80),
     location: cleanText(input.farmLocation, 180),
     sensorData,
     sensorStatus,
@@ -288,12 +294,33 @@ async function createActionPlan(context: ReturnType<typeof buildFarmContext>, la
   plan: FarmActionPlan;
   weatherAvailable: boolean;
   satelliteAvailable: boolean;
+  pdkvAdvisories: ReturnType<typeof buildPdkvAdvisoryContext>["matchedAdvisories"];
+  pdkv2026Recommendations: ReturnType<typeof buildPdkvAgresco2026Context>["matchedRecommendations"];
 }> {
   if (!isAIConfigured()) throw new Error("FARM_AI_NOT_CONFIGURED");
   const [weather, satellite] = await Promise.all([
     getWeatherContext(context.location),
     getSatelliteContext(userId, context.farmId),
   ]);
+  const pdkv = buildPdkvAdvisoryContext({
+    crop: context.crop,
+    cropStage: context.cropStage,
+    soilType: context.soilType,
+    irrigationMethod: context.irrigationMethod,
+    location: context.location,
+    cropSequence: context.cropSequence,
+  });
+  const pdkv2026 = buildPdkvAgresco2026Context({
+    crop: context.crop,
+    cropStage: context.cropStage,
+    soilType: context.soilType,
+    irrigationMethod: context.irrigationMethod,
+    location: context.location,
+    season: context.cropSeason,
+    cropSequence: context.cropSequence,
+    productionSystem: context.productionSystem,
+    cropPurpose: context.cropPurpose,
+  });
 
   const systemPrompt = [
     "You are SENSOTECH Farm Intelligence, helping Indian farmers make safe, practical decisions.",
@@ -319,6 +346,14 @@ async function createActionPlan(context: ReturnType<typeof buildFarmContext>, la
     "Do not give a made-up 0-100 health score. Never say a pump was switched or automation ran.",
     "Use status do only for a low-risk action clearly supported by supplied evidence; use check for field verification; use hold when a risky action should wait for better evidence.",
     "If evidence is insufficient, return 1-2 useful checks and clearly say what is missing. Do not fill the plan with generic tasks.",
+    "PDKV source use: only refer to entries explicitly matched in the supplied PDKV context. Do not generalize beyond its exact crop, soil, location, irrigation or crop-sequence conditions.",
+    "PDKV Joint AGRESCO 2026 is a separate approved 2025-26 source. Use only the records explicitly matched in its supplied context and state that the source is PDKV Joint AGRESCO 2026 if relevant.",
+    "PDKV variety-release records identify varieties only; do not use them to claim that the crop itself is suitable to plant or to guarantee yield.",
+    "PDKV 2026 crop-sequence, production-system, season, soil, district and irrigation conditions are strict; never generalize them.",
+    "Do not give numeric fertilizer rates, spray concentrations, herbicide/pesticide doses or chemical schedules from the 2026 context. The deterministic prescription workflow and current label/soil checks must validate these first.",
+    "PDKV Soil Science entries describe nutrient/soil management research; they are not evidence that a crop is suitable to plant and must not be used alone to rank or recommend crops.",
+    "The PDKV Soil Science page does not show the approval year for each listed entry. Never call these entries 2026 or claim they are the latest package. Treat them as research references only, not direct current fertilizer prescriptions.",
+    "Do not output numeric fertilizer rates, concentrations, amendment doses or schedules from PDKV context. For exact input amounts require a current applicable university package and a laboratory soil test.",
     "Always spell the brand SENSOTECH in uppercase.",
   ].join("\n");
 
@@ -334,6 +369,8 @@ async function createActionPlan(context: ReturnType<typeof buildFarmContext>, la
       : readSensorContext(context.sensorData, context.fresh),
     weather.summary,
     satellite,
+    pdkv.promptContext,
+    pdkv2026.promptContext,
     "Task: Create a simple action plan for the next 3 days. Do not invent exact fertilizer amounts or irrigation timings.",
   ].join("\n\n");
 
@@ -438,6 +475,8 @@ async function createActionPlan(context: ReturnType<typeof buildFarmContext>, la
     },
     weatherAvailable: weather.available,
     satelliteAvailable: satellite.startsWith("Latest saved satellite") ,
+    pdkvAdvisories: pdkv.matchedAdvisories,
+    pdkv2026Recommendations: pdkv2026.matchedRecommendations,
   };
 }
 
@@ -480,6 +519,25 @@ router.post("/ask", async (req, res) => {
       getWeatherContext(context.location),
       getSatelliteContext(userId, context.farmId),
     ]);
+    const pdkv = buildPdkvAdvisoryContext({
+      crop: context.crop,
+      cropStage: context.cropStage,
+      soilType: context.soilType,
+      irrigationMethod: context.irrigationMethod,
+      location: context.location,
+      cropSequence: context.cropSequence,
+    });
+    const pdkv2026 = buildPdkvAgresco2026Context({
+      crop: context.crop,
+      cropStage: context.cropStage,
+      soilType: context.soilType,
+      irrigationMethod: context.irrigationMethod,
+      location: context.location,
+      season: context.cropSeason,
+      cropSequence: context.cropSequence,
+      productionSystem: context.productionSystem,
+      cropPurpose: context.cropPurpose,
+    });
     const systemPrompt = [
       "You are SENSOTECH, a practical farm helper for Indian farmers.",
       "Reply only in " + languageName(input.language) + ". Use everyday words a young child can understand.",
@@ -488,6 +546,10 @@ router.post("/ask", async (req, res) => {
       readSensorContext(context.sensorData, context.fresh),
       weather.summary,
       satellite,
+      pdkv.promptContext,
+      pdkv2026.promptContext,
+      "PDKV Soil Science entries describe nutrient/soil management research; they are not evidence that a crop is suitable to plant and must not be used alone to rank or recommend crops.",
+      "Only describe a PDKV advisory if the module confirms a match; otherwise say no matching PDKV advisory is available.",
       "A missing reading is unknown. Never fill it with a guessed or typical value.",
       "The field-device NPK, pH, EC and moisture readings are not laboratory-certified. NPK units and calibration are not verified.",
       "Never diagnose a nutrient deficiency or prescribe exact fertilizer/pesticide/chemical doses, water litres per plant, irrigation duration, or pump schedule from uncalibrated readings.",
@@ -526,6 +588,10 @@ router.post("/ask", async (req, res) => {
         sensorFresh: context.fresh,
         weatherAvailable: weather.available,
         satelliteAvailable: satellite.startsWith("Latest saved satellite"),
+        pdkvAdvisoriesAvailable: pdkv.matchedAdvisories.length > 0,
+        pdkvAdvisories: pdkv.matchedAdvisories,
+        pdkv2026RecommendationsAvailable: pdkv2026.matchedRecommendations.length > 0,
+        pdkv2026Recommendations: pdkv2026.matchedRecommendations,
       },
     });
   } catch (error: unknown) {
@@ -570,6 +636,8 @@ router.post("/action-plan", async (req, res) => {
         sensorFresh: context.fresh,
         weatherAvailable: result.weatherAvailable,
         satelliteAvailable: result.satelliteAvailable,
+        pdkvAdvisories: result.pdkvAdvisories,
+        pdkv2026Recommendations: result.pdkv2026Recommendations,
       },
       generatedAt: new Date().toISOString(),
     });
@@ -582,7 +650,7 @@ router.post("/action-plan", async (req, res) => {
       req.log.warn("Farm AI returned an incomplete structured plan; sending clearly labelled safe checks.");
       res.json({
         plan: createSafeFallbackPlan(input.language),
-        sources: { sensorFresh: false, weatherAvailable: false, satelliteAvailable: false, fallback: true },
+        sources: { sensorFresh: false, weatherAvailable: false, satelliteAvailable: false, pdkvAdvisories: [], pdkv2026Recommendations: [], fallback: true },
         generatedAt: new Date().toISOString(),
       });
     } else {
