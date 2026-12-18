@@ -109,7 +109,7 @@ export default function HomeScreen({ profile, onFarmClick, onNav, activeNav, lan
 
               {isAdmin && (
                 <span
-                  className="rounded-full px-2 py-1 text-[10px] font-black uppercase tracking-wide text-yellow-200"
+                  className="hidden sm:inline-flex rounded-full px-2 py-1 text-[10px] font-black uppercase tracking-wide text-yellow-200"
                   style={{ background: "rgba(250, 204, 21, 0.14)", border: "1px solid rgba(250, 204, 21, 0.35)" }}
                 >
                   Admin
