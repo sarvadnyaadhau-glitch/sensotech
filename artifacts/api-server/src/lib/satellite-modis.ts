@@ -103,6 +103,41 @@ interface AppEearsTaskPayload {
   message?: string;
 }
 
+export interface AppEearsTaskSubmissionDiagnostic {
+  status: number;
+  statusText: string;
+  contentType: string;
+  responsePreview: string;
+}
+
+export class AppEearsTaskSubmissionError extends Error {
+  constructor(readonly diagnostic: AppEearsTaskSubmissionDiagnostic) {
+    super("MODIS_TASK_SUBMIT_FAILED");
+    this.name = "AppEearsTaskSubmissionError";
+  }
+}
+
+/**
+ * Keep enough of NASA's validation response to diagnose a rejected task,
+ * while ensuring credentials and bearer tokens are never written to logs.
+ */
+export function sanitizeAppEearsResponsePreview(body: string): string {
+  return body
+    .replace(/[\\u0000-\\u001f\\u007f]/g, " ")
+    .replace(/\\bBearer\\s+[A-Za-z0-9._~+\\/-]+=*/gi, "Bearer [REDACTED]")
+    .replace(
+      /("(?:access_token|refresh_token|token|password|client_secret|authorization)"\\s*:\\s*)"[^"]*"/gi,
+      '$1"[REDACTED]"',
+    )
+    .replace(
+      /\\b(access_token|refresh_token|token|password|client_secret|authorization)\\b\\s*[:=]\\s*["']?[^"',\\s}]+["']?/gi,
+      "$1=[REDACTED]",
+    )
+    .replace(/\\s+/g, " ")
+    .trim()
+    .slice(0, 1200);
+}
+
 interface AppEearsBundleFile {
   file_id?: string;
   file_name?: string;
@@ -407,13 +442,21 @@ export async function submitModisTask(
     body: JSON.stringify(buildModisTaskRequest(farmId, from, to, samplePoint)),
     signal: AbortSignal.timeout(45_000),
   });
-  const payload = (await response.json().catch(() => ({}))) as AppEearsTaskPayload;
+  const responseText = await response.text();
+  let payload: AppEearsTaskPayload = {};
+  try {
+    payload = JSON.parse(responseText) as AppEearsTaskPayload;
+  } catch {
+    // Preserve a bounded, sanitized response preview below for diagnosis.
+  }
+
   if (!response.ok || !payload.task_id || !TASK_ID_PATTERN.test(payload.task_id)) {
-    throw new Error(
-      response.status === 401
-        ? "MODIS_EARTHDATA_AUTH_FAILED"
-        : "MODIS_TASK_SUBMIT_FAILED",
-    );
+    throw new AppEearsTaskSubmissionError({
+      status: response.status,
+      statusText: response.statusText,
+      contentType: response.headers.get("content-type") ?? "unknown",
+      responsePreview: sanitizeAppEearsResponsePreview(responseText),
+    });
   }
   return payload.task_id;
 }
