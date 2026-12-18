@@ -114,7 +114,7 @@ test("resolves Akola and Soybean, queries the public register and strips all che
     assert.equal(context.advisories.length, 1);
     assert.match(context.sourceUrl, /district_id=11/);
     assert.match(context.sourceUrl, /crop_id=41/);
-    assert.match(context.promptContext, /14\/12\/2026/);
+    assert.match(context.promptContext, /2026-12-14/);
     assert.match(context.promptContext, /Near ETL/);
     assert.doesNotMatch(context.promptContext, /Chlorpyrifos|20 ml|10 litres/i);
     assert.match(context.promptContext, /not a diagnosis of the selected farm/i);
@@ -133,7 +133,7 @@ test("does not infer an alert when the profile location has no exact district ma
     });
     assert.equal(context.available, false);
     assert.deepEqual(context.advisories, []);
-    assert.equal(calls.length, 1);
+    assert.equal(calls.filter((url) => url.searchParams.has("district_id")).length, 0);
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -158,7 +158,8 @@ test("fails closed when the public dashboard redirects away from its verified HT
   installFetchMock({ redirectToExternal: true });
   try {
     const context = await buildCropsapContext({
-      farmLocation: "Akola",
+      districtId: "11",
+      crop: "Cotton",
       now: new Date("2026-12-18T00:00:00.000Z"),
     });
     assert.equal(context.available, false);
