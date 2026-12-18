@@ -47,6 +47,20 @@ type PdkvAgresco2026Source = {
   verificationStatus: string;
 };
 
+type Mpkv2026Source = {
+  id: string;
+  title: string;
+  kind: "crop-practice" | "nutrient-management" | "cropping-system" | "crop-protection" | "horticulture" | "post-harvest" | "water-management" | "digital-agriculture" | "farm-machinery" | "livestock" | "market-intelligence" | "value-addition" | "agri-enterprise" | "research-evidence" | "extension";
+  applicability: string;
+  matchReason: string;
+  sourceLabel: string;
+  sourceUrl: string;
+  releaseYear: 2026;
+  sourceRecommendationNumber: number;
+  sourcePage: string;
+  verificationStatus: string;
+};
+
 type RecommendationCard = {
   status: "ready" | "check" | "hold";
   title: string;
@@ -89,7 +103,7 @@ export default function AIAdvisor({
   } | null>(null);
   const [planning, setPlanning] = useState(false);
   const [planError, setPlanError] = useState("");
-  const [planSources, setPlanSources] = useState<{ sensorFresh: boolean; weatherAvailable: boolean; satelliteAvailable: boolean; pdkvAdvisories?: PdkvAdvisorySource[]; pdkv2026Recommendations?: PdkvAgresco2026Source[] } | null>(null);
+  const [planSources, setPlanSources] = useState<{ sensorFresh: boolean; weatherAvailable: boolean; satelliteAvailable: boolean; pdkvAdvisories?: PdkvAdvisorySource[]; pdkv2026Recommendations?: PdkvAgresco2026Source[]; mpkv2026Recommendations?: Mpkv2026Source[] } | null>(null);
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState("");
   const [error, setError] = useState("");
@@ -556,6 +570,18 @@ export default function AIAdvisor({
                   className="inline-flex rounded-full border border-cyan-700/40 bg-cyan-900/20 px-2.5 py-1 text-[10px] text-cyan-100 hover:bg-cyan-800/40"
                 >
                   PDKV AGRESCO 2026 · {source.sourceRecommendationNumber ? `#${source.sourceRecommendationNumber} · ` : ""}{source.title}
+                </a>
+              ))}
+              {planSources?.mpkv2026Recommendations?.map((source) => (
+                <a
+                  key={source.id}
+                  href={source.sourceUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  title={source.applicability + " | " + source.matchReason + " | " + source.sourcePage + " | " + source.verificationStatus}
+                  className="inline-flex rounded-full border border-violet-700/40 bg-violet-900/20 px-2.5 py-1 text-[10px] text-violet-100 hover:bg-violet-800/40"
+                >
+                  MPKV Rahuri 2026 · #{source.sourceRecommendationNumber} · {source.title}
                 </a>
               ))}
               {actionPlan.actions.map((item, index) => (
