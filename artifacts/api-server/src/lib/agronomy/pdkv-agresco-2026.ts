@@ -139,6 +139,7 @@ const ENTRIES: PdkvAgresco2026Entry[] = [
     sourcePage: "PDF page 2",
     verificationStatus: SOURCE_VERIFICATION,
     cropAliases: ["ajwain", "owa", "omam", "ओवा", "अजवाइन"],
+    requiredDistricts: VIDARBHA_DISTRICTS,
     farmerGuidance: "PDKV's Joint AGRESCO 2026 document recommends PDKV Sugandha (AJ-11) for cultivation in Vidarbha. Check local seed availability and the current crop package before purchase.",
     sourceDetail: "Reported seed yield 11.18 quintals/ha and maturity about 141.2 days.",
   },
@@ -207,6 +208,7 @@ const ENTRIES: PdkvAgresco2026Entry[] = [
     verificationStatus: SOURCE_VERIFICATION,
     cropAliases: ["sorghum", "jowar", "ज्वारी", "ज्वार"],
     requiredSeason: ["summer"],
+    requiredDistricts: VIDARBHA_DISTRICTS,
     farmerGuidance: "PDKV's Joint AGRESCO 2026 crop-production section recommends Bhagyalakshmi-296 and PDKV Kranti varieties for summer sorghum. Confirm the variety's local release/seed availability and water suitability before selection.",
     sourceDetail: "The original recommendation refers to summer sorghum and names Bhagyalakshmi-296 and PDKV Kranti.",
   },
@@ -549,6 +551,10 @@ function matchesEntry(entry: PdkvAgresco2026Entry, input: PdkvAgresco2026FarmInp
 
   if (!includesAny(crop, entry.cropAliases)) return false;
   if (!isMaharashtraLocation(input.location)) return false;
+  // PDKV agronomy/production practices are held to its Vidarbha jurisdiction.
+  // Only individually released varieties with explicit Maharashtra-wide or
+  // named-zone wording may be matched outside this local practice boundary.
+  if (entry.kind !== "variety" && !isPdkvJurisdiction(input.location)) return false;
   if (entry.requiredDistricts?.length && !includesAny(location, entry.requiredDistricts)) return false;
   if (entry.requiredIrrigation?.length && !includesAny(irrigation, entry.requiredIrrigation)) return false;
   if (entry.requiredSoilTerms?.length && !includesAny(soil, entry.requiredSoilTerms)) return false;
