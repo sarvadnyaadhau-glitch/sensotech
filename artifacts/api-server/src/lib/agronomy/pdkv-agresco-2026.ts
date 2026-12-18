@@ -41,7 +41,7 @@ export type PdkvAgresco2026FarmInput = {
 export type PdkvAgresco2026Reference = {
   id: string;
   title: string;
-  kind: "variety" | "crop-practice" | "nutrient-management" | "cropping-system";
+  kind: "variety" | "crop-practice" | "nutrient-management" | "cropping-system" | "post-harvest" | "livestock" | "value-addition" | "farm-machinery" | "agri-enterprise" | "research-evidence";
   applicability: string;
   matchReason: string;
   sourceLabel: string;
@@ -1480,6 +1480,444 @@ const MORE_ENTRIES: PdkvAgresco2026MoreEntry[] = [
   }
 ];
 
+
+/**
+ * The remaining 18 numbered recommendations complete the numbered PDKV
+ * 2025-26 crop-production technology list. These include value-addition,
+ * livestock, post-harvest, machinery and enterprise records; the type and
+ * purpose gates prevent them from leaking into ordinary crop prescriptions.
+ */
+type PdkvAgresco2026FinalEntry = Omit<PdkvAgresco2026Entry, "sourceLabel" | "sourceUrl" | "approvalYear" | "researchSeason" | "verificationStatus"> & { verificationStatus?: string };
+
+const FINAL_NUMBERED_ENTRIES: PdkvAgresco2026FinalEntry[] = [
+  {
+    "id": "pdkv-2026-deep-black-soil-urdbean-wheat-organic-n",
+    "title": "Integrated organic nitrogen management for Urdbean and wheat on deep black soils",
+    "kind": "nutrient-management",
+    "sourceRecommendationNumber": 20,
+    "sourcePage": "PDF page 9",
+    "applicability": "Urdbean and wheat on deep black soils in Vidarbha, with FYM incorporated into the recommended nutrient programme.",
+    "matchReason": "The selected crop is wheat or Urdbean, the soil is explicitly identified as deep black, and the farm lies in PDKV's Vidarbha jurisdiction.",
+    "cropAliases": [
+      "wheat",
+      "gehun",
+      "गहू",
+      "urdbean",
+      "black gram",
+      "urad",
+      "उडीद"
+    ],
+    "requiredSoilTerms": [
+      "deep black",
+      "deep vertisol",
+      "deep black cotton soil"
+    ],
+    "farmerGuidance": "PDKV Joint AGRESCO 2026 includes a soil-organic-matter practice for Urdbean and wheat on deep black soils in Vidarbha. The Marathi PDF text extraction has an uncertain crop word; verify the original wording with PDKV/KVK before operational use. Do not treat this as a substitute for a soil-test-based nutrient plan.",
+    "sourceDetail": "The source states 75% of the recommended fertilizer dose plus 25% of nitrogen through 5 tonnes FYM. The crop word in the extracted Marathi text appears OCR-ambiguous between Urdbean and another term; keep the record withheld unless the crop is confirmed.",
+    "verificationStatus": "Official PDKV PDF; OCR/extracted crop wording is ambiguous. Do not operationalize until the exact crop and original line are verified."
+  },
+  {
+    "id": "pdkv-2026-dragonfruit-hardfruit-jam",
+    "title": "Dragon-fruit and hard-fruit pulp blended jam value-addition reference",
+    "kind": "value-addition",
+    "sourceRecommendationNumber": 24,
+    "sourcePage": "PDF page 9",
+    "applicability": "Small-scale fruit processors working with pink-fleshed dragon fruit and the hard-fruit pulp identified in the PDKV formulation.",
+    "matchReason": "The farmer's crop-purpose explicitly asks for jam or fruit-pulp processing using dragon fruit.",
+    "cropAliases": [
+      "dragon fruit",
+      "dragonfruit",
+      "pitaya",
+      "ड्रॅगन फ्रूट"
+    ],
+    "requiredPurposeTerms": [
+      "jam",
+      "fruit processing",
+      "value addition"
+    ],
+    "farmerGuidance": "PDKV includes a blended jam formulation using pink-fleshed dragon-fruit pulp and a second hard-fruit pulp. Confirm the identity and food-safety suitability of the second fruit, processing hygiene, permitted additives, shelf-life testing and applicable FSSAI requirements before commercial sale.",
+    "sourceDetail": "The Marathi source lists a blend of 70% pink-fleshed dragon-fruit pulp and 30% 'hard fruit' pulp. The source extraction does not identify the second fruit more precisely."
+  },
+  {
+    "id": "pdkv-2026-orange-burfi-value-addition",
+    "title": "Orange and ash-gourd burfi value-addition formulation",
+    "kind": "value-addition",
+    "sourceRecommendationNumber": 26,
+    "sourcePage": "PDF page 10",
+    "applicability": "Orange growers or processors considering a local fruit-based sweet product.",
+    "matchReason": "The farm's crop-purpose explicitly asks about orange burfi or fruit-based sweet processing.",
+    "cropAliases": [
+      "orange",
+      "nagpur orange",
+      "sweet orange",
+      "संत्रा"
+    ],
+    "requiredPurposeTerms": [
+      "burfi",
+      "sweet processing",
+      "value addition"
+    ],
+    "farmerGuidance": "PDKV includes an orange-pulp and ash-gourd-based burfi formulation. Treat it as a product-development reference, not a validated commercial shelf-life specification; verify food-safety, moisture control, recipe repeatability, packaging and FSSAI requirements before sale.",
+    "sourceDetail": "The source lists orange pulp and ash-gourd gratings at 39.25% each, with sugar and khoya at 18.75% each."
+  },
+  {
+    "id": "pdkv-2026-watermelon-beetroot-beverage",
+    "title": "Watermelon and beetroot blended beverage/wine processing research",
+    "kind": "value-addition",
+    "sourceRecommendationNumber": 29,
+    "sourcePage": "PDF page 10",
+    "applicability": "Watermelon and beetroot growers exploring fruit/vegetable processing and value addition.",
+    "matchReason": "The farm-purpose explicitly requests watermelon-beetroot beverage processing.",
+    "cropAliases": [
+      "watermelon",
+      "tarbuj",
+      "beetroot",
+      "beet",
+      "कलिंगड",
+      "बीट"
+    ],
+    "requiredPurposeTerms": [
+      "beverage processing",
+      "wine",
+      "juice blend",
+      "value addition"
+    ],
+    "farmerGuidance": "PDKV includes a watermelon-beetroot blended 'wine' formulation in its processing recommendations. The PDF does not make the alcoholic/non-alcoholic classification clear in the extracted text; confirm the exact product category, licensing, food-safety and FSSAI requirements before any commercial activity.",
+    "sourceDetail": "The source describes an 80:20 watermelon-to-beetroot juice blend and honey to reach 24° Brix. It refers to the product as wine; do not assume it is non-alcoholic."
+  },
+  {
+    "id": "pdkv-2026-ambadi-syrup",
+    "title": "Ambadi/roselle flower-petal syrup preservation reference",
+    "kind": "value-addition",
+    "sourceRecommendationNumber": 32,
+    "sourcePage": "PDF page 10",
+    "applicability": "Ambadi (roselle) growers and processors seeking syrup or flower-based product value addition.",
+    "matchReason": "The selected crop or processing purpose explicitly identifies Ambadi/roselle syrup.",
+    "cropAliases": [
+      "ambadi",
+      "roselle",
+      "hibiscus",
+      "अंबाडी",
+      "अंबाडी फुल"
+    ],
+    "requiredPurposeTerms": [
+      "syrup",
+      "flower syrup",
+      "value addition",
+      "processing"
+    ],
+    "farmerGuidance": "PDKV includes an Ambadi flower-petal syrup formulation with a target soluble-solids level and ambient-storage study. Confirm microbiological safety, validated thermal processing, container hygiene, storage stability and FSSAI requirements before selling or claiming a shelf life.",
+    "sourceDetail": "The source specifies 25% flower-petal pulp, 70° Brix total soluble solids and up to 180 days of storage at ambient temperature. Treat the study outcome as source evidence, not a guaranteed shelf life for an unvalidated recipe."
+  },
+  {
+    "id": "pdkv-2026-metarhizium-mm2-isolate",
+    "title": "PDKV-MM-2 Metarhizium anisopliae isolate research-evidence record",
+    "kind": "research-evidence",
+    "sourceRecommendationNumber": 40,
+    "sourcePage": "PDF page 11",
+    "applicability": "Researchers, extension staff or farmers specifically asking about the PDKV-MM-2 microbial isolate.",
+    "matchReason": "The request explicitly identifies PDKV-MM-2 or the named Metarhizium isolate.",
+    "cropAliases": [
+      "pdkv-mm-2",
+      "metarhizium anisopliae",
+      "metarhizium mm-2"
+    ],
+    "requiredPurposeTerms": [
+      "pdkv-mm-2",
+      "metarhizium research",
+      "microbial isolate"
+    ],
+    "farmerGuidance": "PDKV's Joint AGRESCO 2026 document records PDKV-MM-2 as a Metarhizium anisopliae isolate showing plant-growth-promoting potential and recommends it for registration in a useful-microorganism group. This is a research/registration record, not confirmation of a registered commercial bio-input or permission to apply it to crops.",
+    "sourceDetail": "Source recommendation 40 describes the isolate's plant growth promotion potential and recommends registration in a beneficial microorganism group.",
+    "verificationStatus": "Research isolate only. Do not recommend field application or imply commercial registration until PDKV and the relevant registration authority confirm its status."
+  },
+  {
+    "id": "pdkv-2026-kaveri-poultry-azolla-feed",
+    "title": "Fresh Azolla inclusion in Kaveri poultry feed",
+    "kind": "livestock",
+    "sourceRecommendationNumber": 48,
+    "sourcePage": "PDF page 11",
+    "applicability": "Kaveri poultry under the enclosed-poultry rearing conditions described by PDKV.",
+    "matchReason": "The farm purpose explicitly asks about Kaveri poultry nutrition or Azolla feed inclusion.",
+    "cropAliases": [
+      "kaveri poultry",
+      "kaveri chicken",
+      "poultry",
+      "azolla poultry feed",
+      "कावेरी कोंबडी"
+    ],
+    "requiredPurposeTerms": [
+      "poultry feed",
+      "kaveri poultry",
+      "poultry nutrition",
+      "azolla feed"
+    ],
+    "farmerGuidance": "PDKV includes fresh Azolla as a partial feed ingredient in its Kaveri poultry research recommendation. Confirm feed formulation balance, hygienic Azolla production, moisture and contamination control, bird age and veterinary nutrition guidance before changing a commercial ration.",
+    "sourceDetail": "The source recommends 15% fresh/wet Azolla inclusion in the feed of Kaveri birds under enclosed poultry rearing."
+  },
+  {
+    "id": "pdkv-2026-orange-kalakand",
+    "title": "Orange kalakand dairy value-addition formulation",
+    "kind": "value-addition",
+    "sourceRecommendationNumber": 49,
+    "sourcePage": "PDF page 11",
+    "applicability": "Orange growers and dairy processors developing an orange-based value-added sweet.",
+    "matchReason": "The purpose explicitly identifies orange kalakand or dairy-fruit processing.",
+    "cropAliases": [
+      "orange",
+      "nagpur orange",
+      "sweet orange",
+      "संत्रा"
+    ],
+    "requiredPurposeTerms": [
+      "kalakand",
+      "dairy processing",
+      "sweet processing",
+      "value addition"
+    ],
+    "farmerGuidance": "PDKV includes an orange-juice and buffalo-milk-based kalakand formulation. Treat it as a product-development reference and verify dairy hygiene, cold chain, microbial safety, shelf life, packaging and FSSAI requirements before sale.",
+    "sourceDetail": "The source lists buffalo milk with 7.5% sugar and 20% orange juice."
+  },
+  {
+    "id": "pdkv-2026-mint-kulfi",
+    "title": "Mint-leaf-juice kulfi value-addition formulation",
+    "kind": "value-addition",
+    "sourceRecommendationNumber": 50,
+    "sourcePage": "PDF page 11",
+    "applicability": "Dairy processors and mint growers considering a mint-based frozen dairy product.",
+    "matchReason": "The processing purpose explicitly identifies mint kulfi or mint dairy value addition.",
+    "cropAliases": [
+      "mint",
+      "pudina",
+      "पुदिना"
+    ],
+    "requiredPurposeTerms": [
+      "kulfi",
+      "frozen dairy",
+      "mint processing",
+      "value addition"
+    ],
+    "farmerGuidance": "PDKV includes a mint-leaf-juice kulfi formulation. Verify hygienic milk handling, heat treatment, freezing conditions, cold-chain continuity, shelf life and FSSAI requirements before commercial production.",
+    "sourceDetail": "The source lists 15% mint-leaf juice and 15% sugar in concentrated cow milk."
+  },
+  {
+    "id": "pdkv-2026-custard-apple-shrikhand",
+    "title": "Custard-apple shrikhand value-addition formulation",
+    "kind": "value-addition",
+    "sourceRecommendationNumber": 51,
+    "sourcePage": "PDF page 11",
+    "applicability": "Custard-apple growers and dairy processors considering a fruit-based shrikhand product.",
+    "matchReason": "The processing purpose explicitly identifies custard-apple shrikhand.",
+    "cropAliases": [
+      "custard apple",
+      "sitaphal",
+      "sugar apple",
+      "सीताफळ"
+    ],
+    "requiredPurposeTerms": [
+      "shrikhand",
+      "dairy processing",
+      "sweet processing",
+      "value addition"
+    ],
+    "farmerGuidance": "PDKV includes a custard-apple-pulp shrikhand formulation. Verify pulp preparation, dairy hygiene, cold-chain control, microbial safety and FSSAI requirements; the research formulation is not a commercial shelf-life guarantee.",
+    "sourceDetail": "The source lists 45% sugar and 15% custard-apple pulp in chakka prepared from cow milk."
+  },
+  {
+    "id": "pdkv-2026-mahua-shrikhand",
+    "title": "Mahua-flower shrikhand value-addition formulation",
+    "kind": "value-addition",
+    "sourceRecommendationNumber": 52,
+    "sourcePage": "PDF page 11",
+    "applicability": "Mahua-growing communities and dairy processors exploring mahua-flower food products.",
+    "matchReason": "The processing purpose explicitly identifies Mahua shrikhand or Mahua-flower dairy value addition.",
+    "cropAliases": [
+      "mahua",
+      "madhuca",
+      "महुआ"
+    ],
+    "requiredPurposeTerms": [
+      "shrikhand",
+      "mahua processing",
+      "dairy processing",
+      "value addition"
+    ],
+    "farmerGuidance": "PDKV includes a Mahua-flower shrikhand formulation. Confirm the exact edible-flower processing method, source quality, dairy hygiene, cold-chain safety, consumer acceptability and FSSAI requirements before commercial production.",
+    "sourceDetail": "The source lists 45% sugar and 20% finely ground boiled Mahua flowers in chakka prepared from buffalo milk."
+  },
+  {
+    "id": "pdkv-2026-animal-feed-pelletizing",
+    "title": "Soybean-straw and pigeonpea-residue pelletized livestock-feed reference",
+    "kind": "livestock",
+    "sourceRecommendationNumber": 55,
+    "sourcePage": "PDF page 12",
+    "applicability": "Livestock farms and feed processors using crop residues for feed-pellet production.",
+    "matchReason": "The farm purpose explicitly identifies animal-feed pellet production or crop-residue feed use.",
+    "cropAliases": [
+      "soybean",
+      "soyabean",
+      "pigeonpea",
+      "pigeon pea",
+      "tur",
+      "toor",
+      "सोयाबीन",
+      "तूर"
+    ],
+    "requiredPurposeTerms": [
+      "animal feed",
+      "feed pellet",
+      "pelletized feed",
+      "livestock feed"
+    ],
+    "farmerGuidance": "PDKV includes an electrically driven flat-die pelletizer and a crop-residue feed-pellet formulation as an animal-nutrition value chain reference. Verify feed composition, moisture, mould/mycotoxin risk, animal species, nutrient adequacy and machine safety with a qualified livestock nutritionist before use.",
+    "sourceDetail": "The source describes soybean straw at 30% moisture and 1 mm particle size for pelletizing, and a protein-rich supplement based on pigeonpea chaff with mineral mixture, salt and jaggery. The exact source formulation is retained only for traceability."
+  },
+  {
+    "id": "pdkv-2026-safflower-cake-fuel-pellets",
+    "title": "Safflower deoiled-cake fuel-pellet processing",
+    "kind": "value-addition",
+    "sourceRecommendationNumber": 56,
+    "sourcePage": "PDF page 12",
+    "applicability": "Safflower processors and rural enterprises with access to deoiled safflower cake and a suitable pelletizing unit.",
+    "matchReason": "The farm purpose explicitly asks about safflower-cake fuel pellets or biomass energy.",
+    "cropAliases": [
+      "safflower",
+      "karadi",
+      "safflower cake",
+      "करडई"
+    ],
+    "requiredPurposeTerms": [
+      "fuel pellet",
+      "biomass energy",
+      "pellet production",
+      "safflower cake"
+    ],
+    "farmerGuidance": "PDKV includes a tractor-PTO pelletizer and a safflower deoiled-cake biomass-fuel formulation. Evaluate feedstock supply, combustion emissions, occupational safety, equipment guarding, fire risk and local environmental requirements before investing.",
+    "sourceDetail": "The source recommends a 70:30 mixing ratio involving the named biomass feedstock and deoiled safflower cake. The first ingredient's Marathi term should be verified before commercial process design."
+  },
+  {
+    "id": "pdkv-2026-citrus-sensor-sorting-machine",
+    "title": "Sensor-based orange and mosambi fruit sorting equipment",
+    "kind": "farm-machinery",
+    "sourceRecommendationNumber": 57,
+    "sourcePage": "PDF page 12",
+    "applicability": "Orange and sweet-lime packhouses or grower groups sorting fruit by spectral wavelength and colour variation.",
+    "matchReason": "The crop or enterprise purpose explicitly identifies citrus fruit grading or sorting equipment.",
+    "cropAliases": [
+      "orange",
+      "nagpur orange",
+      "mosambi",
+      "sweet lime",
+      "संत्रा",
+      "मोसंबी"
+    ],
+    "requiredPurposeTerms": [
+      "fruit sorting",
+      "citrus grading",
+      "packhouse",
+      "sorting equipment"
+    ],
+    "farmerGuidance": "PDKV describes a university-developed sensor-based unit that classifies oranges and mosambi by spectral wavelength and colour variation to separate defective fruit. Treat it as a post-harvest equipment reference; verify capacity, throughput, accuracy, service support and total cost before purchase.",
+    "sourceDetail": "Source recommendation 57 describes sensor-based measurement of spectral wavelength and colour difference to sort citrus and separate defective fruit."
+  },
+  {
+    "id": "pdkv-2026-custard-apple-uv-preservation",
+    "title": "UV treatment and edible-wax coating for custard-apple shelf-life extension",
+    "kind": "post-harvest",
+    "sourceRecommendationNumber": 58,
+    "sourcePage": "PDF page 12",
+    "applicability": "Custard-apple post-harvest handling and storage.",
+    "matchReason": "The selected crop or enterprise purpose explicitly asks about custard-apple preservation, shelf life or post-harvest handling.",
+    "cropAliases": [
+      "custard apple",
+      "sitaphal",
+      "sugar apple",
+      "सीताफळ"
+    ],
+    "requiredPurposeTerms": [
+      "post-harvest",
+      "shelf life",
+      "fruit preservation",
+      "storage"
+    ],
+    "farmerGuidance": "PDKV describes a UV-based post-harvest treatment followed by edible-wax coating as a shelf-life improvement research approach for custard apple. Validate the exact treatment, food-contact equipment, operator safety, edible-coating specification and local storage conditions before adopting it.",
+    "sourceDetail": "The source reports up to four additional days of shelf life compared with untreated fruit, with UV exposure from both sides followed by a 70% edible-wax coating and no fungicide. Detailed UV operating instructions are not passed to the farmer-facing model."
+  },
+  {
+    "id": "pdkv-2026-cotton-drone-sprayer-equipment",
+    "title": "PDKV battery-operated drone-sprayer equipment for cotton",
+    "kind": "farm-machinery",
+    "sourceRecommendationNumber": 61,
+    "sourcePage": "PDF page 13",
+    "applicability": "Cotton growers or custom-hiring enterprises evaluating a university-developed drone-sprayer platform.",
+    "matchReason": "The crop or farm-purpose explicitly identifies cotton drone-sprayer equipment or custom-hiring service.",
+    "cropAliases": [
+      "cotton",
+      "kapas",
+      "कापूस",
+      "कपास"
+    ],
+    "requiredPurposeTerms": [
+      "drone sprayer",
+      "drone spraying equipment",
+      "custom hiring",
+      "spray drone"
+    ],
+    "farmerGuidance": "PDKV lists a battery-operated hexacopter sprayer configuration for cotton. This is an equipment reference, not a pesticide recommendation or authorization to fly. Check current DGCA rules, approved type certification, remote-pilot eligibility, local permissions, product labels, drift risk and service support before use.",
+    "sourceDetail": "The source gives a four-flat-fan-nozzle sprayer configuration and flight/application settings. Those operational parameters are not sent to the farmer-facing model."
+  },
+  {
+    "id": "pdkv-2026-bamboo-artisan-enterprise",
+    "title": "Bamboo handicraft training and rural-enterprise development",
+    "kind": "agri-enterprise",
+    "sourceRecommendationNumber": 68,
+    "sourcePage": "PDF page 13",
+    "applicability": "Bamboo-growing communities and traditional bamboo artisans in Vidarbha seeking skill development and market-linked livelihood support.",
+    "matchReason": "The request explicitly identifies bamboo handicrafts, bamboo enterprise or artisan training.",
+    "cropAliases": [
+      "bamboo",
+      "bambusa",
+      "बांबू"
+    ],
+    "requiredPurposeTerms": [
+      "bamboo handicraft",
+      "bamboo craft",
+      "artisan training",
+      "bamboo enterprise"
+    ],
+    "farmerGuidance": "PDKV's Joint AGRESCO 2026 study recommends training traditional artisans in bamboo handicrafts and promoting bamboo enterprises through relevant government agencies. Treat its income figures as study observations, not a guaranteed business outcome; verify training availability, buyer demand, design support and market access.",
+    "sourceDetail": "The source reports higher annual income among trained bamboo artisans than among untrained traditional artisans and recommends handicraft training and enterprise promotion."
+  },
+  {
+    "id": "pdkv-2026-vidarbha-sericulture-market",
+    "title": "Vidarbha sericulture livelihood and Nagpur cocoon-market access",
+    "kind": "agri-enterprise",
+    "sourceRecommendationNumber": 73,
+    "sourcePage": "PDF page 13",
+    "applicability": "Sericulture farmers and prospective silk producers in Vidarbha facing distant cocoon-market access.",
+    "matchReason": "The request explicitly identifies sericulture, silk production or cocoon-market access in Vidarbha.",
+    "cropAliases": [
+      "sericulture",
+      "silkworm",
+      "silk",
+      "cocoon",
+      "रेशीम शेती",
+      "रेशीम"
+    ],
+    "requiredPurposeTerms": [
+      "sericulture",
+      "silk production",
+      "cocoon marketing",
+      "silk market"
+    ],
+    "farmerGuidance": "PDKV's Joint AGRESCO 2026 study identifies sericulture as a potentially profitable Vidarbha livelihood and highlights transport cost caused by the distance to the Ramnagar cocoon market. It recommends a well-equipped market in Nagpur. Confirm current market access, cocoon procurement, rearing support and demand before investing.",
+    "sourceDetail": "The source reports a benefit-cost ratio of 2.08 and identifies distance to the Ramnagar market in Karnataka as a major transport-cost constraint for Vidarbha farmers."
+  }
+];
+
+MORE_ENTRIES.push(...FINAL_NUMBERED_ENTRIES);
+
+
 ENTRIES.push(...MORE_ENTRIES.map((entry) => ({
   ...entry,
   sourceLabel: SOURCE_LABEL,
@@ -1608,7 +2046,7 @@ export function buildPdkvAgresco2026Context(input: PdkvAgresco2026FarmInput): {
       "Only the records below match the supplied farmer and farm details:",
       ...records,
       "The official document reports approval at the 54th Joint Agricultural Research and Development Committee meeting held 8–11 September 2025.",
-      "This module is a first tranche, not the full 76 crop-production recommendations.",
+      "The index includes all 76 numbered recommendations from the crop-production technology list plus seven released-variety entries. Some records concern livestock, food processing, machinery or enterprise development rather than direct field prescriptions.",
       "Do not add numeric fertilizer rates, pesticide/herbicide doses, spray concentrations or chemical application schedules from these source records to the farmer-facing answer. Those must first pass a deterministic prescription workflow, current label verification and applicable soil/crop-condition checks.",
       "Never describe a variety's reported yield potential as a guaranteed result.",
       "Do not use variety-release records as proof that the crop itself is suitable for planting. They identify a variety only after the crop has been selected.",
@@ -1621,3 +2059,12 @@ export function buildPdkvAgresco2026Context(input: PdkvAgresco2026FarmInput): {
 export const PDKV_AGRESCO_2026_SOURCE_URL = SOURCE_URL;
 export const PDKV_AGRESCO_2026_OFFICIAL_CROP_TECH_RECOMMENDATION_COUNT = 76;
 export const PDKV_AGRESCO_2026_INDEXED_RECORD_COUNT = ENTRIES.length;
+const INDEXED_NUMBERED_RECOMMENDATIONS = new Set(
+  ENTRIES.map((entry) => entry.sourceRecommendationNumber)
+    .filter((number): number is number => typeof number === "number"),
+);
+export const PDKV_AGRESCO_2026_INDEXED_NUMBERED_RECOMMENDATION_COUNT = INDEXED_NUMBERED_RECOMMENDATIONS.size;
+export const PDKV_AGRESCO_2026_MISSING_RECOMMENDATION_NUMBERS = Array.from(
+  { length: PDKV_AGRESCO_2026_OFFICIAL_CROP_TECH_RECOMMENDATION_COUNT },
+  (_, index) => index + 1,
+).filter((number) => !INDEXED_NUMBERED_RECOMMENDATIONS.has(number));
