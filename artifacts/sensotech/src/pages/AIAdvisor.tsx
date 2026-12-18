@@ -143,6 +143,7 @@ export default function AIAdvisor({
   const [planSources, setPlanSources] = useState<{ sensorFresh: boolean; weatherAvailable: boolean; satelliteAvailable: boolean; pdkvAdvisories?: PdkvAdvisorySource[]; pdkv2026Recommendations?: PdkvAgresco2026Source[]; mpkv2026Recommendations?: Mpkv2026Source[]; vnmkv2026VarietyReferences?: Vnmkv2026Source[]; pocraSoilContext?: PocraSoilSource } | null>(null);
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState("");
+  const [answerPocraSource, setAnswerPocraSource] = useState<PocraSoilSource | null>(null);
   const [error, setError] = useState("");
   const [asking, setAsking] = useState(false);
   const autoPlanKey = useRef("");
@@ -181,6 +182,7 @@ export default function AIAdvisor({
     setAsking(true);
     setError("");
     setAnswer("");
+    setAnswerPocraSource(null);
     setQuestion(cleanQuestion);
 
     try {
@@ -217,12 +219,14 @@ export default function AIAdvisor({
       const payload = (await response.json().catch(() => ({}))) as {
         answer?: string;
         error?: string;
+        dataSources?: { pocraSoilContext?: PocraSoilSource };
       };
 
       if (!response.ok || !payload.answer) {
         throw new Error(payload.error || "SENSOTECH AI could not answer right now.");
       }
       setAnswer(payload.answer);
+      setAnswerPocraSource(payload.dataSources?.pocraSoilContext?.available ? payload.dataSources.pocraSoilContext : null);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "AI service is temporarily unavailable.");
     } finally {
@@ -520,6 +524,14 @@ export default function AIAdvisor({
           {asking && <p className="mt-4 text-sm text-green-200/70">{lang === "hi" ? "AI जवाब तैयार कर रहा है…" : lang === "mr" ? "AI उत्तर तयार करत आहे…" : "SENSOTECH AI is preparing an answer…"}</p>}
           {error && <p role="alert" className="mt-4 rounded-xl border border-red-500/30 bg-red-950/30 p-3 text-sm text-red-200">{error}</p>}
           {answer && <div className="mt-4 rounded-xl border border-green-700/40 bg-green-900/20 p-4"><p className="mb-2 text-xs font-bold uppercase tracking-wide text-green-300">SENSOTECH AI</p><p className="whitespace-pre-wrap text-sm leading-7 text-white/90">{answer}</p></div>}
+          {answerPocraSource && (
+            <div className="mt-2 rounded-xl border border-cyan-700/30 bg-cyan-950/15 p-3">
+              <p className="text-[10px] font-bold uppercase tracking-wide text-cyan-100">PoCRA / NBSS village reference used</p>
+              <p className="mt-1 text-xs text-white/65">{answerPocraSource.village?.name}, {answerPocraSource.taluka?.name}, {answerPocraSource.district?.name}</p>
+              <a href={answerPocraSource.sourceUrl} target="_blank" rel="noreferrer" className="mt-1 inline-flex text-[10px] text-cyan-200 underline">Open official source</a>
+              <p className="mt-1 text-[10px] text-amber-100/75">{answerPocraSource.notice}</p>
+            </div>
+          )}
         </section>
 
         <section className="rounded-2xl border border-green-800/50 bg-[#09170c] p-4">
