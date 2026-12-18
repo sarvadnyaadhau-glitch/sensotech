@@ -1487,7 +1487,7 @@ const ENTRIES: MpkvEntry[] = RAW_ENTRIES.map((entry) => ({
   ...entry,
   sourceLabel: SOURCE_LABEL,
   sourceUrl: SOURCE_URL,
-  releaseYear: 2026,
+  releaseYear: 2026 as const,
   verificationStatus: SOURCE_NOTE,
 }));
 
