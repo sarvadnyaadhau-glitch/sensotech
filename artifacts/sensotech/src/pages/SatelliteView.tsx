@@ -688,6 +688,8 @@ export default function SatelliteView({
   const [satelliteReportUnavailableLayers, setSatelliteReportUnavailableLayers] = useState<string[]>([]);
   const [satelliteReportRequestedCount, setSatelliteReportRequestedCount] = useState(0);
   const [satelliteReportGeneratedAt, setSatelliteReportGeneratedAt] = useState<string | null>(null);
+  const [satelliteReportFrom, setSatelliteReportFrom] = useState<string | null>(null);
+  const [satelliteReportTo, setSatelliteReportTo] = useState<string | null>(null);
   const [satelliteReportContextSaved, setSatelliteReportContextSaved] = useState(false);
   const [farmWeather, setFarmWeather] = useState<OpenMeteoForecast | null>(null);
   const [weatherLoading, setWeatherLoading] = useState(false);
@@ -717,6 +719,8 @@ export default function SatelliteView({
     setSatelliteReportUnavailableLayers([]);
     setSatelliteReportRequestedCount(0);
     setSatelliteReportGeneratedAt(null);
+    setSatelliteReportFrom(null);
+    setSatelliteReportTo(null);
     setSatelliteReportContextSaved(false);
     setSatelliteAIMessages([]);
     setSatelliteAIError(null);
@@ -1096,6 +1100,8 @@ export default function SatelliteView({
       setSatelliteReportUnavailableLayers([]);
       setSatelliteReportRequestedCount(0);
       setSatelliteReportGeneratedAt(null);
+      setSatelliteReportFrom(null);
+      setSatelliteReportTo(null);
       setSatelliteReportContextSaved(false);
     }
     setSatelliteAIError(null);
@@ -1130,6 +1136,8 @@ export default function SatelliteView({
         requestedImageCount?: number;
         generatedAt?: string;
         advisorContextSaved?: boolean;
+        from?: string;
+        to?: string;
       };
       if (!response.ok || !payload.answer) {
         throw new Error(payload.error || "Satellite AI could not answer right now.");
@@ -1145,6 +1153,8 @@ export default function SatelliteView({
           Number.isFinite(payload.requestedImageCount) ? Number(payload.requestedImageCount) : 45,
         );
         setSatelliteReportGeneratedAt(payload.generatedAt || new Date().toISOString());
+        setSatelliteReportFrom(payload.from || dateFrom);
+        setSatelliteReportTo(payload.to || dateTo);
         setSatelliteReportContextSaved(payload.advisorContextSaved === true);
       } else {
         setSatelliteAIMessages((current) => [
@@ -1180,7 +1190,7 @@ export default function SatelliteView({
           <div class="image-wrap"><img src="data:${image.mimeType};base64,${image.data}" alt="${escapeHtml(image.label)}"/>${overlay}</div>
         </figure>`;
     }).join("");
-    const dateLabel = "Observation window: " + dateFrom + " to " + dateTo;
+    const dateLabel = "Observation window: " + (satelliteReportFrom || dateFrom) + " to " + (satelliteReportTo || dateTo);
     const unavailable = satelliteReportUnavailableLayers.length
       ? `<p class="muted">Unavailable layers not analysed: ${escapeHtml(satelliteReportUnavailableLayers.join(", "))}</p>`
       : "";
@@ -2152,7 +2162,7 @@ export default function SatelliteView({
                   </button>
                 </div>
                 <p className="mb-3 text-[10px] text-white/40">
-                  {SATELLITE_AI_COPY[lang].reportReady} · {satelliteReportImages.length}/{satelliteReportRequestedCount || 45} satellite images included · {dateFrom} – {dateTo}
+                  {SATELLITE_AI_COPY[lang].reportReady} · {satelliteReportImages.length}/{satelliteReportRequestedCount || 45} satellite images included · {satelliteReportFrom || dateFrom} – {satelliteReportTo || dateTo}
                 </p>
                 <div className="whitespace-pre-wrap text-sm leading-relaxed text-white/85">{satelliteReport}</div>
 
