@@ -42,6 +42,7 @@ type MpkvEntry = Mpkv2026Reference & {
   requiredSoilTerms?: string[];
   requiredSeason?: string[];
   requiredSequenceTerms?: string[];
+  requiredSequenceAny?: string[];
   requiredPurposeTerms?: string[];
   requiredStageTerms?: string[];
   requiredIrrigation?: string[];
@@ -101,7 +102,7 @@ const RAW_ENTRIES: MpkvEntryDraft[] = [
       "arhar",
       "तूर"
     ],
-    "requiredSequenceTerms": [
+    "requiredSequenceAny": [
       "soybean",
       "green gram",
       "mung bean",
@@ -1525,6 +1526,7 @@ function matchesEntry(entry: MpkvEntry, input: Mpkv2026FarmInput): boolean {
   if (entry.requiredSoilTerms?.length && !includesAny(soil,entry.requiredSoilTerms)) return false;
   if (entry.requiredSeason?.length && !includesAny(season,entry.requiredSeason)) return false;
   if (entry.requiredSequenceTerms?.length && !includesAll(sequence,entry.requiredSequenceTerms)) return false;
+  if (entry.requiredSequenceAny?.length && !includesAny(sequence,entry.requiredSequenceAny)) return false;
   if (entry.requiredPurposeTerms?.length && !includesAny(purpose,entry.requiredPurposeTerms)) return false;
   if (entry.requiredStageTerms?.length && !includesAny(stage,entry.requiredStageTerms)) return false;
   if (entry.requiredIrrigation?.length && !includesAny(irrigation,entry.requiredIrrigation)) return false;
