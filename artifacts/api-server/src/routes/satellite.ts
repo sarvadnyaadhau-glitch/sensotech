@@ -5,6 +5,7 @@ import { getSatelliteEvalscript, isSatelliteLayer, type SatelliteLayer } from ".
 import { getSentinel1Evalscript, isSentinel1Layer, type Sentinel1Layer } from "../lib/satellite-sar";
 import { getNasaGibsLayer, isNasaGibsLayer, requestNasaGibsImage, type NasaGibsLayer } from "../lib/satellite-nasa";
 import { isEcostressLayer, requestEcostressPreview } from "../lib/satellite-ecostress";
+import { getModisFarmSamplePoint, getModisTask, isModisConfigured, MODIS_MAX_RANGE_DAYS, submitModisTask } from "../lib/satellite-modis";
 import { fetchOpenMeteoForecast, formatOpenMeteoFarmContext } from "../lib/open-meteo";
 import {
   MAX_PRIVATE_METADATA_BYTES,
@@ -517,6 +518,199 @@ router.delete("/boundaries/:farmId", async (req, res) => {
   }
 });
 
+
+
+const MODIS_TASKS_METADATA_KEY = "sensotechModisTasksV1";
+const MODIS_TASK_RETENTION_MS = 7 * 86_400_000;
+const MODIS_TASK_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+router.get("/modis/status", (_req, res) => {
+  const configured = isModisConfigured();
+  res.json({
+    provider: "NASA LP DAAC AppEEARS",
+    collection: "MODIS Collection 6.1",
+    configured,
+    requiredEnvironmentVariables: configured
+      ? []
+      : ["NASA_EARTHDATA_USERNAME", "NASA_EARTHDATA_PASSWORD"],
+    products: [
+      "MOD13Q1.061 · Terra NDVI/EVI · 250 m · 16-day",
+      "MYD13Q1.061 · Aqua NDVI/EVI · 250 m · 16-day",
+      "MOD11A1.061 · Terra day/night LST · 1 km · daily",
+      "MYD11A1.061 · Aqua day/night LST · 1 km · daily",
+    ],
+    analysisMethod: "Quality-filtered point sample at an interior point of the largest saved farm polygon",
+  });
+});
+
+router.post("/modis/analysis", async (req, res) => {
+  const userId = getAuthUserId(req);
+  if (!userId) {
+    res.status(401).json({ error: "Authentication required." });
+    return;
+  }
+
+  const farmId = req.body?.farmId;
+  const from = req.body?.from;
+  const to = req.body?.to;
+
+  if (!validateFarmId(farmId)) {
+    res.status(400).json({ error: "A valid farm is required." });
+    return;
+  }
+  try {
+    if (!(await canAccessSatelliteFarm(userId, farmId))) {
+      res.status(403).json({ error: "This farm is not assigned to your account." });
+      return;
+    }
+  } catch {
+    res.status(502).json({ error: "Could not verify farm access. Please retry." });
+    return;
+  }
+
+  if (!validDate(from) || !validDate(to) || from > to) {
+    res.status(400).json({ error: "Choose a valid MODIS date range." });
+    return;
+  }
+  const today = new Date().toISOString().slice(0, 10);
+  if (to > today) {
+    res.status(400).json({ error: "The MODIS end date cannot be in the future." });
+    return;
+  }
+  const rangeDays =
+    (Date.parse(to + "T00:00:00Z") - Date.parse(from + "T00:00:00Z")) /
+    86_400_000;
+  if (rangeDays > MODIS_MAX_RANGE_DAYS) {
+    res.status(400).json({ error: "Choose a MODIS date range of 365 days or less." });
+    return;
+  }
+  if (!isModisConfigured()) {
+    res.status(503).json({
+      error: "MODIS numerical analysis needs NASA Earthdata credentials on the SENSOTECH API server.",
+      code: "MODIS_PROVIDER_NOT_CONFIGURED",
+    });
+    return;
+  }
+
+  try {
+    const { privateMetadata, boundaries } = await getUserBoundaryMap(userId);
+    const savedBoundary = boundaries[farmId];
+    if (!savedBoundary) {
+      res.status(409).json({ error: "Save this farm's boundary before running MODIS analysis." });
+      return;
+    }
+
+    const samplePoint = getModisFarmSamplePoint(savedBoundary.geometry);
+    if (!samplePoint) {
+      res.status(400).json({ error: "A reliable interior MODIS sample point could not be found for this boundary." });
+      return;
+    }
+
+    const taskId = await submitModisTask(farmId, from, to, samplePoint);
+    const existingTasks = privateMetadata[MODIS_TASKS_METADATA_KEY];
+    const taskMap =
+      existingTasks && typeof existingTasks === "object" && !Array.isArray(existingTasks)
+        ? (existingTasks as Record<string, unknown>)
+        : {};
+    const now = Date.now();
+    const retainedEntries = Object.entries(taskMap)
+      .filter(([, value]) => {
+        if (!value || typeof value !== "object") return false;
+        const createdAt = (value as Record<string, unknown>).createdAt;
+        const time = typeof createdAt === "string" ? Date.parse(createdAt) : NaN;
+        return Number.isFinite(time) && now - time < MODIS_TASK_RETENTION_MS;
+      })
+      .slice(-9);
+    const nextTaskMap = Object.fromEntries(retainedEntries);
+    nextTaskMap[taskId] = {
+      farmId,
+      from,
+      to,
+      samplePoint,
+      createdAt: new Date(now).toISOString(),
+    };
+    const nextPrivateMetadata = {
+      ...privateMetadata,
+      [MODIS_TASKS_METADATA_KEY]: nextTaskMap,
+    };
+
+    await clerkClient.users.updateUserMetadata(userId, {
+      privateMetadata: nextPrivateMetadata,
+    });
+
+    res.status(202).json({
+      taskId,
+      status: "pending",
+      from,
+      to,
+      samplePoint,
+      message: "NASA has accepted the MODIS analysis request. Results are processed asynchronously.",
+    });
+  } catch (error) {
+    req.log.error({ err: error, farmId, from, to }, "MODIS analysis task submission failed");
+    const message =
+      error instanceof Error && error.message === "MODIS_PROVIDER_NOT_CONFIGURED"
+        ? "MODIS numerical analysis needs NASA Earthdata credentials on the SENSOTECH API server."
+        : error instanceof Error && error.message === "MODIS_EARTHDATA_AUTH_FAILED"
+          ? "NASA Earthdata authentication failed. Check the server-side Earthdata account credentials."
+          : "NASA could not start the MODIS analysis. Please retry later.";
+    res.status(502).json({ error: message });
+  }
+});
+
+router.get("/modis/analysis/:taskId", async (req, res) => {
+  const userId = getAuthUserId(req);
+  if (!userId) {
+    res.status(401).json({ error: "Authentication required." });
+    return;
+  }
+
+  const taskId = req.params.taskId;
+  if (!MODIS_TASK_ID_PATTERN.test(taskId)) {
+    res.status(400).json({ error: "Invalid MODIS task identifier." });
+    return;
+  }
+
+  try {
+    const { privateMetadata } = await getUserBoundaryMap(userId);
+    const storedTasks = privateMetadata[MODIS_TASKS_METADATA_KEY];
+    const taskMap =
+      storedTasks && typeof storedTasks === "object" && !Array.isArray(storedTasks)
+        ? (storedTasks as Record<string, unknown>)
+        : {};
+    const storedTask = taskMap[taskId];
+    if (!storedTask || typeof storedTask !== "object") {
+      res.status(404).json({ error: "This MODIS task is not available in your account." });
+      return;
+    }
+
+    const record = storedTask as Record<string, unknown>;
+    const farmId = record.farmId;
+    const createdAt = typeof record.createdAt === "string" ? Date.parse(record.createdAt) : NaN;
+    if (
+      !validateFarmId(farmId) ||
+      !Number.isFinite(createdAt) ||
+      Date.now() - createdAt > MODIS_TASK_RETENTION_MS
+    ) {
+      res.status(404).json({ error: "This MODIS task has expired. Start a new analysis." });
+      return;
+    }
+    if (!(await canAccessSatelliteFarm(userId, farmId))) {
+      res.status(403).json({ error: "This farm is not assigned to your account." });
+      return;
+    }
+
+    const result = await getModisTask(taskId);
+    res.json(result);
+  } catch (error) {
+    req.log.error({ err: error, taskId }, "MODIS analysis status retrieval failed");
+    const message =
+      error instanceof Error && error.message === "MODIS_EARTHDATA_AUTH_FAILED"
+        ? "NASA Earthdata authentication failed. Check the server-side Earthdata account credentials."
+        : "NASA MODIS results are temporarily unavailable. Please retry.";
+    res.status(502).json({ error: message });
+  }
+});
 
 router.post("/ask", async (req, res) => {
   const userId = getAuthUserId(req);
