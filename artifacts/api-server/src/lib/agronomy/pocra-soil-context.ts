@@ -196,10 +196,15 @@ export async function buildPocraVillageSoilContext(
     const parameters = await fetchPocraVillageParameters(villageCode);
     if (!parameters.length) {
       return {
-        ...empty("PoCRA did not return soil parameter ranges for this village."),
+        available: false,
         district: { code: district.dtncode, name: district.dtname },
         taluka: { code: taluka.thncode, name: taluka.thname },
         village: { code: village.vincode, name: village.vlname },
+        parameters: [],
+        sourceUrl: POCRA_SOIL_SOURCE_URL,
+        dataDate: null,
+        promptContext: "PoCRA NBSS did not return village soil parameter ranges for the exact selected village. Do not substitute another village, district averages or guessed values.",
+        notice: "No PoCRA soil parameter ranges were returned for this village.",
       };
     }
 
