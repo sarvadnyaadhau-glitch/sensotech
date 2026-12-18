@@ -11,8 +11,10 @@
  * DBSKKV, Dapoli. It lists released crop varieties and 76 crop-production
  * technology recommendations.
  *
- * This module indexes a deliberately selected first tranche of crop varieties
- * and agronomy practices. It is NOT the complete 76-item document.
+ * This module indexes a selected farmer-relevant subset of the official PDF,
+ * including released varieties and agronomy, crop-protection, horticulture,
+ * storage and extension records. It is NOT a complete transcription of all 76
+ * numbered recommendations or the separate machinery releases.
  *
  * Safety/data policy:
  * - Match recommendations only against explicit crop, district, season,
@@ -506,7 +508,7 @@ const ENTRIES: PdkvAgresco2026Entry[] = [
  * pesticide/fertilizer quantities remain sourceDetail-only and are not sent
  * to the farmer-facing model.
  */
-type PdkvAgresco2026EntryDraft = Omit<PdkvAgresco2026Entry, "sourceLabel" | "sourceUrl" | "approvalYear" | "researchSeason" | "verificationStatus">;
+type PdkvAgresco2026EntryDraft = Omit<PdkvAgresco2026Entry, "sourceLabel" | "sourceUrl" | "approvalYear" | "researchSeason">;
 
 const ADDITIONAL_ENTRIES: PdkvAgresco2026EntryDraft[] = [
   {
@@ -1295,7 +1297,7 @@ ENTRIES.push(...ADDITIONAL_ENTRIES.map((entry) => ({
   sourceUrl: SOURCE_URL,
   approvalYear: 2026 as const,
   researchSeason: "2025-26" as const,
-  verificationStatus: "Official PDKV PDF; verify exact crop, field conditions and current label/package before operational use.",
+  verificationStatus: entry.verificationStatus || "Official PDKV PDF; verify exact crop, field conditions and current label/package before operational use.",
 })));
 
 function normalize(value: string): string {
@@ -1428,3 +1430,4 @@ export function buildPdkvAgresco2026Context(input: PdkvAgresco2026FarmInput): {
 
 export const PDKV_AGRESCO_2026_SOURCE_URL = SOURCE_URL;
 export const PDKV_AGRESCO_2026_OFFICIAL_CROP_TECH_RECOMMENDATION_COUNT = 76;
+export const PDKV_AGRESCO_2026_INDEXED_RECORD_COUNT = ENTRIES.length;
