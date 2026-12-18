@@ -61,6 +61,21 @@ type Mpkv2026Source = {
   verificationStatus: string;
 };
 
+type Vnmkv2026Source = {
+  id: string;
+  title: string;
+  crop: string;
+  kind: "variety-release-reference";
+  approvalMeeting: "54th Joint AGRESCO 2026";
+  approvalYear: 2026;
+  sourceLabel: string;
+  sourceUrl: string;
+  sourcePage: string;
+  applicability: string;
+  matchReason: string;
+  verificationStatus: string;
+};
+
 type RecommendationCard = {
   status: "ready" | "check" | "hold";
   title: string;
@@ -103,7 +118,7 @@ export default function AIAdvisor({
   } | null>(null);
   const [planning, setPlanning] = useState(false);
   const [planError, setPlanError] = useState("");
-  const [planSources, setPlanSources] = useState<{ sensorFresh: boolean; weatherAvailable: boolean; satelliteAvailable: boolean; pdkvAdvisories?: PdkvAdvisorySource[]; pdkv2026Recommendations?: PdkvAgresco2026Source[]; mpkv2026Recommendations?: Mpkv2026Source[] } | null>(null);
+  const [planSources, setPlanSources] = useState<{ sensorFresh: boolean; weatherAvailable: boolean; satelliteAvailable: boolean; pdkvAdvisories?: PdkvAdvisorySource[]; pdkv2026Recommendations?: PdkvAgresco2026Source[]; mpkv2026Recommendations?: Mpkv2026Source[]; vnmkv2026VarietyReferences?: Vnmkv2026Source[] } | null>(null);
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState("");
   const [error, setError] = useState("");
@@ -582,6 +597,18 @@ export default function AIAdvisor({
                   className="inline-flex rounded-full border border-violet-700/40 bg-violet-900/20 px-2.5 py-1 text-[10px] text-violet-100 hover:bg-violet-800/40"
                 >
                   MPKV Rahuri 2026 · #{source.sourceRecommendationNumber} · {source.title}
+                </a>
+              ))}
+              {planSources?.vnmkv2026VarietyReferences?.map((source) => (
+                <a
+                  key={source.id}
+                  href={source.sourceUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  title={source.applicability + " | " + source.verificationStatus}
+                  className="inline-flex rounded-full border border-amber-700/40 bg-amber-900/20 px-2.5 py-1 text-[10px] text-amber-100 hover:bg-amber-800/40"
+                >
+                  VNMKV Parbhani 2026 · {source.title}
                 </a>
               ))}
               {actionPlan.actions.map((item, index) => (
