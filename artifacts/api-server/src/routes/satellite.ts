@@ -1285,6 +1285,7 @@ router.post("/sentinel-1/preview", async (req, res) => {
     }
 
     res.setHeader("Content-Type", "image/png");
+    res.setHeader("Access-Control-Expose-Headers", "X-Satellite-Bounds, X-Satellite-Source, X-Satellite-Layer, X-Satellite-Date-Range, X-Satellite-Date-Adjusted");
     res.setHeader("Cache-Control", "private, max-age=300");
     res.setHeader("X-Satellite-Source", "Copernicus Sentinel-1 GRD");
     res.setHeader("X-Satellite-Layer", layer);
@@ -1380,6 +1381,7 @@ router.post("/nasa-gibs/preview", async (req, res) => {
       return;
     }
     res.setHeader("Content-Type", contentType);
+    res.setHeader("Access-Control-Expose-Headers", "X-Satellite-Bounds, X-Satellite-Source, X-Satellite-Layer, X-Satellite-Date-Range, X-Satellite-Date-Adjusted");
     res.setHeader("Cache-Control", "private, max-age=300");
     res.setHeader("X-Satellite-Source", layer === "ecostress-iss-thermal" ? "NASA ECOSTRESS · ISS thermal" : "NASA GIBS · " + getNasaGibsLayer(layer).label);
     res.setHeader("X-Satellite-Layer", layer);
@@ -1499,6 +1501,7 @@ router.post("/preview", async (req, res) => {
     }
 
     res.setHeader("Content-Type", "image/png");
+    res.setHeader("Access-Control-Expose-Headers", "X-Satellite-Bounds, X-Satellite-Source, X-Satellite-Layer, X-Satellite-Date-Range, X-Satellite-Date-Adjusted");
     res.setHeader("Cache-Control", "private, max-age=300");
     res.setHeader("X-Satellite-Source", "Copernicus Sentinel-2 L2A");
     res.setHeader("X-Satellite-Layer", layer);
