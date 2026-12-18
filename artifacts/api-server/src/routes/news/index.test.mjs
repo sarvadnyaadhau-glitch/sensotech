@@ -221,8 +221,8 @@ test("uses the India-local calendar date when selecting today's news", () => {
 test("keeps only stories published on today's India-local date", () => {
   const items = [
     { id: "a", publishedAt: "2026-12-17T19:00:00.000Z" },
-    { id: "b", publishedAt: "2026-12-18T18:59:59.000Z" },
-    { id: "c", publishedAt: "2026-12-18T19:00:00.000Z" },
+    { id: "b", publishedAt: "2026-12-18T18:29:59.000Z" },
+    { id: "c", publishedAt: "2026-12-18T18:30:00.000Z" },
     { id: "d", publishedAt: null },
   ];
 
