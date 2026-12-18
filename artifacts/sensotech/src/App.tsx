@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   ClerkProvider,
   SignIn,
@@ -14,9 +14,7 @@ import {
   Route,
   Router as WouterRouter,
   Switch,
-  useLocation,
 } from "wouter";
-import Login from "@/pages/Login";
 import LanguageSelect from "@/pages/LanguageSelect";
 import ProfileSetup from "@/pages/ProfileSetup";
 import HomeScreen from "@/pages/HomeScreen";
@@ -24,12 +22,13 @@ import FarmDashboard from "@/pages/FarmDashboard";
 import AIAdvisor from "@/pages/AIAdvisor";
 import VoiceAI from "@/pages/VoiceAI";
 import SatelliteView from "@/pages/SatelliteView";
+import CameraAI from "@/pages/CameraAI";
 import { type SidebarDestination } from "@/components/AppSidebar";
 import { type Language } from "@/lib/translations";
 import { setApiAuthTokenGetter } from "@/lib/api-url";
 import { setAuthTokenGetter } from "@workspace/api-client-react";
 
-type Step = "language" | "profile" | "home" | "dashboard" | "ai" | "voiceai" | "satellite";
+type Step = "language" | "profile" | "home" | "dashboard" | "ai" | "voiceai" | "satellite" | "camera";
 type NavTab = "home" | "chat" | "news";
 
 interface Profile {
@@ -71,43 +70,223 @@ const clerkAppearance = {
     logoImageUrl: `${window.location.origin}${basePath}/logo.svg`,
   },
   variables: {
-    colorPrimary: "#16a34a",
-    colorForeground: "#f0fdf4",
-    colorMutedForeground: "#bbf7d0",
+    colorPrimary: "#49e77b",
+    colorForeground: "#effff8",
+    colorMutedForeground: "#9bb7c6",
     colorDanger: "#fca5a5",
-    colorBackground: "#051405",
-    colorInput: "#0a200d",
-    colorInputForeground: "#f0fdf4",
-    colorNeutral: "#166534",
+    colorBackground: "#061521",
+    colorInput: "#081d2b",
+    colorInputForeground: "#effff8",
+    colorNeutral: "#0c3448",
     fontFamily: "Inter, sans-serif",
-    borderRadius: "0.75rem",
+    borderRadius: "1rem",
   },
   elements: {
-    cardBox:
-      "bg-[#051405] border border-green-900/60 rounded-2xl w-[440px] max-w-full overflow-hidden",
-    card: "!shadow-none !border-0 !bg-transparent",
-    footer: "!shadow-none !border-0 !bg-transparent",
-    headerTitle: "text-green-50",
-    headerSubtitle: "text-green-200/70",
-    socialButtonsBlockButtonText: "text-green-50",
-    formFieldLabel: "text-green-100",
-    footerActionLink: "text-green-300 hover:text-green-200",
-    footerActionText: "text-green-200/70",
-    dividerText: "text-green-200/60",
-    formButtonPrimary: "bg-green-700 hover:bg-green-600",
-    formFieldInput: "bg-green-950/60 border-green-800 text-green-50",
-    socialButtonsBlockButton: "border-green-800 bg-green-950/40 hover:bg-green-900/50",
-    formFieldSuccessText: "text-green-300",
-    alertText: "text-red-200",
+    rootBox: "w-full",
+    cardBox: "!w-full !max-w-[420px] !bg-transparent !border-0 !shadow-none !rounded-none",
+    card: "!bg-transparent !border-0 !shadow-none !p-0",
+    footer: "!bg-transparent !border-0 !shadow-none",
+    header: "text-left",
+    headerTitle: "!text-white !text-2xl !font-bold !tracking-tight",
+    headerSubtitle: "!text-slate-400 !text-sm",
+    logoBox: "hidden",
+    socialButtons: "gap-3",
+    socialButtonsBlockButton: "!min-h-12 !rounded-xl !border !border-white/15 !bg-white/[0.06] hover:!bg-white/[0.11] !text-white !shadow-none",
+    socialButtonsBlockButtonText: "!text-white !font-semibold",
+    dividerLine: "!bg-white/10",
+    dividerText: "!text-slate-500",
+    formFieldLabel: "!text-slate-200 !text-sm !font-medium",
+    formFieldInput: "!min-h-12 !rounded-xl !bg-[#081d2b] !border !border-cyan-900/70 !text-white placeholder:!text-slate-500 focus:!border-emerald-400/70 focus:!ring-2 focus:!ring-emerald-400/15",
+    formFieldInputShowPasswordButton: "!text-slate-400 hover:!text-white",
+    formButtonPrimary: "!min-h-12 !rounded-xl !bg-gradient-to-r !from-emerald-400 !to-lime-300 !text-slate-950 !font-bold !shadow-[0_8px_28px_rgba(52,211,153,0.22)] hover:!brightness-110",
+    footerAction: "!mt-5",
+    footerActionText: "!text-slate-400",
+    footerActionLink: "!text-emerald-300 hover:!text-emerald-200 !font-semibold",
+    identityPreviewText: "!text-white",
+    identityPreviewEditButton: "!text-emerald-300",
+    formFieldSuccessText: "!text-emerald-300",
+    alertText: "!text-rose-200",
+    otpCodeFieldInput: "!bg-[#081d2b] !border-cyan-900/70 !text-white",
+    backLink: "!text-emerald-300 hover:!text-emerald-200",
   },
 };
 
-function stripBase(path: string): string {
-  return basePath && path.startsWith(basePath)
-    ? path.slice(basePath.length) || "/"
-    : path;
+
+
+function AuthExperience({
+  children,
+  mode,
+}: {
+  children: ReactNode;
+  mode: "sign-in" | "sign-up";
+}) {
+  const isSignUp = mode === "sign-up";
+
+  return (
+    <main className="sens-auth-page">
+      <div className="sens-auth-grid" aria-hidden="true" />
+      <div className="sens-auth-glow sens-auth-glow--blue" aria-hidden="true" />
+      <div className="sens-auth-glow sens-auth-glow--green" aria-hidden="true" />
+
+      <div className="sens-auth-layout">
+        <section className="sens-auth-story">
+          <a className="sens-auth-brand" href={basePath || "/"} aria-label="SENSOTECH home">
+            <img src={`${basePath}/logo.svg`} alt="" />
+            <span>
+              <strong>SENSO<span>TECH</span></strong>
+              <small>Smart Soil Intelligence</small>
+            </span>
+          </a>
+
+          <div className="sens-auth-copy">
+            <div className="sens-auth-kicker">
+              <span className="sens-auth-live-dot" />
+              AI-POWERED AGRICULTURE PLATFORM
+            </div>
+            <h1>
+              Smarter Farming
+              <br />
+              with <span>AI Power.</span>
+            </h1>
+            <p className="sens-auth-lead">
+              Analyze. Recommend. Grow.
+              <br />
+              Turn soil data into better decisions for every field.
+            </p>
+
+            <div className="sens-auth-features">
+              <div><span className="sens-auth-feature-icon">◉</span><span>Soil Intelligence</span></div>
+              <div><span className="sens-auth-feature-icon">⌁</span><span>Live Sensor Insights</span></div>
+              <div><span className="sens-auth-feature-icon">✧</span><span>AI Recommendations</span></div>
+            </div>
+          </div>
+
+          <div className="sens-auth-visual" aria-hidden="true">
+            <div className="sens-auth-globe">
+              <div className="sens-auth-globe-grid" />
+              <span className="sens-auth-globe-shine" />
+            </div>
+            <div className="sens-auth-orbit sens-auth-orbit--one" />
+            <div className="sens-auth-orbit sens-auth-orbit--two" />
+            <div className="sens-auth-orbit sens-auth-orbit--three" />
+            <div className="sens-auth-satellite">
+              <span className="sens-auth-solar sens-auth-solar--left" />
+              <span className="sens-auth-satellite-core" />
+              <span className="sens-auth-solar sens-auth-solar--right" />
+              <i />
+            </div>
+            <div className="sens-auth-soil-core">
+              <span className="sens-auth-core-ring" />
+              <svg viewBox="0 0 220 190" role="presentation">
+                <defs>
+                  <linearGradient id="sens-leaf-gradient" x1="0" x2="1" y1="1" y2="0">
+                    <stop offset="0" stopColor="#16b96b" />
+                    <stop offset="1" stopColor="#b6ff83" />
+                  </linearGradient>
+                  <radialGradient id="sens-soil-gradient">
+                    <stop offset="0" stopColor="#9a8051" />
+                    <stop offset="1" stopColor="#27394a" />
+                  </radialGradient>
+                </defs>
+                <ellipse cx="110" cy="145" rx="82" ry="19" fill="url(#sens-soil-gradient)" stroke="#6ce9c1" strokeOpacity=".55" />
+                <path d="M110 139 C108 108 108 72 110 36" fill="none" stroke="#8af2bd" strokeWidth="5" strokeLinecap="round" />
+                <path d="M108 86 C73 85 55 64 58 37 C91 39 109 56 108 86Z" fill="url(#sens-leaf-gradient)" />
+                <path d="M112 67 C116 35 140 18 168 22 C163 54 143 72 112 67Z" fill="url(#sens-leaf-gradient)" />
+                <path d="M108 86 C89 65 78 51 66 42 M113 65 C129 49 144 36 158 28" stroke="#d5ffe0" strokeOpacity=".65" strokeWidth="2" fill="none" />
+                <path d="M110 140 C96 151 91 159 88 169 M110 140 C124 151 130 159 134 169" stroke="#f4d6a1" strokeWidth="2.5" fill="none" strokeLinecap="round" />
+              </svg>
+            </div>
+            <div className="sens-auth-data-tag sens-auth-data-tag--left">
+              <span>NPK</span><strong>SOIL DATA</strong>
+            </div>
+            <div className="sens-auth-data-tag sens-auth-data-tag--right">
+              <span>✧</span><strong>AI INSIGHTS</strong>
+            </div>
+            <div className="sens-auth-data-tag sens-auth-data-tag--bottom">
+              <span className="sens-auth-pulse" /> CONNECTED INTELLIGENCE
+            </div>
+          </div>
+
+          <div className="sens-auth-story-footer">
+            <span className="sens-auth-shield">✓</span>
+            <span>Built for Indian agriculture</span>
+            <i />
+            <span>Smart Soil. Smarter Decisions.</span>
+          </div>
+        </section>
+
+        <section className="sens-auth-panel-wrap">
+          <div className="sens-auth-panel">
+            <div className="sens-auth-panel-brand">
+              <img src={`${basePath}/logo.svg`} alt="" />
+              <span>SENSO<span>TECH</span></span>
+            </div>
+            <div className="sens-auth-panel-intro">
+              <div className="sens-auth-panel-mark">✦</div>
+              <p className="sens-auth-welcome">{isSignUp ? "Join the future of farming" : "Welcome Back!"}</p>
+              <p className="sens-auth-panel-subtitle">
+                {isSignUp ? "Create your account and grow smarter." : "Sign in to continue your farming journey."}
+              </p>
+            </div>
+            <div className="sens-auth-clerk-form">{children}</div>
+            <div className="sens-auth-panel-footer">
+              <span className="sens-auth-lock">⌑</span>
+              <span>Secure authentication</span>
+              <i />
+              <span>Powered by Clerk</span>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  );
 }
 
+
+function DeviceProfileSync() {
+  useEffect(() => {
+    const root = document.documentElement;
+    const pointerQuery = window.matchMedia("(pointer: coarse)");
+    const updateProfile = () => {
+      const width = window.innerWidth;
+      const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
+      const hasTouch = pointerQuery.matches || (navigator.maxTouchPoints ?? 0) > 0;
+      const device = width < 768
+        ? "mobile"
+        : hasTouch && width <= 1366
+          ? "tablet"
+          : "desktop";
+
+      root.dataset.device = device;
+      root.dataset.input = hasTouch ? "touch" : "pointer";
+      const orientation = window.screen.orientation?.type;
+      const isLandscape = orientation
+        ? orientation.startsWith("landscape")
+        : window.innerWidth >= window.innerHeight;
+      root.dataset.orientation = isLandscape ? "landscape" : "portrait";
+      root.style.setProperty("--sens-viewport-height", `${Math.round(viewportHeight)}px`);
+    };
+
+    updateProfile();
+    window.addEventListener("resize", updateProfile, { passive: true });
+    window.addEventListener("orientationchange", updateProfile, { passive: true });
+    window.visualViewport?.addEventListener("resize", updateProfile, { passive: true });
+    pointerQuery.addEventListener("change", updateProfile);
+
+    return () => {
+      window.removeEventListener("resize", updateProfile);
+      window.removeEventListener("orientationchange", updateProfile);
+      window.visualViewport?.removeEventListener("resize", updateProfile);
+      pointerQuery.removeEventListener("change", updateProfile);
+      delete root.dataset.device;
+      delete root.dataset.input;
+      delete root.dataset.orientation;
+      root.style.removeProperty("--sens-viewport-height");
+    };
+  }, []);
+
+  return null;
+}
 
 function ClerkApiAuthBridge() {
   const { getToken } = useAuth();
@@ -136,7 +315,7 @@ function AuthLoading() {
 
 function SignInPage() {
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#020a02] px-4 py-8">
+    <AuthExperience mode="sign-in">
       <SignIn
         routing="path"
         path={`${basePath}/sign-in`}
@@ -144,13 +323,13 @@ function SignInPage() {
         fallbackRedirectUrl={basePath || "/"}
         appearance={clerkAppearance}
       />
-    </div>
+    </AuthExperience>
   );
 }
 
 function SignUpPage() {
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#020a02] px-4 py-8">
+    <AuthExperience mode="sign-up">
       <SignUp
         routing="path"
         path={`${basePath}/sign-up`}
@@ -158,19 +337,7 @@ function SignUpPage() {
         fallbackRedirectUrl={basePath || "/"}
         appearance={clerkAppearance}
       />
-    </div>
-  );
-}
-
-function PublicHome() {
-  const [, setLocation] = useLocation();
-
-  return (
-    <Login
-      lang="en"
-      onOpenSignIn={() => setLocation("/sign-in")}
-      onOpenSignUp={() => setLocation("/sign-up")}
-    />
+    </AuthExperience>
   );
 }
 
@@ -301,6 +468,18 @@ function AuthenticatedApp() {
         profileModalRequest={profileModalRequest}
         onProfileModalHandled={() => setProfileModalRequest(false)}
         onMenuNavigate={handleMenuNavigate}
+        onOpenCamera={() => setStep("camera")}
+      />
+    );
+  }
+
+  if (step === "camera") {
+    return (
+      <CameraAI
+        farmId={activeFarm || defaultFarmId}
+        farmName={currentFarmName}
+        lang={lang}
+        onBack={() => setStep("home")}
       />
     );
   }
@@ -383,7 +562,7 @@ function HomeRoute() {
   const { isLoaded, isSignedIn } = useAuth();
 
   if (!isLoaded) return <AuthLoading />;
-  return isSignedIn ? <AuthenticatedApp /> : <PublicHome />;
+  return isSignedIn ? <AuthenticatedApp /> : <Redirect to="/sign-in" />;
 }
 
 function ClerkRoutes() {
@@ -435,6 +614,7 @@ export default function App() {
           window.dispatchEvent(new PopStateEvent("popstate"));
         }}
       >
+        <DeviceProfileSync />
         <ClerkApiAuthBridge />
         <ClerkRoutes />
       </ClerkProvider>

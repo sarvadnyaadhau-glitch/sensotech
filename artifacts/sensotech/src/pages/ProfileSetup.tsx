@@ -91,7 +91,7 @@ export default function ProfileSetup({ onComplete, lang, initialProfile }: Profi
 
   return (
     <div
-      className="relative min-h-screen flex flex-col items-center justify-center px-4 py-10"
+      className="sens-onboarding-screen sens-profile-setup relative min-h-screen flex flex-col items-center justify-center px-4 py-10"
       style={{
         backgroundImage: `url('https://images.unsplash.com/photo-1416879595882-3373a0480b5b?w=1920&q=80')`,
         backgroundSize: "cover",

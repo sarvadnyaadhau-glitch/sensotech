@@ -10,11 +10,16 @@ export interface HealthStatus {
 }
 
 export type FarmAIRequestSensorData = {
-  moisture: number;
-  ph: number;
-  ec: number;
-  nitrogen: number;
-  temperature: number;
+  moisture?: number | null;
+  ph?: number | null;
+  ec?: number | null;
+  salinity?: number | null;
+  nitrogen?: number | null;
+  phosphorus?: number | null;
+  potassium?: number | null;
+  temperature?: number | null;
+  crop?: string | null;
+  fertilizer?: string | null;
 };
 
 export interface FarmAIRequest {

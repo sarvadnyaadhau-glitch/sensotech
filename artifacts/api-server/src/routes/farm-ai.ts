@@ -270,6 +270,7 @@ function readSensorContext(sensorData: Record<string, unknown>, fresh: boolean):
     "Phosphorus: " + displayReading(sensorData.phosphorus) + "; raw device value, unit/calibration not verified",
     "Potassium: " + displayReading(sensorData.potassium) + "; raw device value, unit/calibration not verified",
     "EC: " + displayReading(sensorData.ec) + "; raw device value",
+    "Salinity: " + displayReading(sensorData.salinity) + "; raw device value, unit/calibration not verified",
     "Temperature: " + displayReading(sensorData.temperature) + (sensorData.temperature == null ? "" : "°C"),
   ];
   return "Sensor freshness: " + (fresh ? "timestamp checked and within 15 minutes" : "not verified as recent; do not use as current evidence") + ".\n" + readings.join("\n");
@@ -299,7 +300,8 @@ async function getSatelliteContext(userId: string, farmId: string): Promise<stri
       "Layer: " + cleanText(item.layer, 80),
       "Observation window: " + cleanText(item.from, 20) + " to " + cleanText(item.to, 20),
       "Analysis time: " + generatedAt,
-      "Earlier satellite AI answer: " + cleanText(item.answer, 1800),
+      "Images analysed: " + cleanText(String(item.imageCount ?? ""), 12),
+      "Earlier multi-layer satellite AI report: " + cleanText(item.answer, 4200),
       "Treat this as an earlier AI interpretation, not a confirmed field diagnosis. Re-check the image date and verify concerns in the field.",
     ].join("\n");
   } catch {
@@ -349,7 +351,7 @@ function buildFarmContext(input: Record<string, unknown>) {
     ? requestedSensorData
     : {
         moisture: null, ph: null, nitrogen: null, phosphorus: null,
-        potassium: null, ec: null, temperature: null,
+        potassium: null, ec: null, salinity: null, temperature: null,
         crop: null, fertilizer: null,
       };
   const fresh = canUseSensorValues && isFresh(sensorStatus);
@@ -444,7 +446,7 @@ async function createActionPlan(context: ReturnType<typeof buildFarmContext>, la
     "Each recommendation card must be brief and understandable to a farmer. Create at most 4 additional short actions. No markdown and no extra keys.",
     "Never invent sensor values, dates, crop stages, rainfall, field observations, or completed work.",
     "Fresh sensor data means only timestamped data verified by the server request and marked recent. If not fresh, do not use readings as current evidence.",
-    "The device NPK, pH, EC and moisture readings are uncalibrated field-sensor readings unless a lab comparison/calibration is explicitly supplied. Units and thresholds are not verified.",
+    "The device NPK, pH, EC, salinity and moisture readings are uncalibrated field-sensor readings unless a lab comparison/calibration is explicitly supplied. Units and thresholds are not verified.",
     "Temporary demo fallback values are visual placeholders only; they are excluded from the data supplied to you. Never mention or base advice on them.",
     "Return exactly three recommendation cards: crop, fertilizer, and watering. Each card has status (ready/check/hold), title, recommendation, reason, and nextStep.",
     "Crop card: recommend crop candidates only when supplied crop, soil, season/location and water details support a preliminary suggestion. Otherwise say which one or two facts are needed. Never promise yield.",
@@ -705,7 +707,7 @@ router.post("/ask", async (req, res) => {
       "PDKV Soil Science entries describe nutrient/soil management research; they are not evidence that a crop is suitable to plant and must not be used alone to rank or recommend crops.",
       "Only describe a PDKV advisory if the module confirms a match; otherwise say no matching PDKV advisory is available.",
       "A missing reading is unknown. Never fill it with a guessed or typical value.",
-      "The field-device NPK, pH, EC and moisture readings are not laboratory-certified. NPK units and calibration are not verified.",
+      "The field-device NPK, pH, EC, salinity and moisture readings are not laboratory-certified. NPK units and calibration are not verified.",
       "Never diagnose a nutrient deficiency or prescribe exact fertilizer/pesticide/chemical doses, water litres per plant, irrigation duration, or pump schedule from uncalibrated readings.",
       "For watering, consider verified recent moisture, crop stage, root-zone field check and the actual forecast. Do not make a fixed 40%/60% threshold rule.",
       "For fertilizer advice, explain the missing evidence and request a soil-test report before giving an exact quantity.",

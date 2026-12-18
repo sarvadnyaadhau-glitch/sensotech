@@ -10,6 +10,7 @@ export interface LiveSensorData {
   ph: number | null;
   temperature: number | null;
   ec: number | null;
+  salinity: number | null;
   crop: string | null;
   fertilizer: string | null;
 }
@@ -45,6 +46,7 @@ const EMPTY_SENSOR_DATA: LiveSensorData = {
   ph: null,
   temperature: null,
   ec: null,
+  salinity: null,
   crop: null,
   fertilizer: null,
 };
@@ -57,6 +59,7 @@ const MAULI_DEMO_VALUES: LiveSensorData = {
   ph: 7.0,
   temperature: 28,
   ec: 650,
+  salinity: null,
   crop: null,
   fertilizer: null,
 };
@@ -120,7 +123,7 @@ function mauliDemoState(message: string): SensorDataState {
     loading: false,
     status: "demo",
     hasAnyReading: true,
-    hasCompleteReadings: true,
+    hasCompleteReadings: false,
     isFresh: false,
     isDemoFallback: true,
     lastUpdatedAt: null,
@@ -200,6 +203,7 @@ export function useSensorData(farmId: string, allowLegacyMauliFeed = false): Sen
           ph: readNumber(raw.ph),
           temperature: readNumber(raw.temperature),
           ec: readNumber(raw.ec),
+          salinity: readNumber(raw.salinity ?? raw.saltinity ?? raw.soilSalinity ?? raw.soil_salinity),
           crop: readText(raw.crop),
           fertilizer: readText(raw.fertilizer),
         };
@@ -212,6 +216,7 @@ export function useSensorData(farmId: string, allowLegacyMauliFeed = false): Sen
           data.ph,
           data.temperature,
           data.ec,
+          data.salinity,
         ];
         const hasAnyReading = numericReadings.some((value) => value !== null);
         const hasCompleteReadings = numericReadings.every((value) => value !== null);

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { ArrowLeft, Bot, ExternalLink, Leaf, RefreshCw, Send, Sparkles } from "lucide-react";
+import { ArrowLeft, Bot, Camera, ExternalLink, Leaf, RefreshCw, Send, Sparkles } from "lucide-react";
 import { t, type Language } from "@/lib/translations";
 import { apiFetch } from "@/lib/api-url";
 import AppSidebar, { type SidebarDestination } from "@/components/AppSidebar";
@@ -16,6 +16,7 @@ interface HomeScreenProps {
   profileModalRequest: boolean;
   onProfileModalHandled: () => void;
   onMenuNavigate: (destination: SidebarDestination) => void;
+  onOpenCamera: () => void;
 }
 
 const farms = [
@@ -42,7 +43,7 @@ const farms = [
   },
 ];
 
-export default function HomeScreen({ profile, onFarmClick, onNav, activeNav, lang, onLogout, isAdmin, currentFarmName, profileModalRequest, onProfileModalHandled, onMenuNavigate }: HomeScreenProps) {
+export default function HomeScreen({ profile, onFarmClick, onNav, activeNav, lang, onLogout, isAdmin, currentFarmName, profileModalRequest, onProfileModalHandled, onMenuNavigate, onOpenCamera }: HomeScreenProps) {
   const [showProfile, setShowProfile] = useState(false);
   const visibleFarms = isAdmin
     ? farms
@@ -63,20 +64,19 @@ export default function HomeScreen({ profile, onFarmClick, onNav, activeNav, lan
 
   return (
     <div
-      className="relative min-h-screen flex flex-col"
+      className="sens-app-screen sens-app-home relative min-h-screen flex flex-col"
       style={{
         backgroundImage: `url('https://images.unsplash.com/photo-1500382017468-9049fed747ef?w=1920&q=80')`,
         backgroundSize: "cover",
         backgroundPosition: "center",
-        backgroundAttachment: "fixed",
-      }}
+              }}
     >
       <div className="absolute inset-0" style={{ background: "rgba(0, 10, 0, 0.65)" }} />
 
-      <div className="relative z-10 flex flex-col min-h-screen">
+      <div className="sens-app-inner relative z-10 flex flex-col min-h-screen">
         {/* Professional Header */}
         <div
-          className="px-5 pt-5 pb-3"
+          className="sens-app-header px-5 pt-5 pb-3"
           style={{ borderBottom: "1px solid rgba(74, 222, 128, 0.15)" }}
         >
           <div className="flex items-center justify-between mb-1">
@@ -109,12 +109,22 @@ export default function HomeScreen({ profile, onFarmClick, onNav, activeNav, lan
 
               {isAdmin && (
                 <span
-                  className="rounded-full px-2 py-1 text-[10px] font-black uppercase tracking-wide text-yellow-200"
+                  className="hidden sm:inline-flex rounded-full px-2 py-1 text-[10px] font-black uppercase tracking-wide text-yellow-200"
                   style={{ background: "rgba(250, 204, 21, 0.14)", border: "1px solid rgba(250, 204, 21, 0.35)" }}
                 >
                   Admin
                 </span>
               )}
+              <button
+                type="button"
+                onClick={onOpenCamera}
+                aria-label="Open SENSOTECH Camera AI"
+                title="Camera AI"
+                className="relative flex h-10 w-10 items-center justify-center rounded-full border border-emerald-300/50 bg-emerald-400/15 text-emerald-200 shadow-[0_0_18px_rgba(52,211,153,0.16)] transition hover:bg-emerald-400/25 active:scale-95"
+              >
+                <Camera size={20} />
+                <span className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-lime-300 ring-2 ring-[#061a0b]" />
+              </button>
               <button
                 onClick={() => setShowProfile(true)}
                 className="w-11 h-11 rounded-full flex items-center justify-center font-bold text-lg relative"
@@ -130,7 +140,7 @@ export default function HomeScreen({ profile, onFarmClick, onNav, activeNav, lan
         </div>
 
         {/* Content */}
-        <div className="flex-1 px-4 pt-5 pb-24 overflow-y-auto">
+        <div className="sens-app-content sens-app-content--bottom-nav flex-1 px-4 pt-5 pb-24 overflow-y-auto">
           {activeNav === "home" && (
             <>
               <div className="flex items-center justify-between mb-4">
@@ -139,7 +149,7 @@ export default function HomeScreen({ profile, onFarmClick, onNav, activeNav, lan
                   {new Date().toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" })}
                 </span>
               </div>
-              <div className="flex flex-col gap-4">
+              <div className="sens-home-farms-grid flex flex-col gap-4">
                 {visibleFarms.map((farm) => (
                   <button
                     key={farm.id}
@@ -201,7 +211,7 @@ export default function HomeScreen({ profile, onFarmClick, onNav, activeNav, lan
 
         {/* Bottom Navigation */}
         <div
-          className="bottom-nav fixed bottom-0 left-0 right-0 flex items-center justify-around px-6 py-3"
+          className="sens-app-bottom-nav bottom-nav fixed bottom-0 left-0 right-0 flex items-center justify-around px-6 py-3"
           style={{ background: "rgba(0, 10, 0, 0.88)", border: "1px solid rgba(74, 222, 128, 0.15)", borderBottom: "none" }}
         >
           <button onClick={() => onNav("chat")} className="flex flex-col items-center gap-1 py-2 px-4">
