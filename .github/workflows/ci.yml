@@ -11,6 +11,7 @@ on:
       - feat/open-meteo-satellite-crop-weather
       - feat/openstreetmap-farm-context
       - fix/nasa-gibs-recent-date-black-preview
+      - feat/pdkv-akola-agresco-advisories
 
 permissions:
   contents: read
@@ -80,6 +81,9 @@ jobs:
 
       - name: Test NASA ECOSTRESS granule discovery and browse previews
         run: node --experimental-strip-types --test artifacts/api-server/src/lib/satellite-ecostress.test.mjs
+
+      - name: Test PDKV AGRESCO 2026 recommendation matching and safety
+        run: node --experimental-strip-types --test artifacts/api-server/src/lib/agronomy/pdkv-agresco-2026.test.mjs
 
       - name: Test shared Open-Meteo forecast integration
         run: node --experimental-strip-types --test artifacts/api-server/src/lib/open-meteo.test.mjs
