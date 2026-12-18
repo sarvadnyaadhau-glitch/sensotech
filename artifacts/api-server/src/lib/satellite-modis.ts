@@ -129,6 +129,25 @@ function readPolygons(geometry: SatelliteGeometry): SatellitePosition[][][] {
   return geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates;
 }
 
+function pointOnSegment(
+  point: SatellitePosition,
+  start: SatellitePosition,
+  end: SatellitePosition,
+): boolean {
+  const [x, y] = point;
+  const [x1, y1] = start;
+  const [x2, y2] = end;
+  const cross = (x - x1) * (y2 - y1) - (y - y1) * (x2 - x1);
+  const tolerance = 1e-10;
+  if (Math.abs(cross) > tolerance) return false;
+  return (
+    x >= Math.min(x1, x2) - tolerance &&
+    x <= Math.max(x1, x2) + tolerance &&
+    y >= Math.min(y1, y2) - tolerance &&
+    y <= Math.max(y1, y2) + tolerance
+  );
+}
+
 function pointInRing(point: SatellitePosition, ring: SatellitePosition[]): boolean {
   const [x, y] = point;
   let inside = false;
@@ -136,6 +155,7 @@ function pointInRing(point: SatellitePosition, ring: SatellitePosition[]): boole
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i, i += 1) {
     const [xi, yi] = ring[i];
     const [xj, yj] = ring[j];
+    if (pointOnSegment(point, ring[j], ring[i])) return true;
     const intersects =
       yi > y !== yj > y &&
       x < ((xj - xi) * (y - yi)) / ((yj - yi) || Number.EPSILON) + xi;
