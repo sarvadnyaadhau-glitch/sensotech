@@ -5,7 +5,14 @@ import { getSatelliteEvalscript, isSatelliteLayer, type SatelliteLayer } from ".
 import { getSentinel1Evalscript, isSentinel1Layer, type Sentinel1Layer } from "../lib/satellite-sar";
 import { getNasaGibsLayer, isNasaGibsLayer, requestNasaGibsImage, type NasaGibsLayer } from "../lib/satellite-nasa";
 import { isEcostressLayer, requestEcostressPreview } from "../lib/satellite-ecostress";
-import { getModisFarmSamplePoint, getModisTask, isModisConfigured, MODIS_MAX_RANGE_DAYS, submitModisTask } from "../lib/satellite-modis";
+import {
+  AppEearsTaskSubmissionError,
+  getModisFarmSamplePoint,
+  getModisTask,
+  isModisConfigured,
+  MODIS_MAX_RANGE_DAYS,
+  submitModisTask,
+} from "../lib/satellite-modis";
 import { fetchOpenMeteoForecast, formatOpenMeteoFarmContext } from "../lib/open-meteo";
 import {
   MAX_PRIVATE_METADATA_BYTES,
@@ -654,11 +661,30 @@ router.post("/modis/analysis", async (req, res) => {
       message: "NASA has accepted the MODIS analysis request. Results are processed asynchronously.",
     });
   } catch (error) {
-    req.log.error({ err: error, farmId, from, to }, "MODIS analysis task submission failed");
+    if (error instanceof AppEearsTaskSubmissionError) {
+      req.log.error(
+        {
+          err: error,
+          appEearsStatus: error.diagnostic.status,
+          appEearsStatusText: error.diagnostic.statusText,
+          appEearsContentType: error.diagnostic.contentType,
+          appEearsResponsePreview: error.diagnostic.responsePreview,
+          farmId,
+          from,
+          to,
+        },
+        "NASA AppEEARS rejected the MODIS task submission",
+      );
+    } else {
+      req.log.error({ err: error, farmId, from, to }, "MODIS analysis task submission failed");
+    }
+
     const message =
       error instanceof Error && error.message === "MODIS_PROVIDER_NOT_CONFIGURED"
         ? "MODIS numerical analysis needs NASA Earthdata credentials on the SENSOTECH API server."
-        : error instanceof Error && error.message === "MODIS_EARTHDATA_AUTH_FAILED"
+        : error instanceof Error &&
+            (error.message === "MODIS_EARTHDATA_AUTH_FAILED" ||
+              (error instanceof AppEearsTaskSubmissionError && error.diagnostic.status === 401))
           ? "NASA Earthdata authentication failed. Check the server-side Earthdata account credentials."
           : "NASA could not start the MODIS analysis. Please retry later.";
     res.status(502).json({ error: message });
