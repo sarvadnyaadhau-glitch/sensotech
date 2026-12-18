@@ -111,9 +111,12 @@ export interface AppEearsTaskSubmissionDiagnostic {
 }
 
 export class AppEearsTaskSubmissionError extends Error {
-  constructor(readonly diagnostic: AppEearsTaskSubmissionDiagnostic) {
+  readonly diagnostic: AppEearsTaskSubmissionDiagnostic;
+
+  constructor(diagnostic: AppEearsTaskSubmissionDiagnostic) {
     super("MODIS_TASK_SUBMIT_FAILED");
     this.name = "AppEearsTaskSubmissionError";
+    this.diagnostic = diagnostic;
   }
 }
 
