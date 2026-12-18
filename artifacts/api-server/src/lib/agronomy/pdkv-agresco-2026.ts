@@ -508,7 +508,7 @@ const ENTRIES: PdkvAgresco2026Entry[] = [
  * pesticide/fertilizer quantities remain sourceDetail-only and are not sent
  * to the farmer-facing model.
  */
-type PdkvAgresco2026EntryDraft = Omit<PdkvAgresco2026Entry, "sourceLabel" | "sourceUrl" | "approvalYear" | "researchSeason">;
+type PdkvAgresco2026EntryDraft = Omit<PdkvAgresco2026Entry, "sourceLabel" | "sourceUrl" | "approvalYear" | "researchSeason" | "verificationStatus"> & { verificationStatus?: string };
 
 const ADDITIONAL_ENTRIES: PdkvAgresco2026EntryDraft[] = [
   {
