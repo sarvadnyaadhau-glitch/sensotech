@@ -14,7 +14,6 @@ import {
   Route,
   Router as WouterRouter,
   Switch,
-  useLocation,
 } from "wouter";
 import LanguageSelect from "@/pages/LanguageSelect";
 import ProfileSetup from "@/pages/ProfileSetup";
@@ -111,11 +110,6 @@ const clerkAppearance = {
   },
 };
 
-function stripBase(path: string): string {
-  return basePath && path.startsWith(basePath)
-    ? path.slice(basePath.length) || "/"
-    : path;
-}
 
 
 function AuthExperience({
