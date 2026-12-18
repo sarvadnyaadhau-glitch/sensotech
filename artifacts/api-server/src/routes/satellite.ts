@@ -1084,7 +1084,16 @@ router.post("/ask", async (req, res) => {
     if (intent === "report") {
       const catalog = getSatelliteReportLayerCatalog();
       let totalImageBytes = 0;
-      const collected = await mapWithConcurrency(catalog, 5, async (item) => {
+      // Fetch at least one representative from every provider before the remaining
+      // Sentinel-2 index variants, so the byte budget cannot starve other sensors.
+      const firstByMode = [
+        ...catalog.filter((item) => item.mode === "sentinel-2").slice(0, 4),
+        ...catalog.filter((item) => item.mode === "sentinel-1"),
+        ...catalog.filter((item) => item.mode === "nasa-gibs"),
+        ...catalog.filter((item) => item.mode === "ecostress"),
+        ...catalog.filter((item) => item.mode === "sentinel-2").slice(4),
+      ];
+      const collected = await mapWithConcurrency(firstByMode, 5, async (item) => {
         try {
           let imageResponse: Response;
           let observation: string;
@@ -1178,9 +1187,13 @@ router.post("/ask", async (req, res) => {
         }
       });
 
-      const reportImages = collected.filter(
-        (image): image is NonNullable<typeof image> => image !== null,
-      );
+      const reportImages = collected
+        .filter((image): image is NonNullable<typeof image> => image !== null)
+        .sort(
+          (left, right) =>
+            catalog.findIndex((item) => item.id === left.id) -
+            catalog.findIndex((item) => item.id === right.id),
+        );
       const unavailableLayers = catalog
         .filter((item) => !reportImages.some((image) => image.id === item.id))
         .map((item) => item.label);
@@ -1281,7 +1294,7 @@ router.post("/ask", async (req, res) => {
 
       const sanitized = answer.replace(/Sensotech/gi, "SENSOTECH");
       const generatedAt = new Date().toISOString();
-      const sourceName = "Copernicus Sentinel-2 + Sentinel-1 + NASA GIBS/ECOSTRESS";
+      const sourceName = [...new Set(reportImages.map((image) => image.source))].join(" + ");
       const layerName = reportImages.length + " of " + catalog.length + " available satellite image layers";
       const advisorContextSaved = await saveSatelliteReportContext(userId, farmId, {
         farmName,
