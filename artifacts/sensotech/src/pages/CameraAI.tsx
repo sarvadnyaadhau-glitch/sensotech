@@ -485,7 +485,7 @@ export default function CameraAI({ farmId, farmName, lang, onBack }: CameraAIPro
       <input
         ref={fileInputRef}
         type="file"
-        accept="image/jpeg,image/png,image/webp"
+        accept="image/*"
         multiple
         className="hidden"
         onChange={handleFileChange}
