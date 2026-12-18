@@ -4,6 +4,7 @@ import { ai, isAIConfigured } from "@workspace/integrations-gemini-ai";
 import { fetchOpenMeteoForecastForLocation, formatOpenMeteoFarmContext } from "../lib/open-meteo";
 import { buildPdkvAdvisoryContext } from "../lib/agronomy/pdkv-akola";
 import { buildPdkvAgresco2026Context } from "../lib/agronomy/pdkv-agresco-2026";
+import { buildMpkv2026Context } from "../lib/agronomy/mpkv-rahuri-2026";
 
 const router = Router();
 const SATELLITE_CONTEXT_KEY = "sensotechSatelliteAdvisorContextV1";
@@ -296,6 +297,7 @@ async function createActionPlan(context: ReturnType<typeof buildFarmContext>, la
   satelliteAvailable: boolean;
   pdkvAdvisories: ReturnType<typeof buildPdkvAdvisoryContext>["matchedAdvisories"];
   pdkv2026Recommendations: ReturnType<typeof buildPdkvAgresco2026Context>["matchedRecommendations"];
+  mpkv2026Recommendations: ReturnType<typeof buildMpkv2026Context>["matchedRecommendations"];
 }> {
   if (!isAIConfigured()) throw new Error("FARM_AI_NOT_CONFIGURED");
   const [weather, satellite] = await Promise.all([
@@ -311,6 +313,28 @@ async function createActionPlan(context: ReturnType<typeof buildFarmContext>, la
     cropSequence: context.cropSequence,
   });
   const pdkv2026 = buildPdkvAgresco2026Context({
+    crop: context.crop,
+    cropStage: context.cropStage,
+    soilType: context.soilType,
+    irrigationMethod: context.irrigationMethod,
+    location: context.location,
+    season: context.cropSeason,
+    cropSequence: context.cropSequence,
+    productionSystem: context.productionSystem,
+    cropPurpose: context.cropPurpose,
+  });
+  const mpkv2026 = buildMpkv2026Context({
+    crop: context.crop,
+    cropStage: context.cropStage,
+    soilType: context.soilType,
+    irrigationMethod: context.irrigationMethod,
+    location: context.location,
+    season: context.cropSeason,
+    cropSequence: context.cropSequence,
+    productionSystem: context.productionSystem,
+    cropPurpose: context.cropPurpose,
+  });
+  const mpkv2026 = buildMpkv2026Context({
     crop: context.crop,
     cropStage: context.cropStage,
     soilType: context.soilType,
@@ -371,6 +395,7 @@ async function createActionPlan(context: ReturnType<typeof buildFarmContext>, la
     satellite,
     pdkv.promptContext,
     pdkv2026.promptContext,
+    mpkv2026.promptContext,
     "Task: Create a simple action plan for the next 3 days. Do not invent exact fertilizer amounts or irrigation timings.",
   ].join("\n\n");
 
@@ -477,6 +502,7 @@ async function createActionPlan(context: ReturnType<typeof buildFarmContext>, la
     satelliteAvailable: satellite.startsWith("Latest saved satellite") ,
     pdkvAdvisories: pdkv.matchedAdvisories,
     pdkv2026Recommendations: pdkv2026.matchedRecommendations,
+    mpkv2026Recommendations: mpkv2026.matchedRecommendations,
   };
 }
 
@@ -548,6 +574,7 @@ router.post("/ask", async (req, res) => {
       satellite,
       pdkv.promptContext,
       pdkv2026.promptContext,
+      mpkv2026.promptContext,
       "PDKV Soil Science entries describe nutrient/soil management research; they are not evidence that a crop is suitable to plant and must not be used alone to rank or recommend crops.",
       "Only describe a PDKV advisory if the module confirms a match; otherwise say no matching PDKV advisory is available.",
       "A missing reading is unknown. Never fill it with a guessed or typical value.",
@@ -592,6 +619,8 @@ router.post("/ask", async (req, res) => {
         pdkvAdvisories: pdkv.matchedAdvisories,
         pdkv2026RecommendationsAvailable: pdkv2026.matchedRecommendations.length > 0,
         pdkv2026Recommendations: pdkv2026.matchedRecommendations,
+        mpkv2026RecommendationsAvailable: mpkv2026.matchedRecommendations.length > 0,
+        mpkv2026Recommendations: mpkv2026.matchedRecommendations,
       },
     });
   } catch (error: unknown) {
@@ -638,6 +667,7 @@ router.post("/action-plan", async (req, res) => {
         satelliteAvailable: result.satelliteAvailable,
         pdkvAdvisories: result.pdkvAdvisories,
         pdkv2026Recommendations: result.pdkv2026Recommendations,
+        mpkv2026Recommendations: result.mpkv2026Recommendations,
       },
       generatedAt: new Date().toISOString(),
     });
@@ -650,7 +680,7 @@ router.post("/action-plan", async (req, res) => {
       req.log.warn("Farm AI returned an incomplete structured plan; sending clearly labelled safe checks.");
       res.json({
         plan: createSafeFallbackPlan(input.language),
-        sources: { sensorFresh: false, weatherAvailable: false, satelliteAvailable: false, pdkvAdvisories: [], pdkv2026Recommendations: [], fallback: true },
+        sources: { sensorFresh: false, weatherAvailable: false, satelliteAvailable: false, pdkvAdvisories: [], pdkv2026Recommendations: [], mpkv2026Recommendations: [], fallback: true },
         generatedAt: new Date().toISOString(),
       });
     } else {
