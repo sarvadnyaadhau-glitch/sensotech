@@ -335,10 +335,10 @@ export function buildModisTaskRequest(
   const layers = [
     { product: "MOD13Q1.061", layer: "_250m_16_days_NDVI" },
     { product: "MOD13Q1.061", layer: "_250m_16_days_EVI" },
-    { product: "MOD13Q1.061", layer: "SummaryQA" },
+    { product: "MOD13Q1.061", layer: "_250m_16_days_pixel_reliability" },
     { product: "MYD13Q1.061", layer: "_250m_16_days_NDVI" },
     { product: "MYD13Q1.061", layer: "_250m_16_days_EVI" },
-    { product: "MYD13Q1.061", layer: "SummaryQA" },
+    { product: "MYD13Q1.061", layer: "_250m_16_days_pixel_reliability" },
     { product: "MOD11A1.061", layer: "LST_Day_1km" },
     { product: "MOD11A1.061", layer: "LST_Night_1km" },
     { product: "MOD11A1.061", layer: "QC_Day" },
@@ -546,8 +546,8 @@ export function scaleModisLandSurfaceTemperature(value: number | null): number |
   return celsius >= -100 && celsius <= 80 ? Number(celsius.toFixed(2)) : null;
 }
 
-/** Retain only best-quality VI pixels (SummaryQA == 0). */
-export function isGoodModisVegetationQa(value: number | null): boolean {
+/** AppEEARS pixel reliability class 0 represents good-quality VI data. */
+export function isGoodModisPixelReliability(value: number | null): boolean {
   return value === 0;
 }
 
@@ -600,7 +600,7 @@ export function parseModisCsvFiles(
     const isTerra = product.startsWith("MOD");
     const ndviColumn = getColumn(table.headers, "NDVI");
     const eviColumn = getColumn(table.headers, "EVI");
-    const summaryQaColumn = getColumn(table.headers, "SummaryQA");
+    const pixelReliabilityColumn = getColumn(table.headers, "pixel_reliability");
     const dayColumn = getColumn(table.headers, "LST_Day_1km");
     const nightColumn = getColumn(table.headers, "LST_Night_1km");
     const dayQaColumn = getColumn(table.headers, "QC_Day");
@@ -613,8 +613,8 @@ export function parseModisCsvFiles(
       if (isVegetation) {
         const rawNdvi = scaleModisVegetationIndex(finiteValue(row[ndviColumn]));
         const rawEvi = scaleModisVegetationIndex(finiteValue(row[eviColumn]));
-        const qa = finiteValue(row[summaryQaColumn]);
-        const accepted = isGoodModisVegetationQa(qa) && (rawNdvi !== null || rawEvi !== null);
+        const qa = finiteValue(row[pixelReliabilityColumn]);
+        const accepted = isGoodModisPixelReliability(qa) && (rawNdvi !== null || rawEvi !== null);
         if (isTerra) {
           if (accepted) quality.terraVegetationAccepted += 1;
           else quality.terraVegetationRejected += 1;
