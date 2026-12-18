@@ -272,6 +272,7 @@ export default function AIAdvisor({
     { label: "Phosphorus", value: display(sensor.data.phosphorus) },
     { label: "Potassium", value: display(sensor.data.potassium) },
     { label: "EC", value: display(sensor.data.ec) },
+    { label: lang === "hi" ? "लवणता" : lang === "mr" ? "क्षारता" : "Salinity", value: display(sensor.data.salinity) },
     { label: lang === "hi" ? "तापमान" : lang === "mr" ? "तापमान" : "Temperature", value: display(sensor.data.temperature, "°C") },
   ];
 
