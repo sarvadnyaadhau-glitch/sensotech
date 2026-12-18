@@ -1,7 +1,7 @@
-import { SATELLITE_LAYER_IDS, type SatelliteLayer } from "./satellite-indices";
-import { SENTINEL1_LAYER_IDS, type Sentinel1Layer } from "./satellite-sar";
-import { NASA_GIBS_LAYERS } from "./satellite-nasa";
-import { ECOSTRESS_LAYER_ID } from "./satellite-ecostress";
+import { SATELLITE_LAYER_IDS, type SatelliteLayer } from "./satellite-indices.ts";
+import { SENTINEL1_LAYER_IDS, type Sentinel1Layer } from "./satellite-sar.ts";
+import { NASA_GIBS_LAYERS } from "./satellite-nasa.ts";
+import { ECOSTRESS_LAYER_ID } from "./satellite-ecostress.ts";
 
 export type SatelliteReportMode = "sentinel-2" | "sentinel-1" | "nasa-gibs" | "ecostress";
 
