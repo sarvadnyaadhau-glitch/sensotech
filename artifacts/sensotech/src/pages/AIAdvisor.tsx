@@ -277,8 +277,8 @@ export default function AIAdvisor({
   ];
 
   return (
-    <div className="relative min-h-screen flex flex-col bg-[#061008] text-white">
-      <div className="flex items-center gap-3 border-b border-green-900/50 px-4 py-4">
+    <div className="sens-app-screen sens-app-ai relative min-h-screen flex flex-col bg-[#061008] text-white">
+      <div className="sens-app-header flex items-center gap-3 border-b border-green-900/50 px-4 py-4">
         <AppSidebar currentFarmName={currentFarmName} onNavigate={onMenuNavigate} />
         <button onClick={onBack} className="rounded-full border border-green-700/60 p-2" aria-label="Go back">
           <ArrowLeft size={18} />
@@ -292,7 +292,7 @@ export default function AIAdvisor({
         </div>
       </div>
 
-      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4 px-4 py-5 pb-10">
+      <main className="sens-app-content sens-ai-content mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4 px-4 py-5 pb-10">
         <section className="rounded-2xl border border-green-800/50 bg-green-950/30 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-bold">{lang === "hi" ? "खेत का सेंसर डेटा" : lang === "mr" ? "शेतातील सेन्सर डेटा" : "Farm sensor data"}</h2>
