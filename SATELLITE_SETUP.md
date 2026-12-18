@@ -39,12 +39,12 @@ SENSOTECH adds an optional numerical MODIS workflow alongside the existing NASA 
 
 | Platform | Product | Variables | Native pixel / cadence |
 |---|---|---|---|
-| Terra | MOD13Q1.061 | NDVI, EVI, SummaryQA | 250 m, 16-day composite |
-| Aqua | MYD13Q1.061 | NDVI, EVI, SummaryQA | 250 m, 16-day composite |
+| Terra | MOD13Q1.061 | NDVI, EVI, pixel reliability QA | 250 m, 16-day composite |
+| Aqua | MYD13Q1.061 | NDVI, EVI, pixel reliability QA | 250 m, 16-day composite |
 | Terra | MOD11A1.061 | Day LST, Night LST, QC_Day, QC_Night | 1 km, daily |
 | Aqua | MYD11A1.061 | Day LST, Night LST, QC_Day, QC_Night | 1 km, daily |
 
-Vegetation indices use the product scale factor of 0.0001. Thermal values use the 0.02 Kelvin scale factor and are converted to Celsius. The service retains only SummaryQA == 0 for vegetation, and only thermal pixels with good mandatory/data QA plus acceptable emissivity/LST error flags. Missing, fill, cloud-affected, marginal or rejected values remain gaps; they are never filled with zero.
+Vegetation indices use the product scale factor of 0.0001. Thermal values use the 0.02 Kelvin scale factor and are converted to Celsius. For Terra and Aqua vegetation products, the service requests AppEEARS' selectable `_250m_16_days_pixel_reliability` layer and retains only class 0 (good quality); marginal, snow/ice, cloudy, fill and missing values remain gaps. Thermal products retain only pixels with good mandatory/data QA plus acceptable emissivity/LST error flags. Missing, fill, cloud-affected, marginal or rejected values remain gaps; they are never filled with zero.
 
 The UI supports date ranges up to three years so farmers can inspect the historical time series and compare multiple growing seasons. MODIS vegetation observations are best-pixel 16-day composites; MODIS thermal LST is a daily clear-sky product when local observations pass QA. Terra and Aqua have different overpass times and should not be treated as identical or simultaneous measurements.
 

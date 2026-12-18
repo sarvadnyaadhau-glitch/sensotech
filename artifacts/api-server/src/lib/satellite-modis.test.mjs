@@ -5,7 +5,7 @@ import {
   getModisFarmSamplePoint,
   sanitizeAppEearsResponsePreview,
   isGoodModisThermalQa,
-  isGoodModisVegetationQa,
+  isGoodModisPixelReliability,
   parseModisCsvFiles,
   scaleModisLandSurfaceTemperature,
   scaleModisVegetationIndex,
@@ -76,7 +76,9 @@ test("builds one NASA AppEEARS point task for Terra/Aqua vegetation and day/nigh
   );
   assert.ok(params.layers.some((layer) => layer.layer === "_250m_16_days_NDVI"));
   assert.ok(params.layers.some((layer) => layer.layer === "_250m_16_days_EVI"));
-  assert.ok(params.layers.some((layer) => layer.layer === "SummaryQA"));
+  assert.ok(params.layers.some((layer) => layer.product === "MOD13Q1.061" && layer.layer === "_250m_16_days_pixel_reliability"));
+  assert.ok(params.layers.some((layer) => layer.product === "MYD13Q1.061" && layer.layer === "_250m_16_days_pixel_reliability"));
+  assert.ok(params.layers.every((layer) => layer.layer !== "SummaryQA"));
   assert.ok(params.layers.some((layer) => layer.layer === "LST_Day_1km"));
   assert.ok(params.layers.some((layer) => layer.layer === "LST_Night_1km"));
   assert.ok(params.layers.some((layer) => layer.layer === "QC_Day"));
@@ -100,10 +102,13 @@ test("applies MODIS vegetation and thermal scale factors and rejects fill values
   assert.equal(scaleModisLandSurfaceTemperature(65535), null);
 });
 
-test("keeps only best-quality vegetation and valid thermal QA observations", () => {
-  assert.equal(isGoodModisVegetationQa(0), true);
-  assert.equal(isGoodModisVegetationQa(1), false);
-  assert.equal(isGoodModisVegetationQa(null), false);
+test("keeps only good pixel-reliability vegetation observations and valid thermal QA observations", () => {
+  assert.equal(isGoodModisPixelReliability(0), true);
+  assert.equal(isGoodModisPixelReliability(1), false);
+  assert.equal(isGoodModisPixelReliability(2), false);
+  assert.equal(isGoodModisPixelReliability(3), false);
+  assert.equal(isGoodModisPixelReliability(-1), false);
+  assert.equal(isGoodModisPixelReliability(null), false);
   assert.equal(isGoodModisThermalQa(0), true);
   assert.equal(isGoodModisThermalQa(16), true);
   assert.equal(isGoodModisThermalQa(64), true);
@@ -117,7 +122,7 @@ test("parses Terra and Aqua vegetation samples with QA filtering and scaled NDVI
     {
       fileName: "Point-mauli-MOD13Q1-061-results.csv",
       content: [
-        "Date,MOD13Q1_061__250m_16_days_NDVI,MOD13Q1_061__250m_16_days_EVI,MOD13Q1_061_SummaryQA",
+        "Date,MOD13Q1_061__250m_16_days_NDVI,MOD13Q1_061__250m_16_days_EVI,MOD13Q1_061__250m_16_days_pixel_reliability",
         "2026-01-01,6500,4200,0",
         "2026-01-17,7000,4500,1",
       ].join("\n"),
@@ -125,7 +130,7 @@ test("parses Terra and Aqua vegetation samples with QA filtering and scaled NDVI
     {
       fileName: "Point-mauli-MYD13Q1-061-results.csv",
       content: [
-        "Date,MYD13Q1_061__250m_16_days_NDVI,MYD13Q1_061__250m_16_days_EVI,MYD13Q1_061_SummaryQA",
+        "Date,MYD13Q1_061__250m_16_days_NDVI,MYD13Q1_061__250m_16_days_EVI,MYD13Q1_061__250m_16_days_pixel_reliability",
         "2026-01-09,6000,4000,0",
       ].join("\n"),
     },
