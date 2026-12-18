@@ -6,17 +6,20 @@ interface NewsItem {
   title: string;
   summary: string;
   source: string;
-  category: string;
+  category: NewsCategory;
   url: string;
   thumbnailUrl: string;
   publishedAt: string | null;
 }
 
+export type NewsCategory =
+  | "Government Schemes"
+  | "Farming News"
+  | "Farmer Recommendations";
+
 export interface NewsFeed {
   source: string;
-  category: string;
   url: string;
-  agricultureOnly: boolean;
 }
 
 interface NewsCache {
@@ -28,21 +31,15 @@ interface NewsCache {
 const FEEDS: NewsFeed[] = [
   {
     source: "DD Kisan",
-    category: "Government Farmer News",
     url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCnDfmcUyhgJp6xC1LmBLfUg",
-    agricultureOnly: false,
   },
   {
     source: "PIB India",
-    category: "Government Updates",
     url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCGn6a5SI8SNlj7WylmPD6GQ",
-    agricultureOnly: true,
   },
   {
     source: "Krishi Jagran",
-    category: "Agriculture & Agri-tech",
     url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCy5uIHLkQrHYd6Dj8CsqHrw",
-    agricultureOnly: false,
   },
 ];
 
@@ -72,6 +69,8 @@ const AGRICULTURE_TERMS = [
   "livestock",
   "tractor",
   "monsoon",
+  "weather",
+  "rainfall",
   "wheat",
   "rice",
   "cotton",
@@ -98,7 +97,156 @@ const AGRICULTURE_TERMS = [
   "सिंचन",
   "माती",
   "खत",
+  "हवामान",
+  "पाऊस",
 ];
+
+const SPECIFIC_FARMER_SCHEME_TERMS = [
+  "pm-kisan",
+  "pm kisan",
+  "pmkisan",
+  "pmfby",
+  "pradhan mantri fasal bima",
+  "kisan credit card",
+  "प्रधानमंत्री किसान सम्मान निधि",
+  "पीएम किसान",
+  "किसान क्रेडिट कार्ड",
+  "प्रधानमंत्री फसल बीमा",
+  "प्रधानमंत्री पीक विमा",
+];
+
+const GOVERNMENT_SCHEME_TERMS = [
+  "scheme",
+  "yojana",
+  "subsidy",
+  "financial assistance",
+  "beneficiary",
+  "registration",
+  "eligibility",
+  "e-kyc",
+  "loan waiver",
+  "अनुदान",
+  "सब्सिडी",
+  "लाभार्थी",
+  "पात्रता",
+  "नोंदणी",
+  "कर्जमाफी",
+  "पीक विमा",
+  "पिक विमा",
+  "नुकसान भरपाई",
+  "ई-केवायसी",
+  "योजना",
+  "हप्ता",
+  "किस्त",
+];
+
+const FARMER_RECOMMENDATION_TERMS = [
+  "advisory",
+  "recommendation",
+  "recommended",
+  "how to",
+  "farmer guide",
+  "farmer tips",
+  "tips for farmers",
+  "best practices",
+  "crop management",
+  "pest control",
+  "disease control",
+  "plant protection",
+  "fertilizer",
+  "fertiliser",
+  "irrigation",
+  "sowing",
+  "seed treatment",
+  "spraying",
+  "harvesting",
+  "soil health",
+  "weather advisory",
+  "rain advisory",
+  "कृषि सलाह",
+  "किसान सलाह",
+  "किसानों के लिए सलाह",
+  "खेती के उपाय",
+  "फसल प्रबंधन",
+  "कीट नियंत्रण",
+  "रोग नियंत्रण",
+  "खाद",
+  "उर्वरक",
+  "सिंचाई",
+  "बुवाई",
+  "बीज उपचार",
+  "छिड़काव",
+  "मौसम सलाह",
+  "शेतकरी सल्ला",
+  "कृषी सल्ला",
+  "पीक व्यवस्थापन",
+  "कीड नियंत्रण",
+  "रोग व्यवस्थापन",
+  "फवारणी",
+  "खत व्यवस्थापन",
+  "सिंचन",
+  "पेरणी",
+  "काढणी",
+  "हवामान सल्ला",
+];
+
+const EXCLUDED_CONTENT_FORMAT_TERMS = [
+  "podcast",
+  "podcasts",
+  "interview",
+  "interviews",
+  "talk show",
+  "talk-show",
+  "webinar",
+  "webinars",
+  "panel discussion",
+  "live discussion",
+  "live stream",
+  "live streaming",
+  "chat show",
+  "debate",
+  "full episode",
+  "पॉडकास्ट",
+  "इंटरव्यू",
+  "साक्षात्कार",
+  "मुलाखत",
+  "चर्चासत्र",
+  "परिचर्चा",
+];
+
+function hasAnyTerm(text: string, terms: string[]): boolean {
+  return terms.some((term) => text.includes(term));
+}
+
+export function classifyNewsContent(
+  title: string,
+  summary: string,
+): NewsCategory | null {
+  const text = `${title} ${summary}`.toLocaleLowerCase("en-IN").replace(/\s+/g, " ").trim();
+
+  // Format exclusions take priority, even when a podcast mentions farming keywords.
+  if (hasAnyTerm(text, EXCLUDED_CONTENT_FORMAT_TERMS)) return null;
+
+  const hasFarmerContext = hasAnyTerm(text, AGRICULTURE_TERMS);
+  const hasSpecificFarmerScheme = hasAnyTerm(text, SPECIFIC_FARMER_SCHEME_TERMS);
+
+  if (
+    hasSpecificFarmerScheme ||
+    (hasFarmerContext && hasAnyTerm(text, GOVERNMENT_SCHEME_TERMS))
+  ) {
+    return "Government Schemes";
+  }
+
+  if (
+    hasFarmerContext &&
+    hasAnyTerm(text, FARMER_RECOMMENDATION_TERMS)
+  ) {
+    return "Farmer Recommendations";
+  }
+
+  if (hasFarmerContext) return "Farming News";
+  return null;
+}
 
 let newsCache: NewsCache | null = null;
 
@@ -229,15 +377,10 @@ export function parseFeed(xml: string, feed: NewsFeed): NewsItem[] {
     const summary = summaryValue
       ? cleanXmlText(summaryValue).slice(0, 360)
       : "";
+    const category = classifyNewsContent(title, summary);
 
-    if (
-      feed.agricultureOnly &&
-      !AGRICULTURE_TERMS.some((term) =>
-        `${title} ${summary}`.toLowerCase().includes(term),
-      )
-    ) {
-      return [];
-    }
+    // Only farmer-useful schemes, agriculture reporting, and actionable advice pass.
+    if (!category) return [];
 
     const thumbnailMatch = entry.match(
       /<media:thumbnail\b[^>]*\burl=["']([^"']+)["'][^>]*\/?\s*>/i,
@@ -259,7 +402,7 @@ export function parseFeed(xml: string, feed: NewsFeed): NewsItem[] {
         title,
         summary,
         source: feed.source,
-        category: feed.category,
+        category,
         url,
         thumbnailUrl,
         publishedAt,
