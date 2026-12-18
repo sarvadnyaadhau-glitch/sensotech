@@ -147,12 +147,12 @@ async function fetchPocraVillageParameters(villageCode: number): Promise<PocraSo
     `/fetch_vill_other_soil_parameters?vincode=${villageCode}`,
   );
   return response.data.flatMap((row) => {
-    const id = numericCode(row.id);
+    const id = Number(row.id);
     const parameter = typeof row.parameter === "string" ? row.parameter.trim() : "";
     const unit = typeof row.unit === "string" ? row.unit.trim() : "";
     const min = Number(row.min);
     const max = Number(row.max);
-    if (!id || !parameter || !unit || !Number.isFinite(min) || !Number.isFinite(max) || max < min) return [];
+    if (!Number.isSafeInteger(id) || id < 1 || !parameter || !unit || !Number.isFinite(min) || !Number.isFinite(max) || max < min) return [];
     return [{ id, parameter, min, max, unit }];
   });
 }
