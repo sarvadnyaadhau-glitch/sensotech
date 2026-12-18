@@ -78,6 +78,9 @@ jobs:
       - name: Test NASA GIBS public satellite catalogue
         run: node --experimental-strip-types --test artifacts/api-server/src/lib/satellite-nasa.test.mjs
 
+      - name: Test NASA MODIS numerical products and quality filtering
+        run: node --experimental-strip-types --test artifacts/api-server/src/lib/satellite-modis.test.mjs
+
       - name: Test NASA ECOSTRESS granule discovery and browse previews
         run: node --experimental-strip-types --test artifacts/api-server/src/lib/satellite-ecostress.test.mjs
 
