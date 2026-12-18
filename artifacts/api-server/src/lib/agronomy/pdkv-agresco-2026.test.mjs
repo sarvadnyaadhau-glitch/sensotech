@@ -237,3 +237,26 @@ test("PDKV extension outcomes are labelled as evidence, not individual-farm guar
   assert.match(record.applicability, /West Vidarbha/i);
   assert.match(record.verificationStatus, /Official PDKV PDF/i);
 });
+
+
+test("pre-existing crop-practice records retain their official numbered AGRESCO references", () => {
+  const soybean = buildPdkvAgresco2026Context({
+    ...base,
+    crop: "Soybean",
+    cropStage: "vegetative",
+  });
+  const mustard = buildPdkvAgresco2026Context({
+    ...base,
+    crop: "Mustard",
+    cropStage: "late sowing",
+    season: "rabi",
+  });
+  const chitosan = soybean.matchedRecommendations.find(
+    (item) => item.id === "pdkv-2026-soybean-chitosan-copper-nano",
+  );
+  const mustardVariety = mustard.matchedRecommendations.find(
+    (item) => item.id === "pdkv-2026-mustard-kartik-late-sowing",
+  );
+  assert.equal(chitosan?.sourceRecommendationNumber, 1);
+  assert.equal(mustardVariety?.sourceRecommendationNumber, 2);
+});
