@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   buildModisTaskRequest,
   getModisFarmSamplePoint,
+  sanitizeAppEearsResponsePreview,
   isGoodModisThermalQa,
   isGoodModisVegetationQa,
   parseModisCsvFiles,
@@ -209,4 +210,29 @@ test("explicitly reports coarse pixel and one-point sampling limits", () => {
   assert.match(result.limitations.join(" "), /6\.25 hectares/);
   assert.match(result.limitations.join(" "), /100 hectares/);
   assert.match(result.limitations.join(" "), /quality/);
+});
+
+
+test("sanitizes NASA task rejection details before they are written to logs", () => {
+  const preview = sanitizeAppEearsResponsePreview(
+    JSON.stringify({
+      message: "Invalid task request",
+      access_token: "earthdata-access-secret",
+      password: "earthdata-password-secret",
+      token: "bearer-secret",
+      authorization: "Bearer authorization-secret",
+    }),
+  );
+
+  assert.match(preview, /Invalid task request/);
+  assert.doesNotMatch(
+    preview,
+    /earthdata-access-secret|earthdata-password-secret|bearer-secret|authorization-secret/,
+  );
+  assert.match(preview, /REDACTED/);
+});
+
+test("caps sanitized NASA task rejection details to a bounded preview", () => {
+  const preview = sanitizeAppEearsResponsePreview("NASA validation error ".repeat(200));
+  assert.equal(preview.length, 1200);
 });
