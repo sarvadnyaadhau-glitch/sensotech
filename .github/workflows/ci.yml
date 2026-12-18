@@ -97,6 +97,9 @@ jobs:
       - name: Test PoCRA NBSS village soil context and safeguards
         run: node --experimental-strip-types --test artifacts/api-server/src/lib/agronomy/pocra-soil-context.test.mjs
 
+      - name: Test public CROPSAP advisory parsing and safeguards
+        run: node --experimental-strip-types --test artifacts/api-server/src/lib/agronomy/cropsap-public-advisories.test.mjs
+
       - name: Test shared Open-Meteo forecast integration
         run: node --experimental-strip-types --test artifacts/api-server/src/lib/open-meteo.test.mjs
 
