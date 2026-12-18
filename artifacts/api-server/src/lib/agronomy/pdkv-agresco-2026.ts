@@ -858,12 +858,12 @@ const ADDITIONAL_ENTRIES: PdkvAgresco2026EntryDraft[] = [
   },
   {
     "id": "pdkv-2026-pigeonpea-pod-borer",
-    "title": "Pigeonpea pod-pest stage-based management research",
+    "title": "Pigeonpea pod-fly stage-based management research",
     "kind": "crop-practice",
     "sourceRecommendationNumber": 42,
     "sourcePage": "PDF page 11",
-    "applicability": "Pigeonpea around pod formation, with field scouting confirming pest risk.",
-    "matchReason": "The selected crop is pigeonpea and crop stage indicates pod formation.",
+    "applicability": "Pigeonpea around 50% pod formation, where field scouting confirms pod-fly risk.",
+    "matchReason": "The selected crop is pigeonpea and crop stage indicates approximately 50% pod formation.",
     "cropAliases": [
       "pigeonpea",
       "pigeon pea",
@@ -878,7 +878,7 @@ const ADDITIONAL_ENTRIES: PdkvAgresco2026EntryDraft[] = [
       "50% pods",
       "half pods"
     ],
-    "farmerGuidance": "PDKV includes a stage-based management research schedule for pigeonpea pod pests. Scout the crop and identify the pest first; any chemical decision requires current registration, label, waiting period and local extension guidance. This reference does not provide a spray instruction.",
+    "farmerGuidance": "PDKV Joint AGRESCO 2026 specifically addresses pigeonpea pod-fly (shengmashi) management around 50% pod formation. Scout the crop and confirm the pest first; any chemical decision requires current registration, label, waiting period and local extension guidance. This reference does not provide a spray instruction.",
     "sourceDetail": "The source lists alternative two-spray chemical sequences around 50% pod formation. Exact ingredients, rates and timings are withheld."
   },
   {
@@ -1299,6 +1299,178 @@ ENTRIES.push(...ADDITIONAL_ENTRIES.map((entry) => ({
   researchSeason: "2025-26" as const,
   verificationStatus: entry.verificationStatus || "Official PDKV PDF; verify exact crop, field conditions and current label/package before operational use.",
 })));
+
+
+/**
+ * Further numbered crop, post-harvest and extension references.
+ * Extension outcomes are evidence for outreach/programme design, not
+ * deterministic field prescriptions or guaranteed farm returns.
+ */
+type PdkvAgresco2026MoreEntry = Omit<PdkvAgresco2026Entry, "sourceLabel" | "sourceUrl" | "approvalYear" | "researchSeason" | "verificationStatus"> & { verificationStatus?: string };
+
+const MORE_ENTRIES: PdkvAgresco2026MoreEntry[] = [
+  {
+    "id": "pdkv-2026-green-gram-rhizobium-seed-treatment",
+    "title": "Green gram seed treatment with PDKV-AMR-18-29 Rhizobium isolate",
+    "kind": "crop-practice",
+    "sourceRecommendationNumber": 37,
+    "sourcePage": "PDF page 11",
+    "applicability": "Green gram (mung bean) before sowing, using the specific PDKV Rhizobium isolate named in the source.",
+    "matchReason": "The selected crop is green gram/mung bean.",
+    "cropAliases": [
+      "green gram",
+      "mung bean",
+      "moong",
+      "मूग",
+      "मुग"
+    ],
+    "farmerGuidance": "PDKV Joint AGRESCO 2026 includes a pre-sowing seed-treatment recommendation for green gram using the university's PDKV-AMR-18-29 Rhizobium isolate. Confirm the exact strain, viability, seed-treatment compatibility and local availability before use.",
+    "sourceDetail": "The source specifies Rhizobium isolate PDKV-AMR-18-29 at 25 g/kg seed. Exact treatment quantity is retained only as a source note, not sent to the farmer-facing model."
+  },
+  {
+    "id": "pdkv-2026-stored-pulse-uv-beetle-control",
+    "title": "UV-based equipment research for beetle management in stored pulses",
+    "kind": "crop-practice",
+    "sourceRecommendationNumber": 43,
+    "sourcePage": "PDF page 11",
+    "applicability": "Stored pulse grains where pulse-beetle management is required after harvest.",
+    "matchReason": "The crop-stage field explicitly identifies post-harvest pulse storage and beetle risk.",
+    "cropAliases": [
+      "stored pulses",
+      "pulse storage",
+      "chickpea",
+      "gram",
+      "soybean",
+      "green gram",
+      "mung bean",
+      "pigeonpea",
+      "tur",
+      "toor",
+      "हरभरा",
+      "मूग"
+    ],
+    "requiredStageTerms": [
+      "post-harvest storage",
+      "stored pulses",
+      "grain storage"
+    ],
+    "farmerGuidance": "PDKV Joint AGRESCO 2026 describes a university-developed UV-based equipment approach for pulse-beetle management in stored pulses. This is a post-harvest equipment reference, not a field-spray recommendation. Confirm equipment availability, safe operating instructions and grain-quality requirements before use.",
+    "sourceDetail": "The source recommends placing stored pulses in a PDKV-developed UV irradiation device for a specified exposure period and distance. Operating parameters are not sent to the farmer-facing model."
+  },
+  {
+    "id": "pdkv-2026-nutrition-garden-extension",
+    "title": "Nutrition-garden extension programme",
+    "kind": "crop-practice",
+    "sourceRecommendationNumber": 62,
+    "sourcePage": "PDF page 13",
+    "applicability": "Households or farmers planning a nutrition garden for improved household vegetable diversity and dietary access.",
+    "matchReason": "The farm activity or crop-purpose field explicitly identifies a nutrition/kitchen garden.",
+    "cropAliases": [
+      "nutrition garden",
+      "kitchen garden",
+      "home garden",
+      "poshan vatika",
+      "पोषण बाग",
+      "परसबाग"
+    ],
+    "requiredStageTerms": [
+      "nutrition garden",
+      "kitchen garden",
+      "home garden",
+      "poshan vatika",
+      "पोषण बाग"
+    ],
+    "farmerGuidance": "PDKV's Joint AGRESCO 2026 extension assessment recommends wider promotion of nutrition gardens through agricultural extension services. Treat this as a household food-diversity initiative; choose vegetables according to household needs, season, water availability and local guidance rather than applying a fixed crop mix.",
+    "sourceDetail": "The source reports changes in food intake, crop diversity and household vegetable-purchase costs among nutrition-garden beneficiaries. These are programme outcomes, not guaranteed results for an individual household."
+  },
+  {
+    "id": "pdkv-2026-west-vidarbha-mustard-demonstration",
+    "title": "West Vidarbha mustard demonstration and farmer-training evidence",
+    "kind": "crop-practice",
+    "sourceRecommendationNumber": 63,
+    "sourcePage": "PDF page 13",
+    "applicability": "Mustard farmers in West Vidarbha where university-led demonstrations and seed-system coordination can be arranged.",
+    "matchReason": "The selected crop is mustard and the farm is in West Vidarbha.",
+    "cropAliases": [
+      "mustard",
+      "rai",
+      "sarson",
+      "मोहरी",
+      "सरसों"
+    ],
+    "requiredLocationTerms": [
+      "west vidarbha",
+      "akola",
+      "amravati",
+      "buldana",
+      "buldhana",
+      "washim",
+      "yavatmal"
+    ],
+    "farmerGuidance": "PDKV's Joint AGRESCO 2026 extension study supports more mustard demonstrations, training and coordination between university scientists and the state seed corporation in West Vidarbha. This is extension evidence, not a new seed variety or a field-level fertilizer prescription.",
+    "sourceDetail": "The source reports programme-level changes in farmer knowledge, technology adoption, productivity and per-hectare income after mustard demonstrations. Do not present these study effects as guaranteed outcomes for an individual farm."
+  },
+  {
+    "id": "pdkv-2026-cotton-micrograde-xi-extension",
+    "title": "PDKV Liquid Micro Grade XI cotton extension evidence",
+    "kind": "crop-practice",
+    "sourceRecommendationNumber": 64,
+    "sourcePage": "PDF page 13",
+    "applicability": "Cotton demonstrations and extension programmes where the exact PDKV Liquid Micro Grade XI product is being evaluated.",
+    "matchReason": "The selected crop is cotton and the farmer specifically asks about PDKV Liquid Micro Grade XI or its demonstration programme.",
+    "cropAliases": [
+      "cotton",
+      "kapas",
+      "कापूस",
+      "कपास"
+    ],
+    "requiredStageTerms": [
+      "micro grade xi",
+      "micrograde xi",
+      "pdkv liquid micro"
+    ],
+    "farmerGuidance": "PDKV's Joint AGRESCO 2026 extension assessment reports farmer adoption and production observations associated with PDKV Liquid Micro Grade XI demonstrations. This is not a fertilizer-dose recommendation or a substitute for a soil test. Verify the exact product identity, composition, registration and label before considering use.",
+    "sourceDetail": "The source reports awareness, attitude and adoption levels and a cotton-yield observation associated with Liquid Micro Grade XI extension demonstrations. It does not provide a farm-specific product dose."
+  },
+  {
+    "id": "pdkv-2026-pdkv-adarsh-village-model",
+    "title": "PDKV Adarsh Village integrated rural and farm-development model",
+    "kind": "crop-practice",
+    "sourceRecommendationNumber": 69,
+    "sourcePage": "PDF page 13",
+    "applicability": "Integrated farming and rural-livelihood planning in Vidarbha where coordinated university and development-agency support is available.",
+    "matchReason": "The farm request explicitly asks about integrated farming, village-level agriculture development or the PDKV Adarsh Village model.",
+    "cropAliases": [
+      "integrated farming",
+      "integrated agriculture",
+      "adarsh village",
+      "model village",
+      "farm livelihood",
+      "एकात्मिक शेती",
+      "आदर्श गाव"
+    ],
+    "requiredStageTerms": [
+      "integrated farming",
+      "integrated agriculture",
+      "adarsh village",
+      "model village",
+      "village development",
+      "एकात्मिक शेती"
+    ],
+    "farmerGuidance": "PDKV's Joint AGRESCO 2026 evaluation reports outcomes from its Adarsh Village programme across Vidarbha. Treat it as an integrated rural-development and extension model requiring local coordination, not as a yield or income guarantee for an individual farm.",
+    "sourceDetail": "The source describes a three-year evaluation of the PDKV Adarsh Village programme covering village and household income, crop productivity, cultivation costs, value-chain and integrated-farming outcomes."
+  }
+];
+
+ENTRIES.push(...MORE_ENTRIES.map((entry) => ({
+  ...entry,
+  sourceLabel: SOURCE_LABEL,
+  sourceUrl: SOURCE_URL,
+  approvalYear: 2026 as const,
+  researchSeason: "2025-26" as const,
+  verificationStatus: entry.verificationStatus || "Official PDKV PDF; verify product identity, field applicability and local extension guidance before operational use.",
+})));
+
 
 function normalize(value: string): string {
   return value
