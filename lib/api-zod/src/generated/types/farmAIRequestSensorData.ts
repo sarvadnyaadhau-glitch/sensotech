@@ -7,6 +7,7 @@ export type FarmAIRequestSensorData = {
   moisture?: number | null;
   ph?: number | null;
   ec?: number | null;
+  salinity?: number | null;
   nitrogen?: number | null;
   phosphorus?: number | null;
   potassium?: number | null;
