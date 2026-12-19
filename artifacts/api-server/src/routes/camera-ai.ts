@@ -381,7 +381,7 @@ async function identifyCropFromImages(
       "Use high confidence only when visible features clearly distinguish the crop. Use medium only for a plausible but not definitive candidate. Never force a guess.",
       "Return common crop name in English, optional scientificName, confidence high/medium/low, a short visibleEvidence explanation and up to 3 plausible alternatives.",
       "The explanation must be in " + language + ".",
-      "Return ONLY JSON: {\\\"cropName\\\":string,\\\"scientificName\\\":string,\\\"confidence\\\":\\\"high\\\"|\\\"medium\\\"|\\\"low\\\",\\\"visibleEvidence\\\":string,\\\"alternatives\\\":[string]}.",
+      "Return ONLY a JSON object with the keys cropName, scientificName, confidence, visibleEvidence and alternatives. confidence must be high, medium or low. No markdown.",
     ].join(" "),
   }];
   for (let index = 0; index < images.length; index += 1) {
