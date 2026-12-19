@@ -2,8 +2,9 @@ import { SATELLITE_LAYER_IDS, type SatelliteLayer } from "./satellite-indices.ts
 import { SENTINEL1_LAYER_IDS, type Sentinel1Layer } from "./satellite-sar.ts";
 import { NASA_GIBS_LAYERS } from "./satellite-nasa.ts";
 import { ECOSTRESS_LAYER_ID } from "./satellite-ecostress.ts";
+import { BHOONIDHI_COLLECTIONS } from "./satellite-bhoonidhi.ts";
 
-export type SatelliteReportMode = "sentinel-2" | "sentinel-1" | "nasa-gibs" | "ecostress";
+export type SatelliteReportMode = "sentinel-2" | "sentinel-1" | "nasa-gibs" | "bhoonidhi" | "ecostress";
 
 export interface SatelliteReportLayer {
   id: string;
@@ -13,6 +14,7 @@ export interface SatelliteReportLayer {
   resolution: string;
   meaning: string;
   limitation: string;
+  collection?: string;
 }
 
 const SENTINEL2_MEANINGS: Record<SatelliteLayer, string> = {
@@ -141,6 +143,16 @@ export const SATELLITE_REPORT_LAYERS: SatelliteReportLayer[] = [
     resolution: layer.resolution,
     meaning: layer.description,
     limitation: layer.limitation + " This is browse imagery, not calibrated farm-pixel analytics.",
+  })),
+  ...BHOONIDHI_COLLECTIONS.map((layer) => ({
+    id: layer.id,
+    label: layer.label,
+    mode: "bhoonidhi" as const,
+    source: "ISRO NRSC Bhoonidhi · " + layer.satellite,
+    resolution: layer.resolution,
+    meaning: layer.meaning,
+    limitation: layer.limitation,
+    collection: layer.collection,
   })),
   {
     id: ECOSTRESS_LAYER_ID,
