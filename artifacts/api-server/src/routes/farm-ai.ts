@@ -15,6 +15,7 @@ import { buildFarmAiActionPlanSourceMetadata } from "../lib/farm-ai-source-metad
 import { fetchImdGkmsBulletin, type ImdGkmsSource } from "../lib/agronomy/imd-gkms-bulletins";
 import { buildAkolaDsa2025_26Context } from "../lib/agronomy/maharashtra-dsa-akola-2025-26";
 import { buildMahabeejContext } from "../lib/agronomy/mahabeej-seed-portfolio";
+import { buildHortsapHistoricalContext } from "../lib/agronomy/hortsap-historical-2025";
 
 const router = Router();
 
@@ -421,6 +422,7 @@ async function createActionPlan(context: ReturnType<typeof buildFarmContext>, la
   gkmsSource: ImdGkmsSource;
   akolaDsaContext: ReturnType<typeof buildAkolaDsa2025_26Context>["source"];
   mahabeejContext: ReturnType<typeof buildMahabeejContext>["source"];
+  hortsapContext: ReturnType<typeof buildHortsapHistoricalContext>["source"];
 }> {
   if (!isAIConfigured()) throw new Error("FARM_AI_NOT_CONFIGURED");
   const [weather, satellite, cameraScan, pocraSoilContext, cropsapContext, gkmsContext] = await Promise.all([
@@ -438,6 +440,7 @@ async function createActionPlan(context: ReturnType<typeof buildFarmContext>, la
   ]);
   const akolaDsaContext = buildAkolaDsa2025_26Context(context.location);
   const mahabeejContext = buildMahabeejContext({ crop: context.crop, location: context.location });
+  const hortsapContext = buildHortsapHistoricalContext({ crop: context.crop, location: context.location });
   const pdkv = buildPdkvAdvisoryContext({
     crop: context.crop,
     cropStage: context.cropStage,
@@ -508,6 +511,7 @@ async function createActionPlan(context: ReturnType<typeof buildFarmContext>, la
     "Do not output numeric fertilizer rates, concentrations, amendment doses or schedules from PDKV context. For exact input amounts require a current applicable university package and a laboratory soil test.",
     "PoCRA NBSS village soil ranges are regional background only, never the selected farm's own readings. Never diagnose deficiencies or calculate fertilizer/amendment doses from these min/max ranges. Prefer verified lab tests and calibrated field measurements.",
     "CROPSAP records are dated village-level pest-surveillance observations, not confirmed diagnosis of this farm. Use them only to explain which pest/crop/location was reported and when. Raw treatment text and pesticide/dose instructions are excluded; never invent, repeat or calculate pesticide, fungicide, biological-control products, concentrations, rates, tank mixes or spray intervals.",
+    "HORTSAP source rule: the supplied ICAR-NRIIPM report is a 2025 historical reference. It is not a live 2026-27 advisory or current pest forecast. ETL-crossed village counts are historical district-level aggregates, not farm diagnoses, risk probabilities or proof of current pest presence/absence. Do not derive chemical treatments, products or doses from it.",
     "IMD GKMS attached-document rule: inspect the printed bulletin issue date and forecast-validity window. Use it as current evidence only when the issue date is not in the future and the validity window includes today. Retrieval time is not the issue date. If the date or validity is unreadable, missing or expired, do not use it as current. Only apply advisories to crops explicitly listed and compatible crop stages. District forecasts are not exact farm observations. Never repeat or derive pesticide/fungicide/chemical product names, active ingredients, dose rates, concentrations, tank mixes, spray intervals or chemical schedules from the PDF; direct the farmer to local KVK/SAU guidance and current approved labels.",
     "Always spell the brand SENSOTECH in uppercase.",
   ].join("\n");
@@ -536,6 +540,7 @@ async function createActionPlan(context: ReturnType<typeof buildFarmContext>, la
     gkmsContext.promptContext,
     akolaDsaContext.promptContext,
     mahabeejContext.promptContext,
+    hortsapContext.promptContext,
     "Task: Create a simple action plan for the next 3 days. Do not invent exact fertilizer amounts or irrigation timings.",
   ].join("\n\n");
 
@@ -652,6 +657,7 @@ async function createActionPlan(context: ReturnType<typeof buildFarmContext>, la
     gkmsSource: gkmsContext.source,
     akolaDsaContext: akolaDsaContext.source,
     mahabeejContext: mahabeejContext.source,
+    hortsapContext: hortsapContext.source,
   };
 }
 
@@ -738,6 +744,7 @@ router.post("/ask", async (req, res) => {
     const ipmContext = buildIpmContext({ crop: context.crop, location: context.location });
     const akolaDsaContext = buildAkolaDsa2025_26Context(context.location);
     const mahabeejContext = buildMahabeejContext({ crop: context.crop, location: context.location, question });
+    const hortsapContext = buildHortsapHistoricalContext({ crop: context.crop, location: context.location });
     const systemPrompt = [
       "You are SENSOTECH, a practical farm helper for Indian farmers.",
       "Reply only in " + languageName(input.language) + ". Use everyday words a young child can understand.",
@@ -758,6 +765,7 @@ router.post("/ask", async (req, res) => {
       gkmsContext.promptContext,
       akolaDsaContext.promptContext,
       mahabeejContext.promptContext,
+    hortsapContext.promptContext,
       "IMD GKMS attached-document rule: inspect the printed issue date and forecast validity. Use as current only if the issue date is not future-dated and the validity period includes today. If dates are unclear or expired, do not use it as current. Apply crop advice only to listed crops and compatible stages. Treat district forecasts as district-level, not farm observations. Never repeat or derive pesticide/fungicide/chemical product names, active ingredients, doses, concentrations, tank mixes or spray schedules from the PDF.",
       "CROPSAP reports are village surveillance only, not a farm diagnosis. Never reuse treatment doses from the source.",
       "PoCRA village ranges are not plot-specific test results. Never infer deficiency or calculate fertilizer doses from them.",
@@ -820,6 +828,7 @@ router.post("/ask", async (req, res) => {
         gkmsContext: gkmsContext.source,
         akolaDsaContext: akolaDsaContext.source,
         mahabeejContext: mahabeejContext.source,
+        hortsapContext: hortsapContext.source,
       },
     });
   } catch (error: unknown) {
@@ -876,6 +885,7 @@ router.post("/action-plan", async (req, res) => {
         gkmsContext: result.gkmsSource,
         akolaDsaContext: result.akolaDsaContext,
         mahabeejContext: result.mahabeejContext,
+        hortsapContext: result.hortsapContext,
       }),
       generatedAt: new Date().toISOString(),
     });
@@ -920,6 +930,7 @@ router.post("/action-plan", async (req, res) => {
           gkmsContext: { available: false, district: null, sourceUrl: "https://mausam.imd.gov.in/responsive/agromet_adv_ser_state_current.php", retrievedAt: new Date().toISOString(), documentType: null, sizeBytes: null, notice: "No IMD GKMS document was used in this fallback response." },
           akolaDsaContext: buildAkolaDsa2025_26Context("").source,
           mahabeejContext: buildMahabeejContext({ crop: "", location: "" }).source,
+          hortsapContext: buildHortsapHistoricalContext({ crop: "", location: "" }).source,
           fallback: true,
         }),
         generatedAt: new Date().toISOString(),

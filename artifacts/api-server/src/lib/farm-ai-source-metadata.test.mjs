@@ -18,6 +18,7 @@ const base = {
   gkmsContext: { available: false, district: null },
   akolaDsaContext: { available: false, district: null },
   mahabeejContext: { available: false, districtOrState: null },
+  hortsapContext: { available: false, crop: null, district: null, reportYear: 2025 },
 };
 
 test("includes VNMKV variety references in action-plan source metadata", () => {
@@ -86,4 +87,20 @@ test("includes Akola DES annual baseline provenance in action-plan source metada
   const mahabeej = { available: true, districtOrState: "Maharashtra", catalogueUpdatedAt: "2025-09-15", references: [{ id: "mahabeej-moong-utkarsha" }] };
   const withMahabeej = buildFarmAiActionPlanSourceMetadata({ ...base, mahabeejContext: mahabeej });
   assert.deepEqual(withMahabeej.mahabeejContext, mahabeej);
+});
+
+test("includes HORTSAP 2025 historical surveillance provenance in action-plan source metadata", () => {
+  const hortsap = {
+    available: true,
+    reportYear: 2025,
+    crop: "Banana",
+    district: "Akola",
+    annualReportUrl: "https://nriipm.res.in/NCIPMPDFs/AnnualReport/AnnualReportH-2025.pdf",
+    currentPortalUrl: "https://nriipm.res.in/Horticulture/Default.aspx",
+    cropCoverage: { crop: "Banana", areaHa: 104947, districts: 11, talukas: 27, villages: 458, pestScoutEntries: 101898, pestMonitorEntries: 2928, advisoriesIssued: 0 },
+    matchedObservations: [{ id: "hortsap-2025-banana-leaf-spot-akola", crop: "Banana", pest: "Leaf spot", district: "Akola", etCrossedVillages: 12, reportingWindow: "27th Standard Meteorological Week" }],
+    notice: "Historical 2025 reference only.",
+  };
+  const sources = buildFarmAiActionPlanSourceMetadata({ ...base, hortsapContext: hortsap });
+  assert.deepEqual(sources.hortsapContext, hortsap);
 });
