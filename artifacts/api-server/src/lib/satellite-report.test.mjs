@@ -5,7 +5,7 @@ import { getSatelliteReportLayerCatalog } from "./satellite-report.ts";
 test("satellite field report catalog includes every supported image layer", () => {
   const layers = getSatelliteReportLayerCatalog();
   assert.equal(layers.length, 53);
-  assert.equal(new Set(layers.map((layer) => layer.id)).size, 45);
+  assert.equal(new Set(layers.map((layer) => layer.id)).size, 53);
   assert.equal(layers.filter((layer) => layer.mode === "sentinel-2").length, 34);
   assert.equal(layers.filter((layer) => layer.mode === "sentinel-1").length, 4);
   assert.equal(layers.filter((layer) => layer.mode === "nasa-gibs").length, 9);
