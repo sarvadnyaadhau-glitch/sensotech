@@ -205,10 +205,10 @@ export function buildCameraCropProtectionContext(input: {
         ? "Dated district-level village surveillance records. These are not observations from this farm."
         : !location
           ? "Farm district was not confirmed, so no CROPSAP location-specific records were requested."
-          : !cropsapDistrictMatches
-            ? "The CROPSAP district did not match the farm location, so these records are not shown."
-            : !crop
+          : !crop
             ? "Crop name was not supplied, so crop-specific surveillance was not requested."
+            : !cropsapDistrictMatches
+              ? "The CROPSAP district did not match the farm location, so these records are not shown."
               : !cropsapCropMatches
                 ? "No exact CROPSAP crop filter match was confirmed; unrelated crop records are not shown."
                 : clean(input.cropsap.notice, 300) || "No recent matching record was returned.",
