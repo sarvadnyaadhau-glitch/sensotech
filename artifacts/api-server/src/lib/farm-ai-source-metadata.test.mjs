@@ -16,6 +16,7 @@ const base = {
   cropsapContext: { available: false },
   ipmContext: { available: true },
   gkmsContext: { available: false, district: null },
+  akolaDsaContext: { available: false, district: null },
 };
 
 test("includes VNMKV variety references in action-plan source metadata", () => {
@@ -63,4 +64,22 @@ test("includes IMD GKMS district bulletin provenance in action-plan source metad
   };
   const sources = buildFarmAiActionPlanSourceMetadata({ ...base, gkmsContext: gkms });
   assert.deepEqual(sources.gkmsContext, gkms);
+});
+
+
+test("includes Akola DES annual baseline provenance in action-plan source metadata", () => {
+  const dsa = {
+    available: true,
+    district: "Akola",
+    publicationYear: 2026,
+    referenceYear: "2025-26",
+    issueDate: "2026-12-15",
+    sourceUrl: "https://mahaces.maharashtra.gov.in/files/publication/dsa/2025-26/DSA_Akola_2025-26.pdf",
+    sourceTables: [{ table: "5.9", coverage: "Rainfall", printedPage: "128" }],
+    notIngestedTables: [{ table: "5.4", subject: "Chemical-fertilizer distribution" }],
+    provisional: true,
+    notice: "Annual district baseline only.",
+  };
+  const sources = buildFarmAiActionPlanSourceMetadata({ ...base, akolaDsaContext: dsa });
+  assert.deepEqual(sources.akolaDsaContext, dsa);
 });
