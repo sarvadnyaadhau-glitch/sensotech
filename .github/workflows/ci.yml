@@ -103,6 +103,12 @@ jobs:
       - name: Test public CROPSAP advisory parsing and safeguards
         run: node --experimental-strip-types --test artifacts/api-server/src/lib/agronomy/cropsap-public-advisories.test.mjs
 
+      - name: Test Camera AI crop-protection evidence matching and source safeguards
+        run: node --experimental-strip-types --test artifacts/api-server/src/lib/camera-ai-evidence.test.mjs
+
+      - name: Test saved Camera AI context farm isolation and age safeguards
+        run: node --experimental-strip-types --test artifacts/api-server/src/lib/camera-ai-context.test.mjs
+
       - name: Test ICAR-NRIIPM IPM matching and geography safeguards
         run: node --experimental-strip-types --test artifacts/api-server/src/lib/agronomy/icar-nriipm-ipm.test.mjs
 
