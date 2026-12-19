@@ -12,6 +12,8 @@ This guide covers the first production integration for farm satellite imagery.
 - A least-cloud-cover mosaicking preference over a selected date window of up to 60 days.
 - Public NASA GIBS browse imagery for Landsat HLS L30, MODIS Terra/Aqua, VIIRS SNPP and MODIS NDVI/land-surface temperature.
 - NASA ECOSTRESS Collection 3 (ISS thermal) browse previews discovered by farm boundary and date through CMR / LP DAAC.
+- NASA GIBS GPM IMERG 30-minute rainfall-rate browse layer and SMAP day/night surface-soil-moisture context layers (regional grids, not farm-scale maps).
+- Optional ISRO NRSC Bhoonidhi STAC integration for NISAR GSLC/GCOV and Resourcesat-2A LISS-4/LISS-3/AWiFS collections. It requires a registered Bhoonidhi account and may add a report image only when a returned STAC item exposes a valid preview image asset.
 
 ## NASA GIBS public imagery (no API key)
 
@@ -232,3 +234,48 @@ Official references:
 - Tile usage policy: https://operations.osmfoundation.org/policies/tiles/
 - Copyright and ODbL attribution: https://www.openstreetmap.org/copyright
 - OSM export/embed guide: https://wiki.openstreetmap.org/wiki/Export
+
+
+## SENSOTECH satellite-intelligence objective
+
+The satellite module is designed for crop-health change detection, scouting hotspot identification, possible field-level water-stress/waterlogging evidence, and decision support for crop-specific pest/disease monitoring. It does **not** estimate soil NPK, pH or EC.
+
+A next-10-day pest forecast must combine crop and crop stage, forecast weather, verified local pest history or trap/scouting observations, and a validated crop-pest model. If any critical evidence is missing, the report must state that a reliable forecast is not yet supported. Satellite imagery alone cannot identify individual insects or confirm a pest species.
+
+GPM IMERG (~10–11 km) and SMAP (~9 km, top surface layer) provide regional context only. They must never be presented as farm-internal stress zones. Field-level water-stress evidence must rely on suitable higher-resolution time-series, weather and ground checks.
+
+## NASA GPM IMERG and SMAP browse layers
+
+The NASA GIBS image catalogue includes:
+- GPM IMERG 30-minute precipitation-rate layer: `IMERG_Precipitation_Rate_30min`, approximately 0.1° (~10–11 km) grid. Use for regional rainfall context only.
+- SMAP enhanced passive day and night surface-soil-moisture layers: `SMAP_L2_Passive_Enhanced_Day_Soil_Moisture_Option3` and `SMAP_L2_Passive_Enhanced_Night_Soil_Moisture_Option3`, approximately 9 km and representing near-surface moisture, not root-zone moisture.
+
+These are public NASA GIBS browse images and do not require new Render credentials. Their dates are discovered from each layer's WMS time extent. GPM/SMAP data are too coarse to locate water stress within a small farm. GPM is a rainfall estimate, not a rain gauge; SMAP surface moisture is not the crop root-zone water supply.
+
+## ISRO NRSC Bhoonidhi — NISAR and Resourcesat-2A
+
+The API connector searches the official Bhoonidhi STAC catalogue for the saved farm polygon and selected date window. It attempts the following collections:
+- NISAR: `NISAR_SSAR-Beta_GSLC`, `NISAR_SSAR-Beta_GCOV`.
+- Resourcesat-2A: `ResourceSat-2A_LISS4-MX70_L2`, `ResourceSat-2A_LISS3_BOA`, `ResourceSat-2A_AWIFS_BOA`.
+
+A scene is attached to the field report only when its STAC item includes an HTTPS image preview asset hosted by Bhoonidhi. The connector does not download raw ZIP/HDF products and never treats a product archive as an image. If preview assets are absent, the layer is reported as unavailable rather than fabricating imagery.
+
+### Configure Bhoonidhi (optional)
+
+1. Register/sign in at https://bhoonidhi.nrsc.gov.in/.
+2. Confirm that the account can access the required NISAR and Resourcesat collections through the official API.
+3. In the Render API service, add server-side environment variables:
+   - `BHOONIDHI_USER_ID` — Bhoonidhi user ID.
+   - `BHOONIDHI_PASSWORD` — Bhoonidhi password.
+4. Never put these values in frontend variables or GitHub.
+5. The `/api/satellite/status` response reports whether Bhoonidhi credentials are configured.
+
+Bhoonidhi policy distinguishes free open products from finer-resolution paid products; free access does not mean every product, API call or download is unrestricted. Use only products the account is authorized to access and retain the source/licensing metadata.
+
+Official API documentation: https://bhoonidhi.nrsc.gov.in/bhoonidhi-api/
+
+## INSAT-3DS, EnMAP and other research candidates
+
+INSAT-3DS is an important Indian meteorological satellite. MOSDAC publishes products such as imager rainfall, cloud mask and precipitable water, but its documented download workflow requires a specific dataset ID and an approved MOSDAC account. The exact downloadable product and preview path must be validated against the live MOSDAC catalogue before enabling it in automated reports; this change does not claim an unverified MOSDAC download connector is live. Dataset catalogue: https://mosdac.gov.in/catalog-app/satellite.php. Official download manual: https://www.mosdac.gov.in/downloadapi-manual.
+
+EnMAP is a hyperspectral research archive, not a dependable near-daily operational source for a 10-day farm alert. It remains an R&D/validation candidate and is not included in the live report pipeline here. SMOS is not added separately because SMAP already supplies coarse regional surface-moisture context with similar limitations. Paid PlanetScope is intentionally excluded during the current R&D stage.
