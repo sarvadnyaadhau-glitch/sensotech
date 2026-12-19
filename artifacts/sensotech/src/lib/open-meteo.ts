@@ -26,6 +26,11 @@ export interface OpenMeteoForecast {
     relativeHumidityPercent: number | null;
     precipitationMm: number | null;
     windSpeedKmh: number | null;
+    windDirectionDeg: number | null;
+    windGustsKmh: number | null;
+    cloudCoverPercent: number | null;
+    pressureHpa: number | null;
+    uvIndex: number | null;
     weatherCode: number | null;
   };
   soilEstimate: {
