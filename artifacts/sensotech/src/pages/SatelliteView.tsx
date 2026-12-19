@@ -1976,9 +1976,9 @@ export default function SatelliteView({
                       icon: <ThermometerSun size={14} />,
                     },
                     {
-                      label: "Shallow soil moisture",
-                      value: formatWeatherNumber(farmWeather.soilEstimate.moisture0to7cm, " m³/m³"),
-                      detail: "Model estimate · 0–7 cm",
+                      label: "Near-surface soil moisture",
+                      value: formatWeatherNumber(farmWeather.soilEstimate.moisture0to1cm, " m³/m³"),
+                      detail: "Model estimate · 0–1 cm",
                       icon: <Droplets size={14} />,
                     },
                   ].map((metric) => (
@@ -2018,7 +2018,7 @@ export default function SatelliteView({
                 </div>
 
                 <p className="mt-3 text-[10px] leading-relaxed text-white/40">
-                  Weather data by Open-Meteo.com. These are forecast and gridded model values for the boundary centre, not an on-field weather station. Shallow soil moisture is an estimate for 0–7 cm, not root-zone or SENSOTECH sensor moisture; ET₀ is reference evapotranspiration, not an irrigation prescription. This is contextual weather information, not a satellite image layer.
+                  Weather data by Open-Meteo.com. These are forecast and gridded model values for the boundary centre, not an on-field weather station. Near-surface soil moisture is an estimate for 0–1 cm, not root-zone or SENSOTECH sensor moisture; ET₀ is reference evapotranspiration, not an irrigation prescription. This is contextual weather information, not a satellite image layer.
                 </p>
               </>
             )}
