@@ -7,7 +7,7 @@ export const BHOONIDHI_COLLECTIONS = [
     satellite: "NISAR",
     label: "NISAR · GSLC radar",
     resolution: "Product-defined; inspect item metadata",
-    meaning: "NISAR L-band/S-band radar product for geocoded radar and vegetation/surface-structure change research.",
+    meaning: "NISAR ISRO S-band SAR product for geocoded radar and vegetation/surface-structure change research; it complements, but is not the NASA L-band stream.",
     limitation: "Bhoonidhi only contributes an image when the STAC item includes a usable browse/thumbnail asset. Radar response is affected by crop structure, surface roughness, geometry and moisture; it is not a direct pest diagnosis or root-zone moisture measurement.",
   },
   {
@@ -16,7 +16,7 @@ export const BHOONIDHI_COLLECTIONS = [
     satellite: "NISAR",
     label: "NISAR · GCOV radar",
     resolution: "Product-defined; inspect item metadata",
-    meaning: "NISAR geocoded covariance radar product for multi-polarization surface and vegetation-structure change research.",
+    meaning: "NISAR ISRO S-band geocoded covariance radar product for multi-polarization surface and vegetation-structure change research.",
     limitation: "Bhoonidhi only contributes an image when the STAC item includes a usable browse/thumbnail asset. Radar response is affected by crop structure, surface roughness, geometry and moisture; it is not a direct pest diagnosis or root-zone moisture measurement.",
   },
   {
@@ -126,14 +126,14 @@ function getPreviewUrl(item: BhoonidhiStacItem): string | null {
     const asset = value as Record<string, unknown>;
     const href = asset.href;
     if (!isAllowedBhoonidhiPreviewUrl(href)) return null;
-    const roles = Array.isArray(asset.roles) ? asset.roles.map(String) : [];
+    const roles = Array.isArray(asset.roles) ? asset.roles.map((role) => String(role).toLowerCase()) : [];
     const mediaType = typeof asset.type === "string" ? asset.type.toLowerCase() : "";
     const keyName = key.toLowerCase();
     const looksLikePreview =
       roles.some((role) => ["thumbnail", "overview", "browse", "visual"].includes(role.toLowerCase())) ||
       /(thumb|browse|preview|quicklook|overview|visual)/.test(keyName) ||
       mediaType.startsWith("image/");
-    if (!looksLikePreview || !mediaType.startsWith("image/")) return null;
+    if (!looksLikePreview || !(mediaType.includes("image/png") || mediaType.includes("image/jpeg"))) return null;
     const rank =
       roles.includes("thumbnail") ? 0 :
       roles.includes("overview") ? 1 :
