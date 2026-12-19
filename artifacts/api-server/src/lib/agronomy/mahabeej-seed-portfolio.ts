@@ -410,7 +410,7 @@ const ENTRIES: MahabeejEntry[] = [
     verificationStatus: COMMON_VERIFICATION,
   },
   {
-    id: "mahabeej-clustergbean-gauri",
+    id: "mahabeej-clusterbean-gauri",
     crop: "Cluster bean",
     cropAliases: ["cluster bean", "clusterbean", "guar", "गवार"],
     variety: "Gauri",
