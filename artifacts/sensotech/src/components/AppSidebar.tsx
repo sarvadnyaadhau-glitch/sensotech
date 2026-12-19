@@ -122,6 +122,7 @@ export default function AppSidebar({
                 >
                   SENSOTECH
                 </span>
+                <span className="sens-sidebar-brand-caption">SMART SOIL INTELLIGENCE</span>
               </div>
               <button
                 type="button"
@@ -140,7 +141,7 @@ export default function AppSidebar({
               }}
             >
               <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.18em] text-green-300/70">
-                Current Farm
+                ACTIVE FIELD
               </p>
               <p className="text-base font-bold text-white">{currentFarmName}</p>
               <p className="mt-1 text-xs text-green-100/60">Akola, Maharashtra</p>
@@ -184,6 +185,7 @@ export default function AppSidebar({
             </nav>
 
             <div className="border-t px-3 pb-5 pt-3" style={{ borderColor: "rgba(74, 222, 128, 0.15)" }}>
+              <p className="sens-sidebar-section-label">ACCOUNT</p>
               <button
                 type="button"
                 onClick={() => navigate("profile")}
@@ -193,6 +195,7 @@ export default function AppSidebar({
                 <span className="flex-1 text-sm font-medium text-white/90">Profile &amp; Settings</span>
                 <ChevronRight size={15} className="text-white/25" />
               </button>
+              <div className="sens-sidebar-footer-note"><span className="sens-sidebar-footer-dot" /> AGRICULTURE INTELLIGENCE PLATFORM</div>
             </div>
           </aside>
       </div>
