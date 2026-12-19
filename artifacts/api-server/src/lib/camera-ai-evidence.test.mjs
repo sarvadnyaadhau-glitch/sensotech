@@ -95,6 +95,19 @@ test("does not leak CROPSAP observations for a different crop", () => {
   assert.match(result.evidence.cropsap.notice, /exact CROPSAP crop filter match/i);
 });
 
+test("does not show a CROPSAP district record that conflicts with the farm location", () => {
+  const result = buildCameraCropProtectionContext({
+    crop: "Soybean",
+    location: "Washim, Maharashtra, India",
+    cropsap: cropsap(),
+    ipm: ipm(),
+  });
+
+  assert.equal(result.evidence.cropsap.available, false);
+  assert.equal(result.evidence.cropsap.advisories.length, 0);
+  assert.match(result.evidence.cropsap.notice, /district did not match/i);
+});
+
 test("does not treat training farms without a known location as Akola", () => {
   const result = buildCameraCropProtectionContext({
     crop: "Soybean",
