@@ -11,6 +11,7 @@ const base = {
   pdkv2026Recommendations: [],
   mpkv2026Recommendations: [],
   vnmkv2026VarietyReferences: [],
+  dbskkvAgronomy2023Recommendations: [],
   pocraSoilContext: { available: false },
   cropsapContext: { available: false },
   ipmContext: { available: true },
@@ -27,6 +28,9 @@ test("includes VNMKV variety references in action-plan source metadata", () => {
   });
 
   assert.deepEqual(sources.vnmkv2026VarietyReferences, [reference]);
+  const dbskkv = { id: "dbskkv-2023-rice-ratnagiri", district: "Ratnagiri" };
+  const dbskkvSources = buildFarmAiActionPlanSourceMetadata({ ...base, dbskkvAgronomy2023Recommendations: [dbskkv] });
+  assert.deepEqual(dbskkvSources.dbskkvAgronomy2023Recommendations, [dbskkv]);
   assert.deepEqual(sources.pdkvAdvisories, []);
   assert.deepEqual(sources.mpkv2026Recommendations, []);
 });
@@ -42,5 +46,6 @@ test("keeps VNMKV provenance explicit when the action plan uses safe fallback", 
   });
 
   assert.deepEqual(sources.vnmkv2026VarietyReferences, []);
+  assert.deepEqual(sources.dbskkvAgronomy2023Recommendations, []);
   assert.equal(sources.fallback, true);
 });
