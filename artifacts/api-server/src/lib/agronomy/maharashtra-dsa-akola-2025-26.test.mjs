@@ -16,7 +16,7 @@ test("serves only the explicitly matched Akola DSA pilot", () => {
 
   const outside = buildAkolaDsa2025_26Context("Nanded, Maharashtra");
   assert.equal(outside.source.available, false);
-  assert.equal(outside.source.district, "Nanded");
+  assert.equal(outside.source.district, null);
   assert.deepEqual(outside.source.cropAreas, []);
   assert.match(outside.promptContext, /do not substitute another district/i);
 });
