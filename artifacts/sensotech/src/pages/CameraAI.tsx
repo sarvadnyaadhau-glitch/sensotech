@@ -579,9 +579,20 @@ export default function CameraAI({ farmId, farmName, lang, onBack }: CameraAIPro
           <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-300">SENSOTECH</p>
           <h1 className="truncate text-lg font-black">{copy.title}</h1>
         </div>
-        <span className="rounded-full border border-emerald-300/20 bg-emerald-300/10 px-3 py-1 text-[10px] font-semibold text-emerald-200">
+        <span className="hidden rounded-full border border-emerald-300/20 bg-emerald-300/10 px-3 py-1 text-[10px] font-semibold text-emerald-200 sm:inline-flex">
           {copy.subtitle}
         </span>
+        {mode !== "history" && (
+          <button
+            onClick={() => void openHistory()}
+            className="inline-flex h-10 items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.04] px-3 text-xs font-semibold text-white/80 transition hover:bg-white/10"
+            aria-label={copy.history}
+            title={copy.history}
+          >
+            <HistoryIcon size={16} />
+            <span className="hidden sm:inline">{copy.history}</span>
+          </button>
+        )}
       </header>
 
       <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-3 pb-6 pt-4 sm:px-5">
@@ -680,6 +691,65 @@ export default function CameraAI({ farmId, farmName, lang, onBack }: CameraAIPro
           </>
         )}
 
+        {mode === "history" && (
+          <section className="flex flex-1 flex-col gap-4">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-300">{farmName}</p>
+                <h2 className="text-xl font-black">{copy.historyTitle}</h2>
+                <p className="mt-1 text-sm text-white/50">{copy.historyHint}</p>
+              </div>
+              <span className="rounded-full border border-emerald-300/20 bg-emerald-300/10 px-3 py-1 text-xs font-bold text-emerald-100">{history.length}</span>
+            </div>
+            <button
+              onClick={() => setMode("camera")}
+              className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 text-sm font-semibold text-white/85"
+            >
+              <Camera size={17} /> {copy.backToCamera}
+            </button>
+            {historyLoading ? (
+              <div className="flex flex-1 flex-col items-center justify-center gap-3 text-sm text-white/55">
+                <Loader2 size={26} className="animate-spin text-emerald-300" />
+                {copy.analyzing}
+              </div>
+            ) : historyError ? (
+              <div className="rounded-xl border border-red-400/25 bg-red-400/10 p-4 text-sm text-red-100">{historyError}</div>
+            ) : history.length === 0 ? (
+              <div className="flex flex-1 flex-col items-center justify-center rounded-2xl border border-dashed border-white/15 bg-white/[0.025] px-6 py-12 text-center">
+                <HistoryIcon size={34} className="mb-3 text-white/35" />
+                <p className="max-w-sm text-sm leading-6 text-white/60">{copy.historyEmpty}</p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {history.map((scan) => (
+                  <button
+                    key={scan.id}
+                    onClick={() => openSavedReport(scan)}
+                    className="w-full rounded-2xl border border-white/10 bg-white/[0.035] p-4 text-left transition hover:border-emerald-300/30 hover:bg-emerald-300/[0.04]"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-bold text-white">{scan.cropType || copy.unknownCrop}</p>
+                        <p className="mt-1 text-[11px] text-white/40">
+                          {new Date(scan.generatedAt).toLocaleString(lang === "hi" ? "hi-IN" : lang === "mr" ? "mr-IN" : "en-IN")}
+                          {" · "}{scan.imageCount} {copy.selected}
+                        </p>
+                      </div>
+                      <span className="shrink-0 rounded-full border border-emerald-300/20 bg-emerald-300/10 px-2.5 py-1 text-[10px] font-bold text-emerald-100">
+                        {copy[scan.diagnosis.severity] ?? copy.uncertain}
+                      </span>
+                    </div>
+                    <p className="mt-3 line-clamp-2 text-sm leading-5 text-white/70">{scan.diagnosis.summary}</p>
+                    <span className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-emerald-200">
+                      {copy.viewReport} <span aria-hidden="true">→</span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
         {mode === "review" && (
           <section className="flex flex-1 flex-col gap-4">
             <div>
@@ -746,6 +816,15 @@ export default function CameraAI({ farmId, farmName, lang, onBack }: CameraAIPro
                 {copy.newScan}
               </button>
             </div>
+
+            {historySaved !== null && (
+              <div className={historySaved
+                ? "rounded-xl border border-emerald-300/20 bg-emerald-300/[0.06] px-4 py-3 text-xs leading-5 text-emerald-100"
+                : "rounded-xl border border-amber-300/20 bg-amber-300/[0.06] px-4 py-3 text-xs leading-5 text-amber-100"
+              }>
+                {historySaved ? copy.savedToHistory : copy.historySaveFailed}
+              </div>
+            )}
 
             <div className="rounded-2xl border border-emerald-300/20 bg-emerald-300/[0.07] p-4">
               <div className="mb-2 flex items-center justify-between gap-3">
