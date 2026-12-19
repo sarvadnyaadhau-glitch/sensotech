@@ -32,6 +32,92 @@ interface ChatMessage {
   timestamp: Date;
 }
 
+type PdkvCropReference = {
+  id: string;
+  title: string;
+  sourceLabel: string;
+  sourceUrl: string;
+  sourcePage: string;
+  sourceRecommendationNumber?: number;
+  applicability: string;
+  matchReason: string;
+};
+
+type MpkvCropReference = {
+  id: string;
+  title: string;
+  sourceLabel: string;
+  sourceUrl: string;
+  sourcePage: string;
+  sourceRecommendationNumber: number;
+  applicability: string;
+  matchReason: string;
+  verificationStatus: string;
+};
+
+type VnmkvCropReference = {
+  id: string;
+  title: string;
+  crop: string;
+  sourceLabel: string;
+  sourceUrl: string;
+  sourcePage: string;
+  approvalMeeting: string;
+  applicability: string;
+  matchReason: string;
+  verificationStatus: string;
+};
+
+type PdkvCropReferenceGroup = {
+  crop: string;
+  recommendations: PdkvCropReference[];
+};
+
+type CropsapVoiceReference = {
+  id: string;
+  advisoryDate: string;
+  crop: string;
+  pest: string;
+  incidenceStatus: string;
+  district: string;
+  taluka: string;
+  village: string;
+};
+type CropsapVoiceSource = {
+  available: boolean;
+  sourceUrl: string;
+  retrievedAt: string;
+  district?: { id: string; name: string };
+  crop?: { id: string; name: string };
+  totalAdvisories: number;
+  advisories: CropsapVoiceReference[];
+  notice: string;
+};
+
+type IpmVoiceReference = {
+  id: string;
+  title: string;
+  crop: string;
+  studyLocation: string;
+  studyPeriod: string;
+  matchType: "local-validation" | "regional-reference" | "general-guide";
+  applicability: string;
+  sourceLabel: string;
+  sourceUrl: string;
+  farmerGuidance: string;
+};
+type IpmVoiceSource = {
+  available: boolean;
+  sourceUrl: string;
+  principlesSourceUrl: string;
+  retrievedAt: string;
+  localModules: IpmVoiceReference[];
+  regionalReferences: IpmVoiceReference[];
+  generalGuides: IpmVoiceReference[];
+  promptContext: string;
+  notice: string;
+};
+
 type Phase = "idle" | "listening" | "processing" | "speaking";
 
 type CropFlowState =
@@ -469,6 +555,11 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
   // Crop planning conversation state
   const [cropFlow, setCropFlow] = useState<CropFlowState>("idle");
   const [recommendedCrops, setRecommendedCrops] = useState<string[]>([]);
+  const [pdkvReferences, setPdkvReferences] = useState<PdkvCropReferenceGroup[]>([]);
+  const [mpkvReferences, setMpkvReferences] = useState<Array<{ crop: string; recommendations: MpkvCropReference[] }>>([]);
+  const [vnmkvReferences, setVnmkvReferences] = useState<Array<{ crop: string; recommendations: VnmkvCropReference[] }>>([]);
+  const [cropsapSource, setCropsapSource] = useState<CropsapVoiceSource | null>(null);
+  const [ipmSource, setIpmSource] = useState<IpmVoiceSource | null>(null);
   const [selectedCrop, setSelectedCrop] = useState<string>("");
 
   const recognitionRef = useRef<SpeechRecognition | null>(null);
@@ -623,6 +714,8 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
 
   // ── API helpers ────────────────────────────────────────────────────
   const callRecommend = async () => {
+    setPdkvReferences([]);
+    setMpkvReferences([]);
     if (!sensor.isFresh || !sensor.hasCompleteReadings) {
       return lang === "hi"
         ? "फसल की सिफारिश के लिए ताज़ा और पूरी सेंसर रीडिंग चाहिए। पहले सेंसर जांचें।"
@@ -638,6 +731,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
         sensorData,
         language: lang,
         farmId,
+        farmLocation,
         sensorStatus: {
           status: sensor.status,
           isFresh: sensor.isFresh,
@@ -649,6 +743,15 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
     const json = await resp.json();
     if (!resp.ok) throw new Error(json.error || json.answer || ui.errAI);
     setRecommendedCrops(json.crops || []);
+    setPdkvReferences(
+      Array.isArray(json.pdkv2026References) ? (json.pdkv2026References as PdkvCropReferenceGroup[]) : [],
+    );
+    setMpkvReferences(
+      Array.isArray(json.mpkv2026References) ? (json.mpkv2026References as Array<{ crop: string; recommendations: MpkvCropReference[] }>) : [],
+    );
+    setVnmkvReferences(
+      Array.isArray(json.vnmkv2026References) ? (json.vnmkv2026References as Array<{ crop: string; recommendations: VnmkvCropReference[] }>) : [],
+    );
     return json.answer || ui.errAI;
   };
 
@@ -714,13 +817,23 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
       }),
     });
 
-    const json = await resp.json();
+    const json = await resp.json() as {
+      answer?: string;
+      dataSources?: { cropsapContext?: CropsapVoiceSource; ipmContext?: IpmVoiceSource };
+    };
+    setCropsapSource(json.dataSources?.cropsapContext?.available ? json.dataSources.cropsapContext : null);
+    setIpmSource(json.dataSources?.ipmContext?.available ? json.dataSources.ipmContext : null);
     return json.answer || ui.errAI;
   };
 
   // ── Main ask handler with crop planning flow ───────────────────────
   const askAI = async (question: string) => {
     if (!question.trim()) return;
+    setPdkvReferences([]);
+    setMpkvReferences([]);
+    setVnmkvReferences([]);
+    setCropsapSource(null);
+    setIpmSource(null);
     addMessage("user", question);
     setPhase("processing");
     setError("");
@@ -972,7 +1085,8 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
           backgroundImage: `url('https://images.unsplash.com/photo-1464226184884-fa280b87c399?w=1920&q=80')`,
           backgroundSize: "cover",
           backgroundPosition: "center",
-                  }}
+          
+        }}
       >
         <div
           className="absolute inset-0"
@@ -1028,7 +1142,8 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
         backgroundImage: `url('https://images.unsplash.com/photo-1464226184884-fa280b87c399?w=1920&q=80')`,
         backgroundSize: "cover",
         backgroundPosition: "center",
-              }}
+        
+      }}
     >
       <div
         className="absolute inset-0"
@@ -1361,6 +1476,196 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
                   </div>
                 );
               })}
+
+              {pdkvReferences.length > 0 && (
+                <div
+                  className="ml-9 rounded-2xl px-4 py-3"
+                  style={{
+                    background: "rgba(20,83,45,0.18)",
+                    border: "1px solid rgba(74,222,128,0.22)",
+                  }}
+                >
+                  <p className="text-green-300 text-xs font-bold mb-1">
+                    {lang === "hi"
+                      ? "PDKV 2025–26 ke matched research references"
+                      : lang === "mr"
+                        ? "PDKV 2025–26 मधील जुळणारे संशोधन संदर्भ"
+                        : "PDKV 2025–26 matched research references"}
+                  </p>
+                  <p className="text-white/45 text-xs leading-relaxed mb-2">
+                    {lang === "hi"
+                      ? "Ye crop-suitability ranking nahi hai. Sirf sambandhit research records hain."
+                      : lang === "mr"
+                        ? "ही पीक-योग्यता क्रमवारी नाही; हे फक्त संबंधित संशोधन संदर्भ आहेत."
+                        : "These are related research references only, not evidence that a crop is suitable to plant."}
+                  </p>
+                  {pdkvReferences.map((group) => (
+                    <div key={group.crop} className="mb-2 last:mb-0">
+                      <p className="text-white/75 text-xs font-semibold mb-1">{group.crop}</p>
+                      {group.recommendations.map((item) => (
+                        <a
+                          key={item.id}
+                          href={item.sourceUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="block text-xs text-green-300/90 underline underline-offset-2 py-1"
+                        >
+                          {item.sourceRecommendationNumber ? `#${item.sourceRecommendationNumber} · ` : ""}{item.title} · {item.sourcePage} ↗
+                        </a>
+                      ))}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {mpkvReferences.length > 0 && (
+                <div
+                  className="ml-9 rounded-2xl px-4 py-3"
+                  style={{
+                    background: "rgba(76,29,149,0.16)",
+                    border: "1px solid rgba(167,139,250,0.22)",
+                  }}
+                >
+                  <p className="text-violet-300 text-xs font-bold mb-1">
+                    {lang === "hi"
+                      ? "MPKV Rahuri 2026 ke matched research references"
+                      : lang === "mr"
+                        ? "MPKV राहुरी २०२६ मधील जुळणारे संशोधन संदर्भ"
+                        : "MPKV Rahuri 2026 matched research references"}
+                  </p>
+                  <p className="text-white/45 text-xs leading-relaxed mb-2">
+                    {lang === "hi"
+                      ? "Ye research references hain, crop suitability ya exact dose ki guarantee nahi."
+                      : lang === "mr"
+                        ? "हे संशोधन संदर्भ आहेत; पीक-योग्यता किंवा अचूक मात्रेची हमी नाही."
+                        : "Research references only; they are not a crop-suitability ranking or exact input prescription."}
+                  </p>
+                  {mpkvReferences.map((group) => (
+                    <div key={group.crop} className="mb-2 last:mb-0">
+                      <p className="text-white/75 text-xs font-semibold mb-1">{group.crop}</p>
+                      {group.recommendations.map((item) => (
+                        <a
+                          key={item.id}
+                          href={item.sourceUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title={item.applicability + " | " + item.matchReason + " | " + item.verificationStatus}
+                          className="block text-xs text-violet-300/90 underline underline-offset-2 py-1"
+                        >
+                          #{item.sourceRecommendationNumber} · {item.title} · {item.sourcePage} ↗
+                        </a>
+                      ))}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {vnmkvReferences.length > 0 && (
+                <div
+                  className="ml-9 rounded-2xl px-4 py-3"
+                  style={{
+                    background: "rgba(120,53,15,0.16)",
+                    border: "1px solid rgba(251,191,36,0.22)",
+                  }}
+                >
+                  <p className="text-amber-300 text-xs font-bold mb-1">
+                    {lang === "hi"
+                      ? "VNMKV Parbhani 2026 variety-release references"
+                      : lang === "mr"
+                        ? "VNMKV परभणी २०२६ वाण-मुक्तता संदर्भ"
+                        : "VNMKV Parbhani 2026 variety-release references"}
+                  </p>
+                  <p className="text-white/45 text-xs leading-relaxed mb-2">
+                    {lang === "hi"
+                      ? "Ye release references hain, kheti ke liye suitability ki guarantee nahi."
+                      : lang === "mr"
+                        ? "हे वाण-मुक्तता संदर्भ आहेत; लागवडीसाठी योग्यतेची हमी नाही."
+                        : "Release references only; they do not confirm crop suitability or a full cultivation package."}
+                  </p>
+                  {vnmkvReferences.map((group) => (
+                    <div key={group.crop} className="mb-2 last:mb-0">
+                      <p className="text-white/75 text-xs font-semibold mb-1">{group.crop}</p>
+                      {group.recommendations.map((item) => (
+                        <a
+                          key={item.id}
+                          href={item.sourceUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title={item.applicability + " | " + item.verificationStatus}
+                          className="block text-xs text-amber-300/90 underline underline-offset-2 py-1"
+                        >
+                          {item.title} · {item.sourcePage} ↗
+                        </a>
+                      ))}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {cropsapSource?.available && (
+                <div
+                  className="ml-9 rounded-2xl px-4 py-3"
+                  style={{
+                    background: "rgba(146,64,14,0.14)",
+                    border: "1px solid rgba(251,191,36,0.22)",
+                  }}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-amber-300 text-xs font-bold">CROPSAP public pest-surveillance reference</p>
+                    <a href={cropsapSource.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-amber-200 text-xs underline">Official register ↗</a>
+                  </div>
+                  <p className="mt-1 text-white/45 text-[11px]">
+                    {cropsapSource.district?.name}{cropsapSource.crop ? " · " + cropsapSource.crop.name : ""} · {cropsapSource.totalAdvisories} matching source records
+                  </p>
+                  <div className="mt-2 space-y-2">
+                    {cropsapSource.advisories.slice(0, 4).map((item) => (
+                      <div key={item.id} className="rounded-lg border border-white/10 bg-black/20 p-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p className="text-white/85 text-xs font-semibold">{item.crop} · {item.pest}</p>
+                          <span className="text-amber-200 text-[10px]">{item.incidenceStatus}</span>
+                        </div>
+                        <p className="text-white/45 text-[10px] mt-1">{item.advisoryDate} · {item.taluka} · {item.village}</p>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="text-amber-100/70 text-[10px] leading-relaxed mt-2">{cropsapSource.notice}</p>
+                </div>
+              )}
+
+              {ipmSource?.available && (
+                <div
+                  className="ml-9 rounded-2xl px-4 py-3"
+                  style={{
+                    background: "rgba(6,78,59,0.16)",
+                    border: "1px solid rgba(52,211,153,0.22)",
+                  }}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-emerald-300 text-xs font-bold">ICAR-NRIIPM integrated pest management</p>
+                    <div className="flex gap-3 text-xs">
+                      <a href={ipmSource.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-emerald-200 underline">IPM modules ↗</a>
+                      <a href={ipmSource.principlesSourceUrl} target="_blank" rel="noopener noreferrer" className="text-emerald-200 underline">Principles ↗</a>
+                    </div>
+                  </div>
+                  <div className="mt-2 space-y-2">
+                    {[...ipmSource.localModules, ...ipmSource.generalGuides].map((item) => (
+                      <div key={item.id} className="rounded-lg border border-white/10 bg-black/20 p-2">
+                        <p className="text-white/85 text-xs font-semibold">{item.title}</p>
+                        <p className="text-white/45 text-[10px] mt-1">{item.studyLocation} · {item.studyPeriod}</p>
+                        <a href={item.sourceUrl} target="_blank" rel="noopener noreferrer" className="block text-xs text-emerald-200 underline py-1">Open official source ↗</a>
+                      </div>
+                    ))}
+                    {ipmSource.regionalReferences.map((item) => (
+                      <div key={item.id} className="rounded-lg border border-amber-700/20 bg-amber-950/10 p-2">
+                        <p className="text-white/85 text-xs font-semibold">{item.title} · <span className="text-amber-200 font-normal">Regional research only</span></p>
+                        <p className="text-white/45 text-[10px] mt-1">{item.studyLocation} · {item.studyPeriod}</p>
+                        <a href={item.sourceUrl} target="_blank" rel="noopener noreferrer" className="block text-xs text-amber-200 underline py-1">Open official source ↗</a>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="text-amber-100/70 text-[10px] leading-relaxed mt-2">{ipmSource.notice}</p>
+                </div>
+              )}
 
               {/* Typing dots */}
               {phase === "processing" && (

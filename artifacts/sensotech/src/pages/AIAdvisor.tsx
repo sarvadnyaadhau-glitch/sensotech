@@ -21,6 +21,122 @@ const QUICK_QUESTIONS: Record<Language, string[]> = {
   mr: ["आता पाणी द्यावे का?", "मातीचे रीडिंग समजावून सांगा", "पिकात काय तपासावे?"],
 };
 
+type PdkvAdvisorySource = {
+  id: string;
+  title: string;
+  applicability: string;
+  matchReason: string;
+  sourceLabel: string;
+  sourceUrl: string;
+  approvalStatus: string;
+  publicationYear: number | null;
+};
+
+type PdkvAgresco2026Source = {
+  id: string;
+  title: string;
+  kind: "variety" | "crop-practice" | "nutrient-management" | "cropping-system" | "post-harvest" | "livestock" | "value-addition" | "farm-machinery" | "agri-enterprise" | "research-evidence";
+  applicability: string;
+  matchReason: string;
+  sourceLabel: string;
+  sourceUrl: string;
+  approvalYear: 2026;
+  researchSeason: "2025-26";
+  sourcePage: string;
+  sourceRecommendationNumber?: number;
+  verificationStatus: string;
+};
+
+type Mpkv2026Source = {
+  id: string;
+  title: string;
+  kind: "crop-practice" | "nutrient-management" | "cropping-system" | "crop-protection" | "horticulture" | "post-harvest" | "water-management" | "digital-agriculture" | "farm-machinery" | "livestock" | "market-intelligence" | "value-addition" | "agri-enterprise" | "research-evidence" | "extension";
+  applicability: string;
+  matchReason: string;
+  sourceLabel: string;
+  sourceUrl: string;
+  releaseYear: 2026;
+  sourceRecommendationNumber: number;
+  sourcePage: string;
+  verificationStatus: string;
+};
+
+type Vnmkv2026Source = {
+  id: string;
+  title: string;
+  crop: string;
+  kind: "variety-release-reference";
+  approvalMeeting: "54th Joint AGRESCO 2026";
+  approvalYear: 2026;
+  sourceLabel: string;
+  sourceUrl: string;
+  sourcePage: string;
+  applicability: string;
+  matchReason: string;
+  verificationStatus: string;
+};
+
+type PocraDistrictOption = { dtncode: number; dtname: string; is_pocra: number };
+type PocraTalukaOption = { thncode: number; thname: string; dtncode: number };
+type PocraVillageOption = { vincode: number; vlname: string; thncode: number; dtncode: number };
+type PocraSoilSource = {
+  available: boolean;
+  district?: { code: number; name: string };
+  taluka?: { code: number; name: string };
+  village?: { code: number; name: string };
+  parameters: Array<{ id: number; parameter: string; min: number; max: number; unit: string }>;
+  sourceUrl: string;
+  dataDate: null;
+  notice: string;
+};
+
+type CropsapPublicAdvisory = {
+  id: string;
+  advisoryDate: string;
+  crop: string;
+  pest: string;
+  incidenceStatus: string;
+  district: string;
+  taluka: string;
+  village: string;
+};
+type CropsapSource = {
+  available: boolean;
+  sourceUrl: string;
+  retrievedAt: string;
+  district?: { id: string; name: string };
+  crop?: { id: string; name: string };
+  totalAdvisories: number;
+  advisories: CropsapPublicAdvisory[];
+  promptContext: string;
+  notice: string;
+  staleRecordsExcluded: number;
+};
+
+type IpmSourceReference = {
+  id: string;
+  title: string;
+  crop: string;
+  studyLocation: string;
+  studyPeriod: string;
+  matchType: "local-validation" | "regional-reference" | "general-guide";
+  applicability: string;
+  sourceLabel: string;
+  sourceUrl: string;
+  farmerGuidance: string;
+};
+type IpmSource = {
+  available: boolean;
+  sourceUrl: string;
+  principlesSourceUrl: string;
+  retrievedAt: string;
+  localModules: IpmSourceReference[];
+  regionalReferences: IpmSourceReference[];
+  generalGuides: IpmSourceReference[];
+  promptContext: string;
+  notice: string;
+};
+
 type RecommendationCard = {
   status: "ready" | "check" | "hold";
   title: string;
@@ -47,6 +163,18 @@ export default function AIAdvisor({
   const [cropStage, setCropStage] = useState("not-sure");
   const [soilType, setSoilType] = useState("");
   const [irrigationMethod, setIrrigationMethod] = useState("not-sure");
+  const [cropSequence, setCropSequence] = useState("");
+  const [cropSeason, setCropSeason] = useState("not-specified");
+  const [productionSystem, setProductionSystem] = useState("not-specified");
+  const [cropPurpose, setCropPurpose] = useState("");
+  const [pocraDistricts, setPocraDistricts] = useState<PocraDistrictOption[]>([]);
+  const [pocraTalukas, setPocraTalukas] = useState<PocraTalukaOption[]>([]);
+  const [pocraVillages, setPocraVillages] = useState<PocraVillageOption[]>([]);
+  const [pocraDistrictCode, setPocraDistrictCode] = useState("");
+  const [pocraTalukaCode, setPocraTalukaCode] = useState("");
+  const [pocraVillageCode, setPocraVillageCode] = useState("");
+  const [pocraLoading, setPocraLoading] = useState(false);
+  const [pocraOptionsError, setPocraOptionsError] = useState("");
   const [actionPlan, setActionPlan] = useState<{
     summary: string;
     recommendations: {
@@ -59,9 +187,12 @@ export default function AIAdvisor({
   } | null>(null);
   const [planning, setPlanning] = useState(false);
   const [planError, setPlanError] = useState("");
-  const [planSources, setPlanSources] = useState<{ sensorFresh: boolean; weatherAvailable: boolean; satelliteAvailable: boolean } | null>(null);
+  const [planSources, setPlanSources] = useState<{ sensorFresh: boolean; weatherAvailable: boolean; satelliteAvailable: boolean; pdkvAdvisories?: PdkvAdvisorySource[]; pdkv2026Recommendations?: PdkvAgresco2026Source[]; mpkv2026Recommendations?: Mpkv2026Source[]; vnmkv2026VarietyReferences?: Vnmkv2026Source[]; pocraSoilContext?: PocraSoilSource; cropsapContext?: CropsapSource; ipmContext?: IpmSource } | null>(null);
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState("");
+  const [answerPocraSource, setAnswerPocraSource] = useState<PocraSoilSource | null>(null);
+  const [answerCropsapSource, setAnswerCropsapSource] = useState<CropsapSource | null>(null);
+  const [answerIpmSource, setAnswerIpmSource] = useState<IpmSource | null>(null);
   const [error, setError] = useState("");
   const [asking, setAsking] = useState(false);
   const autoPlanKey = useRef("");
@@ -78,6 +209,21 @@ export default function AIAdvisor({
     loading: lang === "hi" ? "सेंसर जांच रहे हैं…" : lang === "mr" ? "सेन्सर तपासत आहोत…" : "Checking sensor…",
   }[sensor.status];
 
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        const response = await apiFetch("/api/farm-ai/pocra/districts");
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(payload.error || "PoCRA district list unavailable");
+        if (active) setPocraDistricts(Array.isArray(payload.districts) ? payload.districts : []);
+      } catch {
+        if (active) setPocraOptionsError("PoCRA village selector is temporarily unavailable.");
+      }
+    })();
+    return () => { active = false; };
+  }, []);
+
   const askAdvisor = async (value = question) => {
     const cleanQuestion = value.trim();
     if (!cleanQuestion || asking) return;
@@ -85,6 +231,9 @@ export default function AIAdvisor({
     setAsking(true);
     setError("");
     setAnswer("");
+    setAnswerPocraSource(null);
+    setAnswerCropsapSource(null);
+    setAnswerIpmSource(null);
     setQuestion(cleanQuestion);
 
     try {
@@ -100,7 +249,14 @@ export default function AIAdvisor({
           cropStage,
           soilType,
           irrigationMethod,
+          cropSequence,
+          cropSeason,
+          productionSystem,
+          cropPurpose,
           farmLocation,
+          pocraLocation: pocraDistrictCode && pocraTalukaCode && pocraVillageCode
+            ? { districtCode: pocraDistrictCode, talukaCode: pocraTalukaCode, villageCode: pocraVillageCode }
+            : null,
           sensorData: sensor.data,
           sensorStatus: {
             status: sensor.status,
@@ -114,12 +270,16 @@ export default function AIAdvisor({
       const payload = (await response.json().catch(() => ({}))) as {
         answer?: string;
         error?: string;
+        dataSources?: { pocraSoilContext?: PocraSoilSource; cropsapContext?: CropsapSource; ipmContext?: IpmSource };
       };
 
       if (!response.ok || !payload.answer) {
         throw new Error(payload.error || "SENSOTECH AI could not answer right now.");
       }
       setAnswer(payload.answer);
+      setAnswerPocraSource(payload.dataSources?.pocraSoilContext?.available ? payload.dataSources.pocraSoilContext : null);
+      setAnswerCropsapSource(payload.dataSources?.cropsapContext?.available ? payload.dataSources.cropsapContext : null);
+      setAnswerIpmSource(payload.dataSources?.ipmContext?.available ? payload.dataSources.ipmContext : null);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "AI service is temporarily unavailable.");
     } finally {
@@ -145,7 +305,14 @@ export default function AIAdvisor({
           cropStage,
           soilType,
           irrigationMethod,
+          cropSequence,
+          cropSeason,
+          productionSystem,
+          cropPurpose,
           farmLocation,
+          pocraLocation: pocraDistrictCode && pocraTalukaCode && pocraVillageCode
+            ? { districtCode: pocraDistrictCode, talukaCode: pocraTalukaCode, villageCode: pocraVillageCode }
+            : null,
           sensorData: sensor.data,
           sensorStatus: {
             status: sensor.status,
@@ -166,7 +333,7 @@ export default function AIAdvisor({
     } finally {
       setPlanning(false);
     }
-  }, [planning, farmId, currentFarmName, lang, cropTypeInput, cropStage, soilType, irrigationMethod, farmLocation, sensor.data, sensor.status, sensor.isFresh, sensor.isDemoFallback, sensor.lastUpdatedAt]);
+  }, [planning, farmId, currentFarmName, lang, cropTypeInput, cropStage, soilType, irrigationMethod, cropSequence, cropSeason, productionSystem, cropPurpose, farmLocation, pocraDistrictCode, pocraTalukaCode, pocraVillageCode, sensor.data, sensor.status, sensor.isFresh, sensor.isDemoFallback, sensor.lastUpdatedAt]);
 
   useEffect(() => {
     if (sensor.loading) return;
@@ -411,6 +578,64 @@ export default function AIAdvisor({
           {asking && <p className="mt-4 text-sm text-green-200/70">{lang === "hi" ? "AI जवाब तैयार कर रहा है…" : lang === "mr" ? "AI उत्तर तयार करत आहे…" : "SENSOTECH AI is preparing an answer…"}</p>}
           {error && <p role="alert" className="mt-4 rounded-xl border border-red-500/30 bg-red-950/30 p-3 text-sm text-red-200">{error}</p>}
           {answer && <div className="mt-4 rounded-xl border border-green-700/40 bg-green-900/20 p-4"><p className="mb-2 text-xs font-bold uppercase tracking-wide text-green-300">SENSOTECH AI</p><p className="whitespace-pre-wrap text-sm leading-7 text-white/90">{answer}</p></div>}
+          {answerPocraSource && (
+            <div className="mt-2 rounded-xl border border-cyan-700/30 bg-cyan-950/15 p-3">
+              <p className="text-[10px] font-bold uppercase tracking-wide text-cyan-100">PoCRA / NBSS village reference used</p>
+              <p className="mt-1 text-xs text-white/65">{answerPocraSource.village?.name}, {answerPocraSource.taluka?.name}, {answerPocraSource.district?.name}</p>
+              <a href={answerPocraSource.sourceUrl} target="_blank" rel="noreferrer" className="mt-1 inline-flex text-[10px] text-cyan-200 underline">Open official source</a>
+              <p className="mt-1 text-[10px] text-amber-100/75">{answerPocraSource.notice}</p>
+            </div>
+          )}
+          {answerCropsapSource && (
+            <div className="mt-2 rounded-xl border border-amber-700/30 bg-amber-950/15 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[10px] font-bold uppercase tracking-wide text-amber-100">CROPSAP surveillance used</p>
+                <a href={answerCropsapSource.sourceUrl} target="_blank" rel="noreferrer" className="text-[10px] text-amber-200 underline">Official register</a>
+              </div>
+              <p className="mt-1 text-[11px] text-white/55">{answerCropsapSource.district?.name}{answerCropsapSource.crop ? " · " + answerCropsapSource.crop.name : ""} · {answerCropsapSource.totalAdvisories} matching records in source register</p>
+              <div className="mt-2 space-y-2">
+                {answerCropsapSource.advisories.slice(0, 4).map((item) => (
+                  <div key={item.id} className="rounded-lg border border-white/10 bg-black/20 p-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-xs font-semibold text-white">{item.crop} · {item.pest}</p>
+                      <span className="text-[10px] text-amber-100">{item.incidenceStatus}</span>
+                    </div>
+                    <p className="mt-1 text-[10px] text-white/55">{item.advisoryDate} · {item.taluka} · {item.village}</p>
+                  </div>
+                ))}
+              </div>
+              <p className="mt-2 text-[10px] leading-4 text-amber-100/75">{answerCropsapSource.notice}</p>
+            </div>
+          )}
+          {answerIpmSource?.available && (
+            <div className="mt-2 rounded-xl border border-emerald-700/30 bg-emerald-950/15 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[10px] font-bold uppercase tracking-wide text-emerald-100">ICAR-NRIIPM IPM references</p>
+                <div className="flex gap-3 text-[10px]">
+                  <a href={answerIpmSource.sourceUrl} target="_blank" rel="noreferrer" className="text-emerald-200 underline">Official modules</a>
+                  <a href={answerIpmSource.principlesSourceUrl} target="_blank" rel="noreferrer" className="text-emerald-200 underline">IPM principles</a>
+                </div>
+              </div>
+              <div className="mt-2 space-y-2">
+                {[...answerIpmSource.localModules, ...answerIpmSource.generalGuides].map((item) => (
+                  <div key={item.id} className="rounded-lg border border-white/10 bg-black/20 p-2">
+                    <p className="text-xs font-semibold text-white">{item.title}</p>
+                    <p className="mt-1 text-[10px] text-white/55">{item.studyLocation} · {item.studyPeriod}</p>
+                    <a href={item.sourceUrl} target="_blank" rel="noreferrer" className="mt-1 inline-flex text-[10px] text-emerald-200 underline">Open source</a>
+                  </div>
+                ))}
+                {answerIpmSource.regionalReferences.map((item) => (
+                  <div key={item.id} className="rounded-lg border border-amber-700/20 bg-amber-950/10 p-2">
+                    <p className="text-xs font-semibold text-white">{item.title} <span className="font-normal text-amber-200">· Regional research only</span></p>
+                    <p className="mt-1 text-[10px] text-white/55">{item.studyLocation} · {item.studyPeriod}</p>
+                    <a href={item.sourceUrl} target="_blank" rel="noreferrer" className="mt-1 inline-flex text-[10px] text-amber-200 underline">Open source</a>
+                  </div>
+                ))}
+              </div>
+              <p className="mt-2 text-[10px] leading-4 text-amber-100/75">{answerIpmSource.notice}</p>
+            </div>
+          )}
+
         </section>
 
         <section className="rounded-2xl border border-green-800/50 bg-[#09170c] p-4">
@@ -443,6 +668,73 @@ export default function AIAdvisor({
               <p className="text-xs text-white/45">{lang === "hi" ? "मौसम का स्थान" : lang === "mr" ? "हवामानाचे ठिकाण" : "Weather location"}</p>
               <p className="mt-1 text-sm font-semibold text-white">📍 Akola, Maharashtra</p>
             </div>
+            <div className="rounded-xl border border-cyan-700/30 bg-cyan-950/15 p-3 sm:col-span-2">
+              <p className="text-xs font-semibold text-cyan-100">PoCRA / NBSS village soil reference (optional)</p>
+              <p className="mt-1 text-[11px] leading-5 text-white/50">Choose the exact village to load its published soil-property ranges. These are village-wide references, not your farm's test report.</p>
+              <div className="mt-3 grid gap-2 sm:grid-cols-3">
+                <label className="text-xs text-white/65">
+                  District
+                  <select value={pocraDistrictCode} onChange={async (event) => {
+                    const code = event.target.value;
+                    setPocraDistrictCode(code);
+                    setPocraTalukaCode("");
+                    setPocraVillageCode("");
+                    setPocraTalukas([]);
+                    setPocraVillages([]);
+                    setPocraOptionsError("");
+                    if (!code) return;
+                    setPocraLoading(true);
+                    try {
+                      const response = await apiFetch(`/api/farm-ai/pocra/districts/${code}/talukas`);
+                      const payload = await response.json().catch(() => ({}));
+                      if (!response.ok) throw new Error(payload.error || "Taluka list unavailable");
+                      setPocraTalukas(Array.isArray(payload.talukas) ? payload.talukas : []);
+                    } catch {
+                      setPocraOptionsError("Could not load talukas. Please retry.");
+                    } finally {
+                      setPocraLoading(false);
+                    }
+                  }} className="mt-1 w-full rounded-xl border border-white/15 bg-[#102014] px-3 py-2.5 text-sm text-white outline-none focus:border-cyan-500">
+                    <option value="">Select district</option>
+                    {pocraDistricts.map((item) => <option key={item.dtncode} value={item.dtncode}>{item.dtname}{item.is_pocra ? " · PoCRA" : ""}</option>)}
+                  </select>
+                </label>
+                <label className="text-xs text-white/65">
+                  Taluka
+                  <select value={pocraTalukaCode} disabled={!pocraDistrictCode || pocraLoading} onChange={async (event) => {
+                    const code = event.target.value;
+                    setPocraTalukaCode(code);
+                    setPocraVillageCode("");
+                    setPocraVillages([]);
+                    setPocraOptionsError("");
+                    if (!code) return;
+                    setPocraLoading(true);
+                    try {
+                      const response = await apiFetch(`/api/farm-ai/pocra/talukas/${code}/villages`);
+                      const payload = await response.json().catch(() => ({}));
+                      if (!response.ok) throw new Error(payload.error || "Village list unavailable");
+                      setPocraVillages(Array.isArray(payload.villages) ? payload.villages : []);
+                    } catch {
+                      setPocraOptionsError("Could not load villages. Please retry.");
+                    } finally {
+                      setPocraLoading(false);
+                    }
+                  }} className="mt-1 w-full rounded-xl border border-white/15 bg-[#102014] px-3 py-2.5 text-sm text-white outline-none focus:border-cyan-500 disabled:opacity-40">
+                    <option value="">Select taluka</option>
+                    {pocraTalukas.map((item) => <option key={item.thncode} value={item.thncode}>{item.thname}</option>)}
+                  </select>
+                </label>
+                <label className="text-xs text-white/65">
+                  Village
+                  <select value={pocraVillageCode} disabled={!pocraTalukaCode || pocraLoading} onChange={(event) => setPocraVillageCode(event.target.value)} className="mt-1 w-full rounded-xl border border-white/15 bg-[#102014] px-3 py-2.5 text-sm text-white outline-none focus:border-cyan-500 disabled:opacity-40">
+                    <option value="">Select village</option>
+                    {pocraVillages.map((item) => <option key={item.vincode} value={item.vincode}>{item.vlname}</option>)}
+                  </select>
+                </label>
+              </div>
+              {pocraLoading && <p className="mt-2 text-[11px] text-cyan-100/70">Loading PoCRA locations…</p>}
+              {pocraOptionsError && <p role="status" className="mt-2 text-[11px] text-amber-200">{pocraOptionsError}</p>}
+            </div>
             <label className="text-xs text-white/65">
               {lang === "hi" ? "मिट्टी का प्रकार (पता हो तो)" : lang === "mr" ? "मातीचा प्रकार (माहित असल्यास)" : "Soil type (optional)"}
               <input value={soilType} onChange={(event) => setSoilType(event.target.value)} placeholder="e.g. Black cotton soil" maxLength={80} className="mt-1 w-full rounded-xl border border-white/15 bg-black/30 px-3 py-2.5 text-sm text-white outline-none focus:border-green-500" />
@@ -456,6 +748,32 @@ export default function AIAdvisor({
                 <option value="flood">Flood / furrow</option>
                 <option value="rainfed">Rain-fed</option>
               </select>
+            </label>
+            <label className="text-xs text-white/65">
+              {lang === "hi" ? "फसल का मौसम" : lang === "mr" ? "पिकाचा हंगाम" : "Cropping season"}
+              <select value={cropSeason} onChange={(event) => setCropSeason(event.target.value)} className="mt-1 w-full rounded-xl border border-white/15 bg-[#102014] px-3 py-2.5 text-sm text-white outline-none focus:border-green-500">
+                <option value="not-specified">Not specified</option>
+                <option value="kharif">Kharif / खरीप</option>
+                <option value="rabi">Rabi / रब्बी</option>
+                <option value="summer">Summer / उन्हाळी</option>
+                <option value="perennial">Perennial / बहुवर्षीय</option>
+              </select>
+            </label>
+            <label className="text-xs text-white/65">
+              {lang === "hi" ? "खेती की पद्धति" : lang === "mr" ? "शेती पद्धत" : "Production system"}
+              <select value={productionSystem} onChange={(event) => setProductionSystem(event.target.value)} className="mt-1 w-full rounded-xl border border-white/15 bg-[#102014] px-3 py-2.5 text-sm text-white outline-none focus:border-green-500">
+                <option value="not-specified">Not specified</option>
+                <option value="conventional">Conventional</option>
+                <option value="organic">Organic / सेंद्रिय</option>
+              </select>
+            </label>
+            <label className="text-xs text-white/65">
+              {lang === "hi" ? "उत्पादन का उद्देश्य (वैकल्पिक)" : lang === "mr" ? "उत्पादनाचा उद्देश (पर्यायी)" : "Crop purpose (optional)"}
+              <input value={cropPurpose} onChange={(event) => setCropPurpose(event.target.value)} placeholder="e.g. Seed production" maxLength={80} className="mt-1 w-full rounded-xl border border-white/15 bg-black/30 px-3 py-2.5 text-sm text-white outline-none focus:border-green-500" />
+            </label>
+            <label className="text-xs text-white/65">
+              {lang === "hi" ? "फसल चक्र (यदि पता हो)" : lang === "mr" ? "पीक फेरपालट (माहित असल्यास)" : "Crop sequence (optional)"}
+              <input value={cropSequence} onChange={(event) => setCropSequence(event.target.value)} placeholder="e.g. Soybean-Wheat" maxLength={160} className="mt-1 w-full rounded-xl border border-white/15 bg-black/30 px-3 py-2.5 text-sm text-white outline-none focus:border-green-500" />
             </label>
           </div>
 
@@ -471,6 +789,124 @@ export default function AIAdvisor({
                 <span className="rounded-full border border-white/10 px-2.5 py-1">Weather: {planSources.weatherAvailable ? "available" : "unavailable"}</span>
                 <span className="rounded-full border border-white/10 px-2.5 py-1">Satellite: {planSources.satelliteAvailable ? "saved analysis used" : "not available"}</span>
               </div>}
+              {planSources?.cropsapContext?.available && (
+                <div className="rounded-xl border border-amber-700/30 bg-amber-950/15 p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs font-semibold text-amber-100">CROPSAP pest surveillance</p>
+                    <a href={planSources.cropsapContext.sourceUrl} target="_blank" rel="noreferrer" className="text-[10px] text-amber-200 underline">Official register</a>
+                  </div>
+                  <p className="mt-1 text-[11px] text-white/55">{planSources.cropsapContext.district?.name}{planSources.cropsapContext.crop ? " · " + planSources.cropsapContext.crop.name : ""} · {planSources.cropsapContext.totalAdvisories} matching records</p>
+                  <div className="mt-2 space-y-2">
+                    {planSources.cropsapContext.advisories.slice(0, 4).map((item) => (
+                      <div key={item.id} className="rounded-lg border border-white/10 bg-black/20 p-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p className="text-xs font-semibold text-white">{item.crop} · {item.pest}</p>
+                          <span className="text-[10px] text-amber-100">{item.incidenceStatus}</span>
+                        </div>
+                        <p className="mt-1 text-[10px] text-white/55">{item.advisoryDate} · {item.taluka} · {item.village}</p>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="mt-2 text-[10px] leading-4 text-amber-100/75">{planSources.cropsapContext.notice}</p>
+                </div>
+              )}
+              {planSources?.ipmContext?.available && (
+                <div className="rounded-xl border border-emerald-700/30 bg-emerald-950/15 p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs font-semibold text-emerald-100">ICAR-NRIIPM integrated pest management</p>
+                    <div className="flex gap-3 text-[10px]">
+                      <a href={planSources.ipmContext.sourceUrl} target="_blank" rel="noreferrer" className="text-emerald-200 underline">IPM modules</a>
+                      <a href={planSources.ipmContext.principlesSourceUrl} target="_blank" rel="noreferrer" className="text-emerald-200 underline">IPM principles</a>
+                    </div>
+                  </div>
+                  <div className="mt-2 space-y-2">
+                    {[...planSources.ipmContext.localModules, ...planSources.ipmContext.generalGuides].map((item) => (
+                      <div key={item.id} className="rounded-lg border border-white/10 bg-black/20 p-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p className="text-xs font-semibold text-white">{item.title}</p>
+                          <span className="text-[10px] text-emerald-200">{item.matchType === "local-validation" ? "Local field validation" : "General crop guide"}</span>
+                        </div>
+                        <p className="mt-1 text-[10px] text-white/55">{item.studyLocation} · {item.studyPeriod}</p>
+                        <a href={item.sourceUrl} target="_blank" rel="noreferrer" className="mt-1 inline-flex text-[10px] text-emerald-200 underline">Open source</a>
+                      </div>
+                    ))}
+                    {planSources.ipmContext.regionalReferences.map((item) => (
+                      <div key={item.id} className="rounded-lg border border-amber-700/20 bg-amber-950/10 p-2">
+                        <p className="text-xs font-semibold text-white">{item.title} <span className="font-normal text-amber-200">· Regional research only</span></p>
+                        <p className="mt-1 text-[10px] text-white/55">{item.studyLocation} · {item.studyPeriod}</p>
+                        <a href={item.sourceUrl} target="_blank" rel="noreferrer" className="mt-1 inline-flex text-[10px] text-amber-200 underline">Open source</a>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="mt-2 text-[10px] leading-4 text-amber-100/75">{planSources.ipmContext.notice}</p>
+                </div>
+              )}
+              {planSources?.pocraSoilContext?.available && (
+                <div className="rounded-xl border border-cyan-700/30 bg-cyan-950/15 p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs font-semibold text-cyan-100">PoCRA / NBSS village soil reference</p>
+                    <a href={planSources.pocraSoilContext.sourceUrl} target="_blank" rel="noreferrer" className="text-[10px] text-cyan-200 underline">Official source</a>
+                  </div>
+                  <p className="mt-1 text-[11px] text-white/55">{planSources.pocraSoilContext.village?.name}, {planSources.pocraSoilContext.taluka?.name}, {planSources.pocraSoilContext.district?.name}</p>
+                  <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                    {planSources.pocraSoilContext.parameters.map((item) => (
+                      <div key={item.id} className="rounded-lg border border-white/10 bg-black/20 p-2">
+                        <p className="text-[10px] text-white/55">{item.parameter}</p>
+                        <p className="mt-1 text-xs font-semibold text-white">{item.min}–{item.max} <span className="font-normal text-white/50">{item.unit}</span></p>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="mt-2 text-[10px] leading-4 text-amber-100/80">{planSources.pocraSoilContext.notice}</p>
+                </div>
+              )}
+              {planSources?.pdkvAdvisories?.map((source) => (
+                <a
+                  key={source.id}
+                  href={source.sourceUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  title={source.applicability}
+                  className="inline-flex rounded-full border border-green-700/40 bg-green-900/20 px-2.5 py-1 text-[10px] text-green-200 hover:bg-green-800/40"
+                >
+                  PDKV Soil Science · {source.title}
+                </a>
+              ))}
+              {planSources?.pdkv2026Recommendations?.map((source) => (
+                <a
+                  key={source.id}
+                  href={source.sourceUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  title={source.applicability + " | " + source.matchReason + " | " + source.sourcePage}
+                  className="inline-flex rounded-full border border-cyan-700/40 bg-cyan-900/20 px-2.5 py-1 text-[10px] text-cyan-100 hover:bg-cyan-800/40"
+                >
+                  PDKV AGRESCO 2026 · {source.sourceRecommendationNumber ? `#${source.sourceRecommendationNumber} · ` : ""}{source.title}
+                </a>
+              ))}
+              {planSources?.mpkv2026Recommendations?.map((source) => (
+                <a
+                  key={source.id}
+                  href={source.sourceUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  title={source.applicability + " | " + source.matchReason + " | " + source.sourcePage + " | " + source.verificationStatus}
+                  className="inline-flex rounded-full border border-violet-700/40 bg-violet-900/20 px-2.5 py-1 text-[10px] text-violet-100 hover:bg-violet-800/40"
+                >
+                  MPKV Rahuri 2026 · #{source.sourceRecommendationNumber} · {source.title}
+                </a>
+              ))}
+              {planSources?.vnmkv2026VarietyReferences?.map((source) => (
+                <a
+                  key={source.id}
+                  href={source.sourceUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  title={source.applicability + " | " + source.verificationStatus}
+                  className="inline-flex rounded-full border border-amber-700/40 bg-amber-900/20 px-2.5 py-1 text-[10px] text-amber-100 hover:bg-amber-800/40"
+                >
+                  VNMKV Parbhani 2026 · {source.title}
+                </a>
+              ))}
               {actionPlan.actions.map((item, index) => (
                 <div key={index} className="rounded-xl border border-white/10 bg-black/25 p-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">

@@ -2,8 +2,87 @@ import { clerkClient, getAuth } from "@clerk/express";
 import { Router } from "express";
 import { ai, isAIConfigured } from "@workspace/integrations-gemini-ai";
 import { fetchOpenMeteoForecastForLocation, formatOpenMeteoFarmContext } from "../lib/open-meteo";
+import { buildPdkvAdvisoryContext } from "../lib/agronomy/pdkv-akola";
+import { buildPdkvAgresco2026Context } from "../lib/agronomy/pdkv-agresco-2026";
+import { buildMpkv2026Context } from "../lib/agronomy/mpkv-rahuri-2026";
+import { buildVnmkv2026Context } from "../lib/agronomy/vnmkv-parbhani-2026";
+import { buildPocraVillageSoilContext, fetchPocraDistricts, fetchPocraTalukas, fetchPocraVillages, type PocraVillageSelection } from "../lib/agronomy/pocra-soil-context";
+import { buildCropsapContext, fetchCropsapFilterOptions } from "../lib/agronomy/cropsap-public-advisories";
+import { buildIpmContext } from "../lib/agronomy/icar-nriipm-ipm";
 
 const router = Router();
+
+router.get("/cropsap/filters", async (req, res) => {
+  if (!getAuth(req).userId) {
+    res.status(401).json({ error: "Authentication required." });
+    return;
+  }
+  try {
+    res.json(await fetchCropsapFilterOptions());
+  } catch {
+    res.status(502).json({ error: "CROPSAP public filter list is temporarily unavailable." });
+  }
+});
+
+router.get("/cropsap/advisories", async (req, res) => {
+  if (!getAuth(req).userId) {
+    res.status(401).json({ error: "Authentication required." });
+    return;
+  }
+  const districtId = cleanText(req.query.districtId, 8);
+  if (!districtId) {
+    res.status(400).json({ error: "Select a district to load CROPSAP advisories." });
+    return;
+  }
+  try {
+    const context = await buildCropsapContext({
+      districtId,
+      cropId: cleanText(req.query.cropId, 8) || null,
+      talukaId: cleanText(req.query.talukaId, 8) || null,
+      villageId: cleanText(req.query.villageId, 8) || null,
+      page: Number(req.query.page) || 1,
+    });
+    res.json(context);
+  } catch {
+    res.status(502).json({ error: "CROPSAP public advisories are temporarily unavailable." });
+  }
+});
+
+router.get("/pocra/districts", async (req, res) => {
+  if (!getAuth(req).userId) {
+    res.status(401).json({ error: "Authentication required." });
+    return;
+  }
+  try {
+    res.json({ districts: await fetchPocraDistricts() });
+  } catch {
+    res.status(502).json({ error: "PoCRA district list is temporarily unavailable." });
+  }
+});
+
+router.get("/pocra/districts/:districtCode/talukas", async (req, res) => {
+  if (!getAuth(req).userId) {
+    res.status(401).json({ error: "Authentication required." });
+    return;
+  }
+  try {
+    res.json({ talukas: await fetchPocraTalukas(req.params.districtCode) });
+  } catch {
+    res.status(502).json({ error: "PoCRA taluka list is temporarily unavailable." });
+  }
+});
+
+router.get("/pocra/talukas/:talukaCode/villages", async (req, res) => {
+  if (!getAuth(req).userId) {
+    res.status(401).json({ error: "Authentication required." });
+    return;
+  }
+  try {
+    res.json({ villages: await fetchPocraVillages(req.params.talukaCode) });
+  } catch {
+    res.status(502).json({ error: "PoCRA village list is temporarily unavailable." });
+  }
+});
 const SATELLITE_CONTEXT_KEY = "sensotechSatelliteAdvisorContextV1";
 const MAX_CONTEXT_AGE_DAYS = 30;
 const OWNER_EMAILS = new Set([
@@ -252,6 +331,10 @@ async function getWeatherContext(location: string): Promise<{ summary: string; a
   }
 }
 
+function validOptionalId(value: string): string | null {
+  return /^[0-9]{1,8}$/.test(value) ? value : null;
+}
+
 function buildFarmContext(input: Record<string, unknown>) {
   const requestedSensorData =
     input.sensorData && typeof input.sensorData === "object" && !Array.isArray(input.sensorData)
@@ -279,7 +362,20 @@ function buildFarmContext(input: Record<string, unknown>) {
     cropStage: cleanText(input.cropStage, 80) || "not supplied",
     soilType: cleanText(input.soilType, 100) || "not supplied",
     irrigationMethod: cleanText(input.irrigationMethod, 100) || "not supplied",
+    cropSequence: cleanText(input.cropSequence, 160),
+    cropSeason: cleanText(input.cropSeason, 40),
+    productionSystem: cleanText(input.productionSystem, 40),
+    cropPurpose: cleanText(input.cropPurpose, 80),
     location: cleanText(input.farmLocation, 180),
+    cropsapDistrictId: validOptionalId(cleanText(input.cropsapDistrictId, 8)),
+    cropsapCropId: validOptionalId(cleanText(input.cropsapCropId, 8)),
+    pocraLocation: input.pocraLocation && typeof input.pocraLocation === "object" && !Array.isArray(input.pocraLocation)
+      ? {
+          districtCode: cleanText((input.pocraLocation as Record<string, unknown>).districtCode, 8),
+          talukaCode: cleanText((input.pocraLocation as Record<string, unknown>).talukaCode, 8),
+          villageCode: cleanText((input.pocraLocation as Record<string, unknown>).villageCode, 8),
+        } satisfies PocraVillageSelection
+      : null,
     sensorData,
     sensorStatus,
     fresh,
@@ -290,12 +386,58 @@ async function createActionPlan(context: ReturnType<typeof buildFarmContext>, la
   plan: FarmActionPlan;
   weatherAvailable: boolean;
   satelliteAvailable: boolean;
+  pdkvAdvisories: ReturnType<typeof buildPdkvAdvisoryContext>["matchedAdvisories"];
+  pdkv2026Recommendations: ReturnType<typeof buildPdkvAgresco2026Context>["matchedRecommendations"];
+  mpkv2026Recommendations: ReturnType<typeof buildMpkv2026Context>["matchedRecommendations"];
+  vnmkv2026VarietyReferences: ReturnType<typeof buildVnmkv2026Context>["matchedRecommendations"];
+  pocraSoilContext: Awaited<ReturnType<typeof buildPocraVillageSoilContext>>;
+  cropsapContext: Awaited<ReturnType<typeof buildCropsapContext>>;
+  ipmContext: ReturnType<typeof buildIpmContext>;
 }> {
   if (!isAIConfigured()) throw new Error("FARM_AI_NOT_CONFIGURED");
-  const [weather, satellite] = await Promise.all([
+  const [weather, satellite, pocraSoilContext, cropsapContext] = await Promise.all([
     getWeatherContext(context.location),
     getSatelliteContext(userId, context.farmId),
+    buildPocraVillageSoilContext(context.pocraLocation),
+    buildCropsapContext({
+      farmLocation: context.location,
+      crop: context.crop,
+      districtId: context.cropsapDistrictId,
+      cropId: context.cropsapCropId,
+    }),
   ]);
+  const pdkv = buildPdkvAdvisoryContext({
+    crop: context.crop,
+    cropStage: context.cropStage,
+    soilType: context.soilType,
+    irrigationMethod: context.irrigationMethod,
+    location: context.location,
+    cropSequence: context.cropSequence,
+  });
+  const pdkv2026 = buildPdkvAgresco2026Context({
+    crop: context.crop,
+    cropStage: context.cropStage,
+    soilType: context.soilType,
+    irrigationMethod: context.irrigationMethod,
+    location: context.location,
+    season: context.cropSeason,
+    cropSequence: context.cropSequence,
+    productionSystem: context.productionSystem,
+    cropPurpose: context.cropPurpose,
+  });
+  const mpkv2026 = buildMpkv2026Context({
+    crop: context.crop,
+    cropStage: context.cropStage,
+    soilType: context.soilType,
+    irrigationMethod: context.irrigationMethod,
+    location: context.location,
+    season: context.cropSeason,
+    cropSequence: context.cropSequence,
+    productionSystem: context.productionSystem,
+    cropPurpose: context.cropPurpose,
+  });
+  const vnmkv2026 = buildVnmkv2026Context({ crop: context.crop, location: context.location });
+    const ipmContext = buildIpmContext({ crop: context.crop, location: context.location });
 
   const systemPrompt = [
     "You are SENSOTECH Farm Intelligence, helping Indian farmers make safe, practical decisions.",
@@ -321,6 +463,16 @@ async function createActionPlan(context: ReturnType<typeof buildFarmContext>, la
     "Do not give a made-up 0-100 health score. Never say a pump was switched or automation ran.",
     "Use status do only for a low-risk action clearly supported by supplied evidence; use check for field verification; use hold when a risky action should wait for better evidence.",
     "If evidence is insufficient, return 1-2 useful checks and clearly say what is missing. Do not fill the plan with generic tasks.",
+    "PDKV source use: only refer to entries explicitly matched in the supplied PDKV context. Do not generalize beyond its exact crop, soil, location, irrigation or crop-sequence conditions.",
+    "PDKV Joint AGRESCO 2026 is a separate approved 2025-26 source. Use only the records explicitly matched in its supplied context and state that the source is PDKV Joint AGRESCO 2026 if relevant.",
+    "PDKV variety-release records identify varieties only; do not use them to claim that the crop itself is suitable to plant or to guarantee yield.",
+    "PDKV 2026 crop-sequence, production-system, season, soil, district and irrigation conditions are strict; never generalize them.",
+    "Do not give numeric fertilizer rates, spray concentrations, herbicide/pesticide doses or chemical schedules from the 2026 context. The deterministic prescription workflow and current label/soil checks must validate these first.",
+    "PDKV Soil Science entries describe nutrient/soil management research; they are not evidence that a crop is suitable to plant and must not be used alone to rank or recommend crops.",
+    "The PDKV Soil Science page does not show the approval year for each listed entry. Never call these entries 2026 or claim they are the latest package. Treat them as research references only, not direct current fertilizer prescriptions.",
+    "Do not output numeric fertilizer rates, concentrations, amendment doses or schedules from PDKV context. For exact input amounts require a current applicable university package and a laboratory soil test.",
+    "PoCRA NBSS village soil ranges are regional background only, never the selected farm's own readings. Never diagnose deficiencies or calculate fertilizer/amendment doses from these min/max ranges. Prefer verified lab tests and calibrated field measurements.",
+    "CROPSAP records are dated village-level pest-surveillance observations, not confirmed diagnosis of this farm. Use them only to explain which pest/crop/location was reported and when. Raw treatment text and pesticide/dose instructions are excluded; never invent, repeat or calculate pesticide, fungicide, biological-control products, concentrations, rates, tank mixes or spray intervals.",
     "Always spell the brand SENSOTECH in uppercase.",
   ].join("\n");
 
@@ -336,6 +488,13 @@ async function createActionPlan(context: ReturnType<typeof buildFarmContext>, la
       : readSensorContext(context.sensorData, context.fresh),
     weather.summary,
     satellite,
+    pdkv.promptContext,
+    pdkv2026.promptContext,
+    mpkv2026.promptContext,
+    vnmkv2026.promptContext,
+    pocraSoilContext.promptContext,
+    cropsapContext.promptContext,
+      ipmContext.promptContext,
     "Task: Create a simple action plan for the next 3 days. Do not invent exact fertilizer amounts or irrigation timings.",
   ].join("\n\n");
 
@@ -440,6 +599,13 @@ async function createActionPlan(context: ReturnType<typeof buildFarmContext>, la
     },
     weatherAvailable: weather.available,
     satelliteAvailable: satellite.startsWith("Latest saved satellite") ,
+    pdkvAdvisories: pdkv.matchedAdvisories,
+    pdkv2026Recommendations: pdkv2026.matchedRecommendations,
+    mpkv2026Recommendations: mpkv2026.matchedRecommendations,
+    vnmkv2026VarietyReferences: vnmkv2026.matchedRecommendations,
+    pocraSoilContext,
+    cropsapContext,
+    ipmContext,
   };
 }
 
@@ -478,10 +644,49 @@ router.post("/ask", async (req, res) => {
 
   try {
     const context = buildFarmContext(input);
-    const [weather, satellite] = await Promise.all([
+    const [weather, satellite, pocraSoilContext, cropsapContext] = await Promise.all([
       getWeatherContext(context.location),
       getSatelliteContext(userId, context.farmId),
+      buildPocraVillageSoilContext(context.pocraLocation),
+      buildCropsapContext({
+        farmLocation: context.location,
+        crop: context.crop,
+        districtId: context.cropsapDistrictId,
+        cropId: context.cropsapCropId,
+      }),
     ]);
+    const pdkv = buildPdkvAdvisoryContext({
+      crop: context.crop,
+      cropStage: context.cropStage,
+      soilType: context.soilType,
+      irrigationMethod: context.irrigationMethod,
+      location: context.location,
+      cropSequence: context.cropSequence,
+    });
+    const pdkv2026 = buildPdkvAgresco2026Context({
+      crop: context.crop,
+      cropStage: context.cropStage,
+      soilType: context.soilType,
+      irrigationMethod: context.irrigationMethod,
+      location: context.location,
+      season: context.cropSeason,
+      cropSequence: context.cropSequence,
+      productionSystem: context.productionSystem,
+      cropPurpose: context.cropPurpose,
+    });
+    const mpkv2026 = buildMpkv2026Context({
+      crop: context.crop,
+      cropStage: context.cropStage,
+      soilType: context.soilType,
+      irrigationMethod: context.irrigationMethod,
+      location: context.location,
+      season: context.cropSeason,
+      cropSequence: context.cropSequence,
+      productionSystem: context.productionSystem,
+      cropPurpose: context.cropPurpose,
+    });
+    const vnmkv2026 = buildVnmkv2026Context({ crop: context.crop, location: context.location });
+    const ipmContext = buildIpmContext({ crop: context.crop, location: context.location });
     const systemPrompt = [
       "You are SENSOTECH, a practical farm helper for Indian farmers.",
       "Reply only in " + languageName(input.language) + ". Use everyday words a young child can understand.",
@@ -490,6 +695,17 @@ router.post("/ask", async (req, res) => {
       readSensorContext(context.sensorData, context.fresh),
       weather.summary,
       satellite,
+      pdkv.promptContext,
+      pdkv2026.promptContext,
+      mpkv2026.promptContext,
+      vnmkv2026.promptContext,
+      pocraSoilContext.promptContext,
+      cropsapContext.promptContext,
+      ipmContext.promptContext,
+      "CROPSAP reports are village surveillance only, not a farm diagnosis. Never reuse treatment doses from the source.",
+      "PoCRA village ranges are not plot-specific test results. Never infer deficiency or calculate fertilizer doses from them.",
+      "PDKV Soil Science entries describe nutrient/soil management research; they are not evidence that a crop is suitable to plant and must not be used alone to rank or recommend crops.",
+      "Only describe a PDKV advisory if the module confirms a match; otherwise say no matching PDKV advisory is available.",
       "A missing reading is unknown. Never fill it with a guessed or typical value.",
       "The field-device NPK, pH, EC, salinity and moisture readings are not laboratory-certified. NPK units and calibration are not verified.",
       "Never diagnose a nutrient deficiency or prescribe exact fertilizer/pesticide/chemical doses, water litres per plant, irrigation duration, or pump schedule from uncalibrated readings.",
@@ -528,6 +744,17 @@ router.post("/ask", async (req, res) => {
         sensorFresh: context.fresh,
         weatherAvailable: weather.available,
         satelliteAvailable: satellite.startsWith("Latest saved satellite"),
+        pdkvAdvisoriesAvailable: pdkv.matchedAdvisories.length > 0,
+        pdkvAdvisories: pdkv.matchedAdvisories,
+        pdkv2026RecommendationsAvailable: pdkv2026.matchedRecommendations.length > 0,
+        pdkv2026Recommendations: pdkv2026.matchedRecommendations,
+        mpkv2026RecommendationsAvailable: mpkv2026.matchedRecommendations.length > 0,
+        mpkv2026Recommendations: mpkv2026.matchedRecommendations,
+        vnmkv2026VarietyReferencesAvailable: vnmkv2026.matchedRecommendations.length > 0,
+        vnmkv2026VarietyReferences: vnmkv2026.matchedRecommendations,
+        pocraSoilContext,
+        cropsapContext,
+        ipmContext,
       },
     });
   } catch (error: unknown) {
@@ -572,6 +799,12 @@ router.post("/action-plan", async (req, res) => {
         sensorFresh: context.fresh,
         weatherAvailable: result.weatherAvailable,
         satelliteAvailable: result.satelliteAvailable,
+        pdkvAdvisories: result.pdkvAdvisories,
+        pdkv2026Recommendations: result.pdkv2026Recommendations,
+        mpkv2026Recommendations: result.mpkv2026Recommendations,
+        pocraSoilContext: result.pocraSoilContext,
+        cropsapContext: result.cropsapContext,
+        ipmContext: result.ipmContext,
       },
       generatedAt: new Date().toISOString(),
     });
@@ -584,7 +817,7 @@ router.post("/action-plan", async (req, res) => {
       req.log.warn("Farm AI returned an incomplete structured plan; sending clearly labelled safe checks.");
       res.json({
         plan: createSafeFallbackPlan(input.language),
-        sources: { sensorFresh: false, weatherAvailable: false, satelliteAvailable: false, fallback: true },
+        sources: { sensorFresh: false, weatherAvailable: false, satelliteAvailable: false, pdkvAdvisories: [], pdkv2026Recommendations: [], mpkv2026Recommendations: [], vnmkv2026VarietyReferences: [], pocraSoilContext: { available: false, parameters: [], sourceUrl: "https://gis.mahapocra.gov.in/html/soil-services/nbss-soil-advisory.html", dataDate: null, promptContext: "No verified PoCRA village context is available.", notice: "Fallback response." }, cropsapContext: { available: false, sourceUrl: "https://cropsap.maharashtra.gov.in/", retrievedAt: new Date().toISOString(), totalAdvisories: 0, advisories: [], promptContext: "No verified CROPSAP advisory is available.", notice: "Fallback response.", staleRecordsExcluded: 0 }, ipmContext: buildIpmContext({ crop: "", location: "" }), fallback: true },
         generatedAt: new Date().toISOString(),
       });
     } else {
