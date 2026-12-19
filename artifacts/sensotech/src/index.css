@@ -1093,3 +1093,69 @@ input, textarea, select {
     margin-inline: auto;
   }
 }
+
+/* Desktop shell: keep the navigation rail pinned while only the page content scrolls. */
+@media (min-width: 1200px) and (hover: hover) and (pointer: fine) {
+  .sens-app-home {
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+    isolation: isolate;
+  }
+  .sens-app-home > .sens-app-inner {
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .sens-app-home .sens-sidebar-layer {
+    position: fixed !important;
+    inset: 0 auto 0 0 !important;
+    display: block !important;
+    width: var(--sens-sidebar-width) !important;
+    height: 100dvh !important;
+    overflow: hidden;
+    visibility: visible !important;
+    pointer-events: auto !important;
+    z-index: 100 !important;
+  }
+  .sens-app-home .sens-sidebar-panel {
+    position: absolute !important;
+    inset: 0 auto 0 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    height: 100% !important;
+    max-height: 100dvh;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    transform: translateX(0) !important;
+    transition: box-shadow 280ms ease, background-color 280ms ease;
+    will-change: scroll-position;
+  }
+  .sens-app-home .sens-app-content {
+    flex: 1 1 0%;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    scroll-behavior: smooth;
+    scrollbar-gutter: stable;
+    -webkit-overflow-scrolling: touch;
+  }
+  .sens-app-home .sens-sidebar-panel nav button {
+    transition: background-color 220ms ease, border-color 220ms ease,
+      transform 220ms cubic-bezier(.2,.75,.25,1), color 220ms ease;
+  }
+}
+
+/* Keep motion comfortable for users who request reduced animation. */
+@media (prefers-reduced-motion: reduce) {
+  .sens-app-home .sens-sidebar-panel,
+  .sens-app-home .sens-sidebar-panel nav button,
+  .sens-app-home .sens-app-content {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
