@@ -220,7 +220,7 @@ export function buildHortsapHistoricalContext(input: {
       " advisories issued. These are historical programme metrics, not farmer/farm observations.",
     observationDescription,
     "All pest and ETL observations above are historical district/village aggregates reported for 2025. They are not today's outbreak status, not a diagnosis of the selected farm, and not a probability or severity score.",
-    "Never say the pest is currently present or absent in this field. Never convert village counts into farm-level risk percentages. Do not prescribe pesticide, fungicide, biological-control product, dose, concentration, tank mix, or spray schedule from this historical report.",
+    "Never say the pest is currently present or absent in this field. Never convert village counts into farm-level risk percentages. Never prescribe pesticide, fungicide, biological-control products, doses, concentrations, tank mixes, or spray schedules from this historical report.",
     "Use this source only to explain historical surveillance context and to suggest fresh field scouting. Current advice must rely on current CROPSAP/HORTSAP/IMD or local KVK/university sources and direct field verification.",
     "The report's narrative aggregate and Table 7 totals do not reconcile; no statewide aggregate count is included. Detailed Table 6 crop areas sum to 776,789 ha while the printed report total is 776,790 ha; use only the individual source-reported crop rows.",
     "The 2026-27 HORTSAP portal is linked separately; access to its advisory form is not evidence of a public live feed. Do not claim current HORTSAP data were retrieved.",
