@@ -12,6 +12,7 @@ export type FarmAiActionPlanSourceMetadataInput = {
   cropsapContext: unknown;
   ipmContext: unknown;
   gkmsContext: unknown;
+  akolaDsaContext: unknown;
   fallback?: boolean;
 };
 
@@ -37,6 +38,7 @@ export function buildFarmAiActionPlanSourceMetadata(
     cropsapContext: input.cropsapContext,
     ipmContext: input.ipmContext,
     gkmsContext: input.gkmsContext,
+    akolaDsaContext: input.akolaDsaContext,
     ...(input.fallback === true ? { fallback: true } : {}),
   };
 }

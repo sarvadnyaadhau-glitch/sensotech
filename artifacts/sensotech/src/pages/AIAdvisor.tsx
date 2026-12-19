@@ -169,6 +169,23 @@ type GkmsSource = {
   notice: string;
 };
 
+type AkolaDsaSource = {
+  available: boolean;
+  district: string | null;
+  publicationYear: number | null;
+  referenceYear: string | null;
+  issueDate: string | null;
+  sourceUrl: string;
+  sourceTables: Array<{ table: string; coverage: string; printedPage: string }>;
+  notIngestedTables: Array<{ table: string; subject: string }>;
+  provisional: boolean;
+  landUse: { totalGeographicalAreaHa: number; cultivableAreaHa: number; areaSownMoreThanOnceHa: number; sourceTable: string; printedPage: string } | null;
+  cropAreas: Array<{ category: string; areaHa: number; sourceTable: string; printedPage: string }>;
+  cropYields: Array<{ crop: string; unit: string; talukaValues: Array<{ taluka: string; value: number }>; coverageNote: string }>;
+  rainfall: Array<{ taluka: string; averageRainDays: number; averageRainfallMm: number; referenceYearRainDays: number; referenceYearRainfallMm: number; deviationPercent: number }>;
+  notice: string;
+};
+
 type RecommendationCard = {
   status: "ready" | "check" | "hold";
   title: string;
@@ -219,7 +236,7 @@ export default function AIAdvisor({
   } | null>(null);
   const [planning, setPlanning] = useState(false);
   const [planError, setPlanError] = useState("");
-  const [planSources, setPlanSources] = useState<{ sensorFresh: boolean; weatherAvailable: boolean; satelliteAvailable: boolean; pdkvAdvisories?: PdkvAdvisorySource[]; pdkv2026Recommendations?: PdkvAgresco2026Source[]; mpkv2026Recommendations?: Mpkv2026Source[]; vnmkv2026VarietyReferences?: Vnmkv2026Source[]; dbskkvAgronomy2023Recommendations?: Dbskkv2023Source[]; pocraSoilContext?: PocraSoilSource; cropsapContext?: CropsapSource; ipmContext?: IpmSource; gkmsContext?: GkmsSource } | null>(null);
+  const [planSources, setPlanSources] = useState<{ sensorFresh: boolean; weatherAvailable: boolean; satelliteAvailable: boolean; pdkvAdvisories?: PdkvAdvisorySource[]; pdkv2026Recommendations?: PdkvAgresco2026Source[]; mpkv2026Recommendations?: Mpkv2026Source[]; vnmkv2026VarietyReferences?: Vnmkv2026Source[]; dbskkvAgronomy2023Recommendations?: Dbskkv2023Source[]; pocraSoilContext?: PocraSoilSource; cropsapContext?: CropsapSource; ipmContext?: IpmSource; gkmsContext?: GkmsSource; akolaDsaContext?: AkolaDsaSource } | null>(null);
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState("");
   const [answerPocraSource, setAnswerPocraSource] = useState<PocraSoilSource | null>(null);
@@ -227,6 +244,7 @@ export default function AIAdvisor({
   const [answerIpmSource, setAnswerIpmSource] = useState<IpmSource | null>(null);
   const [answerDbskkvReferences, setAnswerDbskkvReferences] = useState<Dbskkv2023Source[]>([]);
   const [answerGkmsSource, setAnswerGkmsSource] = useState<GkmsSource | null>(null);
+  const [answerAkolaDsaSource, setAnswerAkolaDsaSource] = useState<AkolaDsaSource | null>(null);
   const [error, setError] = useState("");
   const [asking, setAsking] = useState(false);
   const autoPlanKey = useRef("");
@@ -270,6 +288,7 @@ export default function AIAdvisor({
     setAnswerIpmSource(null);
     setAnswerDbskkvReferences([]);
     setAnswerGkmsSource(null);
+    setAnswerAkolaDsaSource(null);
     setQuestion(cleanQuestion);
 
     try {
@@ -306,7 +325,7 @@ export default function AIAdvisor({
       const payload = (await response.json().catch(() => ({}))) as {
         answer?: string;
         error?: string;
-        dataSources?: { pocraSoilContext?: PocraSoilSource; cropsapContext?: CropsapSource; ipmContext?: IpmSource; dbskkvAgronomy2023Recommendations?: Dbskkv2023Source[]; gkmsContext?: GkmsSource };
+        dataSources?: { pocraSoilContext?: PocraSoilSource; cropsapContext?: CropsapSource; ipmContext?: IpmSource; dbskkvAgronomy2023Recommendations?: Dbskkv2023Source[]; gkmsContext?: GkmsSource; akolaDsaContext?: AkolaDsaSource };
       };
 
       if (!response.ok || !payload.answer) {
@@ -318,6 +337,7 @@ export default function AIAdvisor({
       setAnswerIpmSource(payload.dataSources?.ipmContext?.available ? payload.dataSources.ipmContext : null);
       setAnswerDbskkvReferences(Array.isArray(payload.dataSources?.dbskkvAgronomy2023Recommendations) ? payload.dataSources.dbskkvAgronomy2023Recommendations : []);
       setAnswerGkmsSource(payload.dataSources?.gkmsContext?.available ? payload.dataSources.gkmsContext : null);
+      setAnswerAkolaDsaSource(payload.dataSources?.akolaDsaContext?.available ? payload.dataSources.akolaDsaContext : null);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "AI service is temporarily unavailable.");
     } finally {
@@ -685,6 +705,33 @@ export default function AIAdvisor({
             </div>
           )}
 
+          {answerAkolaDsaSource?.available && (
+            <div className="mt-2 rounded-xl border border-lime-700/30 bg-lime-950/15 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[10px] font-bold uppercase tracking-wide text-lime-100">Maharashtra DES · Akola district baseline · {answerAkolaDsaSource.referenceYear}</p>
+                <a href={answerAkolaDsaSource.sourceUrl} target="_blank" rel="noreferrer" className="text-[10px] text-lime-200 underline">Open official report</a>
+              </div>
+              <p className="mt-1 text-[10px] text-white/60">Published {answerAkolaDsaSource.issueDate} · {answerAkolaDsaSource.provisional ? "Area figures marked provisional" : "Annual statistics"}</p>
+              {answerAkolaDsaSource.landUse && (
+                <p className="mt-2 text-[10px] leading-4 text-lime-100/85">
+                  Cultivable area: {answerAkolaDsaSource.landUse.cultivableAreaHa.toLocaleString("en-IN")} ha · Area sown more than once: {answerAkolaDsaSource.landUse.areaSownMoreThanOnceHa.toLocaleString("en-IN")} ha
+                </p>
+              )}
+              <p className="mt-1 text-[10px] leading-4 text-white/70">
+                Reported crop areas: {answerAkolaDsaSource.cropAreas.map((item) => item.category + " " + item.areaHa.toLocaleString("en-IN") + " ha").join(" · ")}
+              </p>
+              {answerAkolaDsaSource.rainfall.find((item) => item.taluka === "District average") && (
+                <p className="mt-1 text-[10px] leading-4 text-white/70">
+                  2025-26 district rainfall: {answerAkolaDsaSource.rainfall.find((item) => item.taluka === "District average")!.referenceYearRainfallMm} mm; report average {answerAkolaDsaSource.rainfall.find((item) => item.taluka === "District average")!.averageRainfallMm} mm.
+                </p>
+              )}
+              <p className="mt-2 text-[10px] leading-4 text-lime-100/70">{answerAkolaDsaSource.notice}</p>
+              <p className="mt-1 text-[10px] leading-4 text-white/40">
+                Extracted tables: {answerAkolaDsaSource.sourceTables.map((item) => item.table).join(", ")}. Not ingested: {answerAkolaDsaSource.notIngestedTables.map((item) => item.table).join(", ")}.
+              </p>
+            </div>
+          )}
+
           {answerDbskkvReferences.length > 0 && (
             <div className="mt-2 rounded-xl border border-amber-700/30 bg-amber-950/15 p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -987,6 +1034,17 @@ export default function AIAdvisor({
                   className="inline-flex rounded-full border border-sky-700/40 bg-sky-900/20 px-2.5 py-1 text-[10px] text-sky-100 hover:bg-sky-800/40"
                 >
                   IMD GKMS · {planSources.gkmsContext.district} district bulletin
+                </a>
+              )}
+              {planSources?.akolaDsaContext?.available && (
+                <a
+                  href={planSources.akolaDsaContext.sourceUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  title={planSources.akolaDsaContext.notice}
+                  className="inline-flex rounded-full border border-lime-700/40 bg-lime-900/20 px-2.5 py-1 text-[10px] text-lime-100 hover:bg-lime-800/40"
+                >
+                  Maharashtra DES Akola · {planSources.akolaDsaContext.referenceYear} baseline
                 </a>
               )}
               {planSources?.vnmkv2026VarietyReferences?.map((source) => (

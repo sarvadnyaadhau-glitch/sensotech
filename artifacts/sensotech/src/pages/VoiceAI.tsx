@@ -146,6 +146,23 @@ type GkmsVoiceSource = {
   notice: string;
 };
 
+type AkolaDsaVoiceSource = {
+  available: boolean;
+  district: string | null;
+  publicationYear: number | null;
+  referenceYear: string | null;
+  issueDate: string | null;
+  sourceUrl: string;
+  sourceTables: Array<{ table: string; coverage: string; printedPage: string }>;
+  notIngestedTables: Array<{ table: string; subject: string }>;
+  provisional: boolean;
+  landUse: { totalGeographicalAreaHa: number; cultivableAreaHa: number; areaSownMoreThanOnceHa: number; sourceTable: string; printedPage: string } | null;
+  cropAreas: Array<{ category: string; areaHa: number; sourceTable: string; printedPage: string }>;
+  cropYields: Array<{ crop: string; unit: string; talukaValues: Array<{ taluka: string; value: number }>; coverageNote: string }>;
+  rainfall: Array<{ taluka: string; averageRainDays: number; averageRainfallMm: number; referenceYearRainDays: number; referenceYearRainfallMm: number; deviationPercent: number }>;
+  notice: string;
+};
+
 type Phase = "idle" | "listening" | "processing" | "speaking";
 
 type CropFlowState =
@@ -590,6 +607,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
   const [ipmSource, setIpmSource] = useState<IpmVoiceSource | null>(null);
   const [dbskkvReferences, setDbskkvReferences] = useState<DbskkvVoiceReference[]>([]);
   const [gkmsSource, setGkmsSource] = useState<GkmsVoiceSource | null>(null);
+  const [akolaDsaSource, setAkolaDsaSource] = useState<AkolaDsaVoiceSource | null>(null);
   const [selectedCrop, setSelectedCrop] = useState<string>("");
 
   const recognitionRef = useRef<SpeechRecognition | null>(null);
@@ -849,12 +867,13 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
 
     const json = await resp.json() as {
       answer?: string;
-      dataSources?: { cropsapContext?: CropsapVoiceSource; ipmContext?: IpmVoiceSource; dbskkvAgronomy2023Recommendations?: DbskkvVoiceReference[]; gkmsContext?: GkmsVoiceSource };
+      dataSources?: { cropsapContext?: CropsapVoiceSource; ipmContext?: IpmVoiceSource; dbskkvAgronomy2023Recommendations?: DbskkvVoiceReference[]; gkmsContext?: GkmsVoiceSource; akolaDsaContext?: AkolaDsaVoiceSource };
     };
     setCropsapSource(json.dataSources?.cropsapContext?.available ? json.dataSources.cropsapContext : null);
     setIpmSource(json.dataSources?.ipmContext?.available ? json.dataSources.ipmContext : null);
     setDbskkvReferences(Array.isArray(json.dataSources?.dbskkvAgronomy2023Recommendations) ? json.dataSources.dbskkvAgronomy2023Recommendations : []);
     setGkmsSource(json.dataSources?.gkmsContext?.available ? json.dataSources.gkmsContext : null);
+    setAkolaDsaSource(json.dataSources?.akolaDsaContext?.available ? json.dataSources.akolaDsaContext : null);
     return json.answer || ui.errAI;
   };
 
@@ -868,6 +887,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
     setIpmSource(null);
     setDbskkvReferences([]);
     setGkmsSource(null);
+    setAkolaDsaSource(null);
     addMessage("user", question);
     setPhase("processing");
     setError("");
@@ -1688,6 +1708,34 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
                   </div>
                   <p className="mt-1 text-white/50 text-[10px]">{gkmsSource.district} district · Retrieved {new Date(gkmsSource.retrievedAt).toLocaleString()}</p>
                   <p className="mt-2 text-sky-100/75 text-[10px] leading-relaxed">{gkmsSource.notice}</p>
+                </div>
+              )}
+
+              {akolaDsaSource?.available && (
+                <div
+                  className="ml-9 rounded-2xl px-4 py-3"
+                  style={{
+                    background: "rgba(77,124,15,0.14)",
+                    border: "1px solid rgba(163,230,53,0.22)",
+                  }}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-lime-200 text-xs font-bold">Maharashtra DES · Akola district baseline · {akolaDsaSource.referenceYear}</p>
+                    <a href={akolaDsaSource.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-lime-200 text-xs underline">Open official report ↗</a>
+                  </div>
+                  <p className="mt-1 text-white/55 text-[10px]">Published {akolaDsaSource.issueDate} · {akolaDsaSource.provisional ? "Area figures marked provisional" : "Annual statistics"}</p>
+                  {akolaDsaSource.landUse && (
+                    <p className="mt-2 text-[10px] leading-relaxed text-lime-100/80">
+                      Cultivable area {akolaDsaSource.landUse.cultivableAreaHa.toLocaleString("en-IN")} ha · Area sown more than once {akolaDsaSource.landUse.areaSownMoreThanOnceHa.toLocaleString("en-IN")} ha
+                    </p>
+                  )}
+                  <p className="mt-1 text-[10px] leading-relaxed text-white/65">
+                    Crop-area figures: {akolaDsaSource.cropAreas.map((item) => item.category + " " + item.areaHa.toLocaleString("en-IN") + " ha").join(" · ")}
+                  </p>
+                  <p className="mt-2 text-[10px] leading-relaxed text-lime-100/70">{akolaDsaSource.notice}</p>
+                  <p className="mt-1 text-[10px] leading-relaxed text-white/40">
+                    Extracted tables: {akolaDsaSource.sourceTables.map((item) => item.table).join(", ")}. Tables not yet ingested: {akolaDsaSource.notIngestedTables.map((item) => item.table).join(", ")}.
+                  </p>
                 </div>
               )}
 
