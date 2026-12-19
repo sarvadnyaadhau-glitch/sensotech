@@ -1392,3 +1392,181 @@ body {
   .sens-home-overview-meta { flex-direction:column; align-items:flex-end; gap:8px; }
   .sens-home-overview-subtitle { max-width:34ch; font-size:12px; }
 }
+
+
+/* Page-specific finish: preserve layouts and functionality while polishing surfaces. */
+.sens-app-dashboard .sens-app-header,
+.sens-app-ai .sens-app-header,
+.sens-app-voice .sens-app-header,
+.sens-app-satellite .sens-app-header,
+.sens-app-camera .sens-app-header {
+  border-bottom:1px solid var(--sens-line)!important;
+  background:rgba(7,23,32,.8)!important;
+  -webkit-backdrop-filter:blur(22px) saturate(135%);
+  backdrop-filter:blur(22px) saturate(135%);
+}
+.sens-app-dashboard .sens-app-header h1,
+.sens-app-ai .sens-app-header h1,
+.sens-app-voice .sens-app-header h1,
+.sens-app-satellite .sens-app-header h1,
+.sens-app-camera .sens-app-header h1 {
+  color:var(--sens-text); font-weight:760; letter-spacing:-.045em;
+}
+
+/* Soil dashboard */
+.sens-app-dashboard .sens-dashboard-content { gap:18px; }
+.sens-app-dashboard .sens-dashboard-section {
+  overflow:hidden;
+  background:linear-gradient(145deg,rgba(16,42,52,.94),rgba(8,26,35,.96))!important;
+}
+.sens-app-dashboard .sens-dashboard-section h2,
+.sens-app-dashboard .sens-dashboard-section h3 { letter-spacing:-.025em; }
+.sens-app-dashboard .sens-dashboard-weather form button {
+  border-color:rgba(66,223,173,.28)!important; border-radius:12px!important;
+  background:rgba(66,223,173,.09)!important; color:#c7f7e3!important;
+  transition:background 200ms ease,transform 200ms ease,border-color 200ms ease;
+}
+.sens-app-dashboard .sens-dashboard-weather form button:hover {
+  border-color:rgba(66,223,173,.48)!important; background:rgba(66,223,173,.16)!important; transform:translateY(-1px);
+}
+.sens-app-dashboard .sens-dashboard-weather form input {
+  border-color:var(--sens-line-strong)!important; border-radius:12px!important; background:rgba(3,17,24,.65)!important;
+}
+.sens-app-dashboard .sens-dashboard-weather .mt-3.rounded-xl {
+  border-color:rgba(105,190,211,.18)!important; border-radius:15px!important; background:rgba(42,112,134,.09)!important;
+}
+.sens-app-dashboard .sens-dashboard-weather .mt-3.rounded-xl .rounded-lg {
+  border-color:var(--sens-line)!important; border-radius:11px!important; background:rgba(4,18,25,.45)!important;
+}
+.sens-app-dashboard .sens-dashboard-sensors .sens-sensor-grid { gap:12px; }
+.sens-app-dashboard .sens-dashboard-pump > .rounded-2xl {
+  border-color:var(--sens-line)!important; border-radius:18px!important; background:rgba(4,18,25,.48)!important;
+}
+
+/* AI advisor */
+.sens-app-ai .sens-ai-content > section.rounded-2xl {
+  border-color:var(--sens-line-strong)!important; border-radius:21px!important;
+  background:linear-gradient(145deg,rgba(15,40,50,.96),rgba(8,26,35,.96))!important;
+  box-shadow:0 16px 42px rgba(0,0,0,.18),inset 0 1px 0 rgba(255,255,255,.045);
+}
+.sens-app-ai .sens-ai-content article.rounded-2xl {
+  border-color:var(--sens-line)!important; border-radius:19px!important;
+  background:linear-gradient(145deg,rgba(17,44,54,.96),rgba(9,27,36,.96))!important;
+  box-shadow:0 12px 34px rgba(0,0,0,.14),inset 0 1px 0 rgba(255,255,255,.035);
+  transition:transform 220ms ease,border-color 220ms ease,box-shadow 220ms ease;
+}
+.sens-app-ai .sens-ai-content article.rounded-2xl:hover {
+  transform:translateY(-2px); border-color:rgba(66,223,173,.25)!important; box-shadow:0 18px 38px rgba(0,0,0,.2);
+}
+.sens-app-ai .sens-ai-content article.rounded-2xl > div.rounded-xl {
+  border-color:var(--sens-line)!important; border-radius:13px!important; background:rgba(3,17,24,.48)!important;
+}
+.sens-app-ai .sens-ai-content .grid.grid-cols-2 > div {
+  border-color:var(--sens-line)!important; border-radius:13px!important; background:rgba(3,17,24,.48)!important;
+}
+.sens-app-ai .sens-ai-content button[type="submit"] {
+  border:1px solid rgba(138,242,196,.26); border-radius:13px!important;
+  background:linear-gradient(135deg,#157c68,#27b68d)!important;
+  box-shadow:0 9px 22px rgba(18,135,103,.2);
+}
+.sens-app-ai .sens-ai-content button[type="submit"]:hover:not(:disabled) { filter:brightness(1.08); transform:translateY(-1px); }
+.sens-app-ai .sens-ai-content button.rounded-full {
+  border-color:rgba(100,210,177,.22)!important; background:rgba(30,104,88,.16)!important; color:#c7f7e3!important;
+}
+.sens-app-ai .sens-ai-content button.rounded-full:hover:not(:disabled) { background:rgba(30,130,102,.25)!important; }
+
+/* Satellite workspace: glass-like panels without altering map imagery layers. */
+.sens-app-satellite {
+  background:radial-gradient(ellipse at 80% 0%,rgba(26,117,111,.13),transparent 38%),linear-gradient(145deg,#071720 0%,#06131b 60%,#081a22 100%)!important;
+}
+.sens-app-satellite .sens-satellite-content > section,
+.sens-app-satellite .sens-satellite-content > .grid > section {
+  border-color:var(--sens-line-strong)!important; border-radius:21px!important;
+  background:linear-gradient(145deg,rgba(13,36,46,.94),rgba(7,24,33,.96))!important;
+  box-shadow:0 16px 42px rgba(0,0,0,.2),inset 0 1px 0 rgba(255,255,255,.04);
+}
+.sens-app-satellite .sens-satellite-content h2,
+.sens-app-satellite .sens-satellite-content h3 { letter-spacing:-.03em; }
+.sens-app-satellite .sens-satellite-content input,
+.sens-app-satellite .sens-satellite-content select,
+.sens-app-satellite .sens-satellite-content textarea {
+  border-color:var(--sens-line-strong)!important; border-radius:12px!important; background:rgba(3,17,24,.7)!important; color:var(--sens-text)!important;
+}
+.sens-app-satellite .sens-satellite-content button {
+  border-radius:12px; transition:transform 180ms ease,filter 180ms ease,background 180ms ease;
+}
+.sens-app-satellite .sens-satellite-content button:hover:not(:disabled) { filter:brightness(1.08); transform:translateY(-1px); }
+.sens-app-satellite .sens-satellite-content label[ class*="cursor-pointer" ] {
+  border-radius:15px!important; border-color:rgba(100,210,177,.3)!important; background:rgba(66,223,173,.035);
+}
+.sens-app-satellite .sens-satellite-content img { border-radius:13px; }
+.sens-app-satellite .sens-satellite-content code { border:1px solid var(--sens-line); border-radius:7px; }
+
+/* Voice assistant */
+.sens-app-voice .sens-voice-chat {
+  scrollbar-width:thin; scroll-behavior:smooth; overscroll-behavior:contain;
+}
+.sens-app-voice .sens-voice-chat .rounded-2xl {
+  border-radius:18px!important; box-shadow:0 8px 24px rgba(0,0,0,.12);
+}
+.sens-app-voice .sens-voice-chat > .flex > div > div.rounded-2xl {
+  border-color:var(--sens-line-strong)!important;
+}
+.sens-app-voice .sens-voice-chat button {
+  border-radius:12px; transition:transform 180ms ease,filter 180ms ease;
+}
+.sens-app-voice .sens-voice-chat button:hover:not(:disabled) { filter:brightness(1.08); }
+.sens-app-voice .sens-voice-input-bar {
+  border-top:1px solid var(--sens-line)!important; background:rgba(7,23,32,.92)!important;
+}
+.sens-app-voice .sens-voice-input-bar input {
+  min-height:48px; border:1px solid var(--sens-line-strong)!important; border-radius:14px!important;
+  background:rgba(3,17,24,.72)!important; color:var(--sens-text)!important;
+}
+.sens-app-voice .sens-voice-input-bar input:focus { border-color:rgba(66,223,173,.58)!important; box-shadow:0 0 0 3px rgba(66,223,173,.09); }
+.sens-app-voice .sens-voice-input-bar button {
+  border-radius:14px!important; box-shadow:0 8px 22px rgba(0,0,0,.16);
+}
+.sens-app-voice .sens-voice-input-bar button[aria-label="Call SENSOTECH expert"] {
+  border-color:rgba(100,231,190,.34)!important; background:rgba(66,223,173,.1)!important; color:var(--sens-accent-bright)!important;
+}
+
+/* Camera AI / Crop Doctor */
+.sens-app-camera main { width:min(100%,1120px); margin-inline:auto; }
+.sens-app-camera main [class*="min-h-[58vh]"] {
+  border-color:var(--sens-line-strong)!important; border-radius:24px!important;
+  box-shadow:0 26px 70px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.04);
+}
+.sens-app-camera main section,
+.sens-app-camera main article,
+.sens-app-camera main .rounded-2xl.border {
+  border-color:var(--sens-line)!important; border-radius:18px!important;
+}
+.sens-app-camera main .bg-white\/\[0\.035\],
+.sens-app-camera main .bg-white\/\[0\.025\] { background:rgba(16,41,51,.62)!important; }
+.sens-app-camera main button {
+  transition:transform 180ms ease,filter 180ms ease,border-color 180ms ease;
+}
+.sens-app-camera main button:hover:not(:disabled) { filter:brightness(1.08); }
+.sens-app-camera main input,
+.sens-app-camera main select {
+  border-color:var(--sens-line-strong)!important; border-radius:12px!important; background:rgba(3,17,24,.7)!important; color:var(--sens-text)!important;
+}
+
+/* Consistent motion and accessibility */
+.sens-app-dashboard .sens-app-header,
+.sens-app-ai .sens-app-header,
+.sens-app-voice .sens-app-header,
+.sens-app-satellite .sens-app-header,
+.sens-app-camera .sens-app-header { transition:background-color 220ms ease,border-color 220ms ease; }
+@media (max-width:767px) {
+  .sens-app-dashboard .sens-dashboard-section,
+  .sens-app-ai .sens-ai-content > section.rounded-2xl,
+  .sens-app-satellite .sens-satellite-content > section,
+  .sens-app-satellite .sens-satellite-content > .grid > section { border-radius:17px!important; }
+  .sens-app-camera main { padding-inline:12px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .sens-app-ai .sens-ai-content article.rounded-2xl { transition:none!important; }
+  .sens-app-voice .sens-voice-chat { scroll-behavior:auto; }
+}
