@@ -81,12 +81,14 @@ export interface BhoonidhiScene {
   acquiredAt: string;
   cloudCover: number | null;
   previewUrl: string | null;
+  bounds: [number, number, number, number] | null;
   label: string;
 }
 
 interface BhoonidhiStacItem {
   id?: unknown;
   collection?: unknown;
+  bbox?: unknown;
   properties?: Record<string, unknown>;
   assets?: Record<string, unknown>;
 }
@@ -188,12 +190,30 @@ export function normalizeBhoonidhiScene(value: unknown): BhoonidhiScene | null {
       : null;
   const previewUrl = getPreviewUrl(item);
   const metadata = BHOONIDHI_COLLECTIONS.find((entry) => entry.collectionCandidates.includes(collection));
+  const rawBounds = item.bbox;
+  const bounds: [number, number, number, number] | null =
+    Array.isArray(rawBounds) &&
+    rawBounds.length >= 4 &&
+    rawBounds.slice(0, 4).every((coordinate) => typeof coordinate === "number" && Number.isFinite(coordinate)) &&
+    Number(rawBounds[0]) >= -180 &&
+    Number(rawBounds[0]) <= 180 &&
+    Number(rawBounds[2]) >= -180 &&
+    Number(rawBounds[2]) <= 180 &&
+    Number(rawBounds[1]) >= -90 &&
+    Number(rawBounds[1]) <= 90 &&
+    Number(rawBounds[3]) >= -90 &&
+    Number(rawBounds[3]) <= 90 &&
+    Number(rawBounds[2]) > Number(rawBounds[0]) &&
+    Number(rawBounds[3]) > Number(rawBounds[1])
+      ? [Number(rawBounds[0]), Number(rawBounds[1]), Number(rawBounds[2]), Number(rawBounds[3])]
+      : null;
   return {
     id,
     collection,
     acquiredAt,
     cloudCover,
     previewUrl,
+    bounds,
     label: metadata?.label ?? collection,
   };
 }
