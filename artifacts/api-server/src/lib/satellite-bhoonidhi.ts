@@ -11,6 +11,15 @@ export const BHOONIDHI_COLLECTIONS = [
     limitation: "Bhoonidhi only contributes an image when the STAC item includes a usable browse/thumbnail asset. Radar response is affected by crop structure, surface roughness, geometry and moisture; it is not a direct pest diagnosis or root-zone moisture measurement.",
   },
   {
+    id: "nisar-rslc",
+    collection: "NISAR_SSAR-Beta_RSLC",
+    satellite: "NISAR",
+    label: "NISAR · RSLC radar",
+    resolution: "Product-defined; inspect item metadata",
+    meaning: "NISAR ISRO S-band radar single-look complex source product for advanced radar-processing research.",
+    limitation: "Single-look complex data require specialized SAR processing and are not directly interpretable as a crop image. Attach only a provider-hosted browse preview; never infer pest presence, crop stress or water content directly from raw complex data.",
+  },
+  {
     id: "nisar-gcov",
     collection: "NISAR_SSAR-Beta_GCOV",
     satellite: "NISAR",
@@ -45,6 +54,15 @@ export const BHOONIDHI_COLLECTIONS = [
     resolution: "56 m nominal",
     meaning: "Wide-area surface-reflectance observations for district and regional crop-condition context.",
     limitation: "AWiFS is too coarse for most small-field hotspot mapping. Use for regional context and time-series trends, not individual plants or plot-level prescriptions.",
+  },
+  {
+    id: "eos04-surface-soil-moisture",
+    collection: "EOS-04_SAR-MRS_SM",
+    satellite: "EOS-04 (RISAT-1A)",
+    label: "EOS-04 · Surface soil moisture",
+    resolution: "500 m · 17-day repeat/composite",
+    meaning: "ISRO operational C-band SAR + SMAP-derived surface-soil-moisture product for regional crop-water and drought context.",
+    limitation: "A 500 m pixel covers about 25 hectares and the product is repeated/composited on a 17-day cycle. It cannot identify water-stressed rows or individual plants in a small farm; use as regional context alongside Sentinel-2, Sentinel-1, weather and field checks. This measures surface moisture context, not NPK, pH, EC or root-zone water.",
   },
 ] as const;
 
