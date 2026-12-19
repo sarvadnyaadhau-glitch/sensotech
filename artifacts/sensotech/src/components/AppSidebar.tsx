@@ -112,16 +112,19 @@ export default function AppSidebar({
                 >
                   <Leaf size={21} color="#4ade80" />
                 </div>
-                <span
-                  className="text-lg font-black tracking-[0.16em]"
-                  style={{
-                    background: "linear-gradient(135deg, #4ade80, #fde047)",
-                    WebkitBackgroundClip: "text",
-                    WebkitTextFillColor: "transparent",
-                  }}
-                >
-                  SENSOTECH
-                </span>
+                <div className="sens-sidebar-brand-text">
+                  <span
+                    className="text-lg font-black tracking-[0.16em]"
+                    style={{
+                      background: "linear-gradient(135deg, #8af2c4, #d8f27b)",
+                      WebkitBackgroundClip: "text",
+                      WebkitTextFillColor: "transparent",
+                    }}
+                  >
+                    SENSOTECH
+                  </span>
+                  <span className="sens-sidebar-brand-caption">SMART SOIL INTELLIGENCE</span>
+                </div>
               </div>
               <button
                 type="button"
@@ -140,7 +143,7 @@ export default function AppSidebar({
               }}
             >
               <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.18em] text-green-300/70">
-                Current Farm
+                ACTIVE FIELD
               </p>
               <p className="text-base font-bold text-white">{currentFarmName}</p>
               <p className="mt-1 text-xs text-green-100/60">Akola, Maharashtra</p>
@@ -184,6 +187,7 @@ export default function AppSidebar({
             </nav>
 
             <div className="border-t px-3 pb-5 pt-3" style={{ borderColor: "rgba(74, 222, 128, 0.15)" }}>
+              <p className="sens-sidebar-section-label">ACCOUNT</p>
               <button
                 type="button"
                 onClick={() => navigate("profile")}
@@ -193,6 +197,7 @@ export default function AppSidebar({
                 <span className="flex-1 text-sm font-medium text-white/90">Profile &amp; Settings</span>
                 <ChevronRight size={15} className="text-white/25" />
               </button>
+              <div className="sens-sidebar-footer-note"><span className="sens-sidebar-footer-dot" /> AGRICULTURE INTELLIGENCE PLATFORM</div>
             </div>
           </aside>
       </div>
