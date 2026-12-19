@@ -34,7 +34,7 @@ export interface OpenMeteoForecast {
   soilEstimate: {
     time: string | null;
     temperature0cmC: number | null;
-    moisture0to7cm: number | null;
+    moisture0to1cm: number | null;
   };
   daily: OpenMeteoDailyForecast[];
 }
@@ -66,7 +66,7 @@ interface OpenMeteoRawResponse {
   hourly?: {
     time?: string[];
     soil_temperature_0cm?: number[];
-    soil_moisture_0_to_7cm?: number[];
+    soil_moisture_0_to_1cm?: number[];
     uv_index?: number[];
   };
   daily?: {
@@ -211,7 +211,7 @@ export async function fetchOpenMeteoForecast(
   );
   url.searchParams.set(
     "hourly",
-    ["soil_temperature_0cm", "soil_moisture_0_to_7cm", "uv_index"].join(","),
+    ["soil_temperature_0cm", "soil_moisture_0_to_1cm", "uv_index"].join(","),
   );
   url.searchParams.set(
     "daily",
@@ -276,9 +276,9 @@ export async function fetchOpenMeteoForecast(
         soilIndex >= 0
           ? numberOrNull(hourly.soil_temperature_0cm?.[soilIndex])
           : null,
-      moisture0to7cm:
+      moisture0to1cm:
         soilIndex >= 0
-          ? numberOrNull(hourly.soil_moisture_0_to_7cm?.[soilIndex])
+          ? numberOrNull(hourly.soil_moisture_0_to_1cm?.[soilIndex])
           : null,
     },
     daily: dailyDates.map((date, index) => ({
@@ -352,8 +352,8 @@ export function formatOpenMeteoFarmContext(
       (soil.time || "an unavailable model timestamp") +
       ": soil temperature at 0 cm " +
       numberText(soil.temperature0cmC, "°C") +
-      "; modelled soil moisture at 0–7 cm " +
-      numberText(soil.moisture0to7cm, " m³/m³") +
+      "; modelled soil moisture at 0–1 cm " +
+      numberText(soil.moisture0to1cm, " m³/m³") +
       ". These are gridded model estimates, not field-sensor readings or confirmed root-zone moisture.",
     "Daily forecast for the next days:\n" +
       dailyRows.join("\n"),

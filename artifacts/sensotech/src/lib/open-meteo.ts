@@ -36,7 +36,7 @@ export interface OpenMeteoForecast {
   soilEstimate: {
     time: string | null;
     temperature0cmC: number | null;
-    moisture0to7cm: number | null;
+    moisture0to1cm: number | null;
   };
   daily: OpenMeteoDailyForecast[];
 }

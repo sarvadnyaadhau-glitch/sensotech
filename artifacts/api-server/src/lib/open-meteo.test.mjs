@@ -27,7 +27,7 @@ function fixture() {
     hourly: {
       time: ["2026-12-17T15:00", "2026-12-17T16:00"],
       soil_temperature_0cm: [31.2, 31.8],
-      soil_moisture_0_to_7cm: [0.18, 0.19],
+      soil_moisture_0_to_1cm: [0.16, 0.18],
       uv_index: [3.8, 4.2],
     },
     daily: {
@@ -61,7 +61,8 @@ test("requests weather, reference ET0 and shallow soil estimates and normalizes 
   assert.equal(urls[0].hostname, "api.open-meteo.com");
   assert.equal(urls[0].searchParams.get("forecast_days"), "5");
   assert.match(urls[0].searchParams.get("daily") ?? "", /et0_fao_evapotranspiration/);
-  assert.match(urls[0].searchParams.get("hourly") ?? "", /soil_moisture_0_to_7cm/);
+  assert.match(urls[0].searchParams.get("hourly") ?? "", /soil_moisture_0_to_1cm/);
+  assert.doesNotMatch(urls[0].searchParams.get("hourly") ?? "", /soil_moisture_0_to_7cm/);
   assert.match(urls[0].searchParams.get("hourly") ?? "", /uv_index/);
   assert.doesNotMatch(urls[0].searchParams.get("current") ?? "", /uv_index/);
   assert.match(urls[0].searchParams.get("current") ?? "", /wind_direction_10m/);
@@ -74,7 +75,7 @@ test("requests weather, reference ET0 and shallow soil estimates and normalizes 
   assert.equal(result.current.pressureHpa, 1012.6);
   assert.equal(result.current.uvIndex, 4.2);
   assert.equal(result.soilEstimate.temperature0cmC, 31.8);
-  assert.equal(result.soilEstimate.moisture0to7cm, 0.19);
+  assert.equal(result.soilEstimate.moisture0to1cm, 0.18);
   assert.equal(result.daily[1].precipitationProbabilityMax, 75);
   assert.equal(result.daily[1].et0Mm, 3.2);
 });
