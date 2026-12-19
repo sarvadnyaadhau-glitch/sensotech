@@ -11,7 +11,7 @@ test("matches only explicit Maharashtra district names in the farm location", ()
   assert.equal(matchMaharashtraDistrict("Amravati, Maharashtra, India"), "Amravati");
   assert.equal(matchMaharashtraDistrict("Aurangabad, Maharashtra"), "Chhatrapati Sambhajinagar");
   assert.equal(matchMaharashtraDistrict("Osmanabad, Maharashtra"), "Dharashiv");
-  assert.equal(matchMaharashtraDistrict("Akola-like demo location"), null);
+  assert.equal(matchMaharashtraDistrict("Vidarbha region"), null);
   assert.equal(matchMaharashtraDistrict("Maharashtra"), null);
 });
 
