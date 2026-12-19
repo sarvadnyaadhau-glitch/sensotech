@@ -62,6 +62,7 @@ test("requests weather, reference ET0 and shallow soil estimates and normalizes 
   assert.equal(urls[0].searchParams.get("forecast_days"), "5");
   assert.match(urls[0].searchParams.get("daily") ?? "", /et0_fao_evapotranspiration/);
   assert.match(urls[0].searchParams.get("hourly") ?? "", /soil_moisture_0_to_1cm/);
+  assert.doesNotMatch(urls[0].searchParams.get("hourly") ?? "", /soil_moisture_0_to_7cm/);
   assert.match(urls[0].searchParams.get("hourly") ?? "", /uv_index/);
   assert.doesNotMatch(urls[0].searchParams.get("current") ?? "", /uv_index/);
   assert.match(urls[0].searchParams.get("current") ?? "", /wind_direction_10m/);
