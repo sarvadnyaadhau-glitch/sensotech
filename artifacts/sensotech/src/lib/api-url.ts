@@ -32,5 +32,6 @@ export async function apiFetch(
     ...options,
     headers,
     credentials: options.credentials ?? "include",
+    cache: options.cache ?? "no-store",
   });
 }
