@@ -51,6 +51,47 @@ interface Diagnosis {
   photoTips: string[];
 }
 
+interface CropProtectionEvidence {
+  checkedAt: string;
+  crop: string;
+  location: string | null;
+  cropsap: {
+    available: boolean;
+    district: string | null;
+    crop: string | null;
+    sourceUrl: string;
+    advisories: Array<{
+      advisoryDate: string;
+      crop: string;
+      pest: string;
+      incidenceStatus: string;
+      district: string;
+      taluka: string;
+      village: string;
+    }>;
+    notice: string;
+  };
+  universityReferences: Array<{
+    id: string;
+    title: string;
+    scope: string;
+    cropMatch: string;
+    sourceUrl: string;
+  }>;
+  ipmReferences: Array<{
+    id: string;
+    title: string;
+    crop: string;
+    studyLocation: string;
+    studyPeriod: string;
+    matchType: "local-validation" | "regional-reference" | "general-guide";
+    applicability: string;
+    sourceUrl: string;
+    farmerGuidance: string;
+  }>;
+  notice: string;
+}
+
 interface SavedCameraScan {
   id: string;
   farmId: string;
@@ -60,6 +101,7 @@ interface SavedCameraScan {
   generatedAt: string;
   imageCount: number;
   diagnosis: Diagnosis;
+  cropProtectionEvidence?: CropProtectionEvidence;
 }
 
 type ScreenMode = "camera" | "review" | "result" | "history";
@@ -118,6 +160,16 @@ const COPY: Record<Language, Record<string, string>> = {
     urgent: "Urgent",
     noClearIssue: "No clear problem could be identified from these photos.",
     disclaimer: "Photo-based AI guidance is preliminary, not a laboratory test or confirmed diagnosis. Confirm serious concerns with your local KVK or agriculture officer before applying chemicals.",
+    officialEvidence: "Official crop-protection evidence",
+    checkedAt: "Sources checked",
+    noCurrentAdvisory: "No recent crop-and-district matched CROPSAP observation was available for this scan.",
+    villageObservation: "Village surveillance observation — not proof of infestation on this farm.",
+    universitySources: "Maharashtra university references",
+    ipmReferences: "ICAR integrated pest-management references",
+    localValidation: "Local validation",
+    regionalReference: "Regional reference only",
+    generalGuide: "General guide",
+    openSource: "Open official source",
     selected: "photos selected",
     limit: "You can select up to 5 photos.",
     unsupported: "Please select JPG, PNG or WebP photos.",
@@ -189,6 +241,16 @@ const COPY: Record<Language, Record<string, string>> = {
     urgent: "तुरंत जांच",
     noClearIssue: "इन फोटो से कोई स्पष्ट समस्या नहीं पहचानी जा सकी।",
     disclaimer: "फोटो पर आधारित AI सलाह शुरुआती जानकारी है, पक्की जांच या लैब रिपोर्ट नहीं। रसायन डालने से पहले गंभीर समस्या को स्थानीय कृषि अधिकारी या KVK से जांचें।",
+    officialEvidence: "सरकारी और कृषि विश्वविद्यालय के स्रोत",
+    checkedAt: "स्रोत जांचे गए",
+    noCurrentAdvisory: "इस फसल और जिले के लिए हाल की CROPSAP जानकारी नहीं मिली।",
+    villageObservation: "गांव का सर्वे रिकॉर्ड — यह आपके खेत में कीट होने का प्रमाण नहीं है।",
+    universitySources: "महाराष्ट्र कृषि विश्वविद्यालय के स्रोत",
+    ipmReferences: "ICAR एकीकृत कीट प्रबंधन के स्रोत",
+    localValidation: "स्थानीय क्षेत्र में परीक्षण",
+    regionalReference: "दूसरे क्षेत्र का संदर्भ",
+    generalGuide: "सामान्य मार्गदर्शिका",
+    openSource: "आधिकारिक स्रोत खोलें",
     selected: "फोटो चुनी गईं",
     limit: "अधिकतम 5 फोटो चुन सकते हैं।",
     unsupported: "JPG, PNG या WebP फोटो चुनें।",
@@ -260,6 +322,16 @@ const COPY: Record<Language, Record<string, string>> = {
     urgent: "तातडीने तपासा",
     noClearIssue: "या फोटोंमधून स्पष्ट समस्या ओळखता आली नाही.",
     disclaimer: "फोटोवर आधारित AI सल्ला प्राथमिक आहे; ही प्रयोगशाळेतील किंवा निश्चित तपासणी नाही. रसायन वापरण्यापूर्वी गंभीर समस्या स्थानिक KVK किंवा कृषी अधिकाऱ्याकडून तपासा.",
+    officialEvidence: "अधिकृत पीक-संरक्षण पुरावे",
+    checkedAt: "स्रोत तपासले",
+    noCurrentAdvisory: "या पिकासाठी आणि जिल्ह्यासाठी अलीकडील CROPSAP नोंद उपलब्ध नाही.",
+    villageObservation: "गावातील सर्वेक्षण नोंद — याचा अर्थ या शेतात कीड आहे असा नाही.",
+    universitySources: "महाराष्ट्र कृषी विद्यापीठाचे संदर्भ",
+    ipmReferences: "ICAR एकात्मिक कीड व्यवस्थापन संदर्भ",
+    localValidation: "स्थानिक क्षेत्रातील चाचणी",
+    regionalReference: "इतर प्रदेशातील संदर्भ",
+    generalGuide: "सामान्य मार्गदर्शक",
+    openSource: "अधिकृत स्रोत उघडा",
     selected: "फोटो निवडले",
     limit: "जास्तीत जास्त 5 फोटो निवडता येतात.",
     unsupported: "JPG, PNG किंवा WebP फोटो निवडा.",
@@ -346,6 +418,7 @@ export default function CameraAI({ farmId, farmName, lang, onBack }: CameraAIPro
   const [cropStage, setCropStage] = useState("");
   const [analyzing, setAnalyzing] = useState(false);
   const [diagnosis, setDiagnosis] = useState<Diagnosis | null>(null);
+  const [cropProtectionEvidence, setCropProtectionEvidence] = useState<CropProtectionEvidence | null>(null);
   const [history, setHistory] = useState<SavedCameraScan[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState("");
@@ -492,6 +565,7 @@ export default function CameraAI({ farmId, farmName, lang, onBack }: CameraAIPro
     setAnalyzing(true);
     setError("");
     setDiagnosis(null);
+    setCropProtectionEvidence(null);
     try {
       const images = await Promise.all(photos.map(async (photo) => ({
         name: photo.file.name,
@@ -515,6 +589,9 @@ export default function CameraAI({ farmId, farmName, lang, onBack }: CameraAIPro
         throw new Error(typeof payload.error === "string" ? payload.error : copy.analyzeError);
       }
       setDiagnosis(payload.diagnosis as Diagnosis);
+      setCropProtectionEvidence(payload.cropProtectionEvidence && typeof payload.cropProtectionEvidence === "object"
+        ? payload.cropProtectionEvidence as CropProtectionEvidence
+        : null);
       setHistorySaved(payload.savedToHistory === true);
       if (payload.scan && typeof payload.scan.id === "string") {
         setHistory((previous) => [payload.scan as SavedCameraScan, ...previous.filter((item) => item.id !== payload.scan.id)].slice(0, 5));
@@ -547,6 +624,7 @@ export default function CameraAI({ farmId, farmName, lang, onBack }: CameraAIPro
 
   const openSavedReport = (scan: SavedCameraScan) => {
     setDiagnosis(scan.diagnosis);
+    setCropProtectionEvidence(scan.cropProtectionEvidence ?? null);
     setCropType(scan.cropType);
     setCropStage(scan.cropStage);
     setHistorySaved(true);
@@ -852,6 +930,7 @@ export default function CameraAI({ farmId, farmName, lang, onBack }: CameraAIPro
               </div>
             )}
 
+            {cropProtectionEvidence && <CropProtectionPanel evidence={cropProtectionEvidence} copy={copy} />}
             {diagnosis.nextSteps.length > 0 && <InfoList title={copy.nextSteps} items={diagnosis.nextSteps} />}
             {diagnosis.treatmentGuidance.length > 0 && <InfoList title={copy.treatment} items={diagnosis.treatmentGuidance} />}
             {diagnosis.prevention.length > 0 && <InfoList title={copy.prevention} items={diagnosis.prevention} />}
@@ -894,6 +973,79 @@ export default function CameraAI({ farmId, farmName, lang, onBack }: CameraAIPro
         </div>
       </main>
     </div>
+  );
+}
+
+function CropProtectionPanel({ evidence, copy }: { evidence: CropProtectionEvidence; copy: Record<string, string> }) {
+  const ipmLabel = (matchType: CropProtectionEvidence["ipmReferences"][number]["matchType"]) =>
+    matchType === "local-validation"
+      ? copy.localValidation
+      : matchType === "regional-reference"
+        ? copy.regionalReference
+        : copy.generalGuide;
+
+  return (
+    <section className="rounded-2xl border border-cyan-300/20 bg-cyan-300/[0.045] p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-base font-black">{copy.officialEvidence}</h3>
+        <span className="text-[10px] text-white/45">{copy.checkedAt}: {new Date(evidence.checkedAt).toLocaleString()}</span>
+      </div>
+
+      <div className="mt-3 rounded-xl border border-white/10 bg-black/15 p-3">
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-sm font-bold text-white">CROPSAP · {evidence.cropsap.district ?? "District not matched"}</p>
+          <a href={evidence.cropsap.sourceUrl} target="_blank" rel="noreferrer" className="text-[11px] font-semibold text-cyan-200 underline underline-offset-2">{copy.openSource}</a>
+        </div>
+        {evidence.cropsap.advisories.length > 0 ? (
+          <div className="mt-2 space-y-2">
+            {evidence.cropsap.advisories.map((item, index) => (
+              <div key={item.advisoryDate + item.village + item.pest + index} className="rounded-lg bg-white/[0.045] p-2.5">
+                <p className="text-sm font-semibold text-white">{item.pest} · {item.incidenceStatus}</p>
+                <p className="mt-1 text-xs text-white/65">{item.crop} · {item.advisoryDate} · {item.village}, {item.taluka}</p>
+                <p className="mt-1 text-[11px] leading-4 text-amber-100/80">{copy.villageObservation}</p>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="mt-2 text-xs leading-5 text-white/60">{copy.noCurrentAdvisory} {evidence.cropsap.notice}</p>
+        )}
+      </div>
+
+      {evidence.universityReferences.length > 0 && (
+        <div className="mt-3">
+          <h4 className="mb-2 text-sm font-bold text-white">{copy.universitySources}</h4>
+          <div className="space-y-2">
+            {evidence.universityReferences.map((item) => (
+              <article key={item.id} className="rounded-xl border border-white/10 bg-white/[0.035] p-3">
+                <a href={item.sourceUrl} target="_blank" rel="noreferrer" className="text-sm font-semibold text-cyan-200 underline underline-offset-2">{item.title}</a>
+                <p className="mt-1 text-xs leading-5 text-white/65">{item.scope}</p>
+                <p className="mt-1 text-xs leading-5 text-white/75">{item.cropMatch}</p>
+              </article>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {evidence.ipmReferences.length > 0 && (
+        <div className="mt-3">
+          <h4 className="mb-2 text-sm font-bold text-white">{copy.ipmReferences}</h4>
+          <div className="space-y-2">
+            {evidence.ipmReferences.map((item) => (
+              <article key={item.id} className="rounded-xl border border-white/10 bg-white/[0.035] p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <a href={item.sourceUrl} target="_blank" rel="noreferrer" className="text-sm font-semibold text-cyan-200 underline underline-offset-2">{item.title}</a>
+                  <span className="rounded-full bg-white/10 px-2 py-1 text-[10px] text-white/65">{ipmLabel(item.matchType)}</span>
+                </div>
+                <p className="mt-1 text-xs leading-5 text-white/60">{item.studyLocation} · {item.studyPeriod}</p>
+                <p className="mt-1 text-xs leading-5 text-white/70">{item.applicability}</p>
+              </article>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <p className="mt-3 text-[11px] leading-5 text-white/50">{evidence.notice}</p>
+    </section>
   );
 }
 
