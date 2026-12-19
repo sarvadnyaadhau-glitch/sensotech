@@ -177,7 +177,7 @@ const SATELLITE_AI_COPY: Record<
       "Kya is image se pest ya disease confirm ho sakta hai?",
       "Ab khet mein mujhe kya check karna chahiye?"
     ],
-    reportPrompt: "Saved farm ki sabhi available Sentinel-2, Sentinel-1, NASA GIBS (GPM rainfall aur SMAP regional context), ECOSTRESS aur Bhoonidhi connected hone par ISRO NISAR/Resourcesat scenes analyse karein. Crop-health changes, field scouting hotspots, possible water-stress/waterlogging zones aur farmer ke practical actions par focus karein. Agle 10 din ka pest-risk outlook tabhi dein jab verified local pest observations, crop stage, weather forecast aur validated pest model available hon; warna clearly batayein ki reliable forecast abhi supported nahi hai.",
+    reportPrompt: "Saved farm ki sabhi available Sentinel-2, Sentinel-1, NASA GIBS (GPM rainfall aur SMAP regional context), ECOSTRESS aur Bhoonidhi connected hone par ISRO NISAR/Resourcesat/EOS-04 scenes analyse karein. EOS-04 ka 500 m surface-moisture product sirf regional context hai, small farm ke andar irrigation zones nahi. Crop-health changes, field scouting hotspots, possible water-stress/waterlogging zones aur farmer ke practical actions par focus karein. Agle 10 din ka pest-risk outlook tabhi dein jab verified local pest observations, crop stage, weather forecast aur validated pest model available hon; warna clearly batayein ki reliable forecast abhi supported nahi hai.",
     reportReady: "Jitni satellite layers ki usable images mili, un sabka combined report ban gaya hai."
   },
   mr: {
@@ -197,7 +197,7 @@ const SATELLITE_AI_COPY: Record<
       "या प्रतिमेतून कीड किंवा रोग निश्चित होतो का?",
       "आता शेतात काय तपासावे?"
     ],
-    reportPrompt: "या शेतासाठी उपलब्ध Sentinel-2, Sentinel-1, NASA GIBS (GPM पावसाचा अंदाज आणि SMAP प्रादेशिक माती-ओलावा संदर्भ), ECOSTRESS आणि Bhoonidhi जोडलेले असल्यास ISRO NISAR/Resourcesat प्रतिमा तपासा. पिकांच्या स्थितीतील बदल, तपासणीची ठिकाणे, संभाव्य पाणी-ताण/पाणी साचण्याचे भाग आणि शेतकऱ्यांसाठी व्यावहारिक कृती यांवर लक्ष द्या. पुढील १० दिवसांचा कीड-धोका फक्त पडताळलेली स्थानिक कीड निरीक्षणे, पिकाची अवस्था, हवामान अंदाज आणि प्रमाणित कीड-मॉडेल उपलब्ध असल्यासच द्या; अन्यथा विश्वासार्ह अंदाजासाठी माहिती अपुरी असल्याचे स्पष्ट सांगा.",
+    reportPrompt: "या शेतासाठी उपलब्ध Sentinel-2, Sentinel-1, NASA GIBS (GPM पावसाचा अंदाज आणि SMAP प्रादेशिक माती-ओलावा संदर्भ), ECOSTRESS आणि Bhoonidhi जोडलेले असल्यास ISRO NISAR/Resourcesat/EOS-04 प्रतिमा तपासा. EOS-04 चे 500 मीटर पृष्ठभाग-माती-ओलावा उत्पादन केवळ प्रादेशिक संदर्भ आहे; लहान शेतातील सिंचन क्षेत्र दाखवत नाही. पिकांच्या स्थितीतील बदल, तपासणीची ठिकाणे, संभाव्य पाणी-ताण/पाणी साचण्याचे भाग आणि शेतकऱ्यांसाठी व्यावहारिक कृती यांवर लक्ष द्या. पुढील १० दिवसांचा कीड-धोका फक्त पडताळलेली स्थानिक कीड निरीक्षणे, पिकाची अवस्था, हवामान अंदाज आणि प्रमाणित कीड-मॉडेल उपलब्ध असल्यासच द्या; अन्यथा विश्वासार्ह अंदाजासाठी माहिती अपुरी असल्याचे स्पष्ट सांगा.",
     reportReady: "उपलब्ध satellite layers च्या सर्व वापरण्यायोग्य प्रतिमांचा एकत्रित अहवाल तयार झाला."
   }
 };
@@ -1315,7 +1315,7 @@ export default function SatelliteView({
                 </div>
                 <h2 className="text-lg font-bold text-white">Copernicus Sentinel + NASA open satellite imagery</h2>
                 <p className="mt-1 max-w-2xl text-sm text-white/55">
-                  Sentinel-2 optical, Sentinel-1 radar, NASA GIBS including GPM rainfall and SMAP regional context, plus ISRO NISAR/Resourcesat previews when Bhoonidhi access is configured. Regional layers never replace field scouting.
+                  Sentinel-2 optical, Sentinel-1 radar, NASA GIBS including GPM rainfall and SMAP regional context, plus ISRO NISAR/Resourcesat/EOS-04 previews when Bhoonidhi access is configured. EOS-04's 500 m soil-moisture product is regional context only. Regional layers never replace field scouting.
                 </p>
               </div>
               <div
