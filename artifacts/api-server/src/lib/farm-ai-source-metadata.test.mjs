@@ -15,6 +15,7 @@ const base = {
   pocraSoilContext: { available: false },
   cropsapContext: { available: false },
   ipmContext: { available: true },
+  gkmsContext: { available: false, district: null },
 };
 
 test("includes VNMKV variety references in action-plan source metadata", () => {
@@ -48,4 +49,18 @@ test("keeps VNMKV provenance explicit when the action plan uses safe fallback", 
   assert.deepEqual(sources.vnmkv2026VarietyReferences, []);
   assert.deepEqual(sources.dbskkvAgronomy2023Recommendations, []);
   assert.equal(sources.fallback, true);
+});
+
+test("includes IMD GKMS district bulletin provenance in action-plan source metadata", () => {
+  const gkms = {
+    available: true,
+    district: "Akola",
+    sourceUrl: "https://imdagrimet.gov.in/Services/DistrictBulletin.php?district=Akola&language=English&state=Maharashtra",
+    retrievedAt: "2026-12-19T08:00:00.000Z",
+    documentType: "application/pdf",
+    sizeBytes: 2048,
+    notice: "Check printed issue and validity dates.",
+  };
+  const sources = buildFarmAiActionPlanSourceMetadata({ ...base, gkmsContext: gkms });
+  assert.deepEqual(sources.gkmsContext, gkms);
 });

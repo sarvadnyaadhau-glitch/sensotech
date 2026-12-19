@@ -159,6 +159,16 @@ type IpmSource = {
   notice: string;
 };
 
+type GkmsSource = {
+  available: boolean;
+  district: string | null;
+  sourceUrl: string;
+  retrievedAt: string;
+  documentType: "application/pdf" | null;
+  sizeBytes: number | null;
+  notice: string;
+};
+
 type RecommendationCard = {
   status: "ready" | "check" | "hold";
   title: string;
@@ -209,13 +219,14 @@ export default function AIAdvisor({
   } | null>(null);
   const [planning, setPlanning] = useState(false);
   const [planError, setPlanError] = useState("");
-  const [planSources, setPlanSources] = useState<{ sensorFresh: boolean; weatherAvailable: boolean; satelliteAvailable: boolean; pdkvAdvisories?: PdkvAdvisorySource[]; pdkv2026Recommendations?: PdkvAgresco2026Source[]; mpkv2026Recommendations?: Mpkv2026Source[]; vnmkv2026VarietyReferences?: Vnmkv2026Source[]; dbskkvAgronomy2023Recommendations?: Dbskkv2023Source[]; pocraSoilContext?: PocraSoilSource; cropsapContext?: CropsapSource; ipmContext?: IpmSource } | null>(null);
+  const [planSources, setPlanSources] = useState<{ sensorFresh: boolean; weatherAvailable: boolean; satelliteAvailable: boolean; pdkvAdvisories?: PdkvAdvisorySource[]; pdkv2026Recommendations?: PdkvAgresco2026Source[]; mpkv2026Recommendations?: Mpkv2026Source[]; vnmkv2026VarietyReferences?: Vnmkv2026Source[]; dbskkvAgronomy2023Recommendations?: Dbskkv2023Source[]; pocraSoilContext?: PocraSoilSource; cropsapContext?: CropsapSource; ipmContext?: IpmSource; gkmsContext?: GkmsSource } | null>(null);
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState("");
   const [answerPocraSource, setAnswerPocraSource] = useState<PocraSoilSource | null>(null);
   const [answerCropsapSource, setAnswerCropsapSource] = useState<CropsapSource | null>(null);
   const [answerIpmSource, setAnswerIpmSource] = useState<IpmSource | null>(null);
   const [answerDbskkvReferences, setAnswerDbskkvReferences] = useState<Dbskkv2023Source[]>([]);
+  const [answerGkmsSource, setAnswerGkmsSource] = useState<GkmsSource | null>(null);
   const [error, setError] = useState("");
   const [asking, setAsking] = useState(false);
   const autoPlanKey = useRef("");
@@ -258,6 +269,7 @@ export default function AIAdvisor({
     setAnswerCropsapSource(null);
     setAnswerIpmSource(null);
     setAnswerDbskkvReferences([]);
+    setAnswerGkmsSource(null);
     setQuestion(cleanQuestion);
 
     try {
@@ -294,7 +306,7 @@ export default function AIAdvisor({
       const payload = (await response.json().catch(() => ({}))) as {
         answer?: string;
         error?: string;
-        dataSources?: { pocraSoilContext?: PocraSoilSource; cropsapContext?: CropsapSource; ipmContext?: IpmSource; dbskkvAgronomy2023Recommendations?: Dbskkv2023Source[] };
+        dataSources?: { pocraSoilContext?: PocraSoilSource; cropsapContext?: CropsapSource; ipmContext?: IpmSource; dbskkvAgronomy2023Recommendations?: Dbskkv2023Source[]; gkmsContext?: GkmsSource };
       };
 
       if (!response.ok || !payload.answer) {
@@ -305,6 +317,7 @@ export default function AIAdvisor({
       setAnswerCropsapSource(payload.dataSources?.cropsapContext?.available ? payload.dataSources.cropsapContext : null);
       setAnswerIpmSource(payload.dataSources?.ipmContext?.available ? payload.dataSources.ipmContext : null);
       setAnswerDbskkvReferences(Array.isArray(payload.dataSources?.dbskkvAgronomy2023Recommendations) ? payload.dataSources.dbskkvAgronomy2023Recommendations : []);
+      setAnswerGkmsSource(payload.dataSources?.gkmsContext?.available ? payload.dataSources.gkmsContext : null);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "AI service is temporarily unavailable.");
     } finally {
@@ -660,6 +673,18 @@ export default function AIAdvisor({
               <p className="mt-2 text-[10px] leading-4 text-amber-100/75">{answerIpmSource.notice}</p>
             </div>
           )}
+
+          {answerGkmsSource?.available && (
+            <div className="mt-2 rounded-xl border border-sky-700/30 bg-sky-950/15 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[10px] font-bold uppercase tracking-wide text-sky-100">IMD GKMS official district bulletin</p>
+                <a href={answerGkmsSource.sourceUrl} target="_blank" rel="noreferrer" className="text-[10px] text-sky-200 underline">Open IMD bulletin PDF</a>
+              </div>
+              <p className="mt-1 text-[10px] text-white/60">{answerGkmsSource.district} district · Retrieved {new Date(answerGkmsSource.retrievedAt).toLocaleString()}</p>
+              <p className="mt-2 text-[10px] leading-4 text-sky-100/75">{answerGkmsSource.notice}</p>
+            </div>
+          )}
+
           {answerDbskkvReferences.length > 0 && (
             <div className="mt-2 rounded-xl border border-amber-700/30 bg-amber-950/15 p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -952,6 +977,18 @@ export default function AIAdvisor({
                   DBSKKV Agronomy 2023 · Historical · {source.district}
                 </a>
               ))}
+
+              {planSources?.gkmsContext?.available && (
+                <a
+                  href={planSources.gkmsContext.sourceUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  title={planSources.gkmsContext.notice}
+                  className="inline-flex rounded-full border border-sky-700/40 bg-sky-900/20 px-2.5 py-1 text-[10px] text-sky-100 hover:bg-sky-800/40"
+                >
+                  IMD GKMS · {planSources.gkmsContext.district} district bulletin
+                </a>
+              )}
               {planSources?.vnmkv2026VarietyReferences?.map((source) => (
                 <a
                   key={source.id}
