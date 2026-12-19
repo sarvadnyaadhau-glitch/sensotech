@@ -242,7 +242,7 @@ The satellite module is designed for crop-health change detection, scouting hots
 
 A next-10-day pest forecast must combine crop and crop stage, forecast weather, verified local pest history or trap/scouting observations, and a validated crop-pest model. If any critical evidence is missing, the report must state that a reliable forecast is not yet supported. Satellite imagery alone cannot identify individual insects or confirm a pest species.
 
-GPM IMERG (~10–11 km) and SMAP (~9 km, top surface layer) provide regional context only. They must never be presented as farm-internal stress zones. Field-level water-stress evidence must rely on suitable higher-resolution time-series, weather and ground checks.
+GPM IMERG (~10–11 km) and SMAP (~9 km, top surface layer) provide regional context only. ISRO EOS-04 surface soil moisture adds a higher-resolution 500 m product with a 17-day repeat/composite, but one pixel still covers about 25 hectares. These products can support larger-area water/drought context, not accurate irrigation zones inside a small farm. Field-level water-stress evidence must rely on suitable higher-resolution time-series, weather and ground checks.
 
 ## NASA GPM IMERG and SMAP browse layers
 
@@ -255,8 +255,9 @@ These are public NASA GIBS browse images and do not require new Render credentia
 ## ISRO NRSC Bhoonidhi — NISAR and Resourcesat-2A
 
 The API connector searches the official Bhoonidhi STAC catalogue for the saved farm polygon and selected date window. It attempts the following collections:
-- NISAR: `NISAR_SSAR-Beta_GSLC`, `NISAR_SSAR-Beta_GCOV`.
+- NISAR S-band: `NISAR_SSAR-Beta_RSLC`, `NISAR_SSAR-Beta_GSLC`, `NISAR_SSAR-Beta_GCOV`.
 - Resourcesat-2A: `ResourceSat-2A_LISS4-MX70_L2`, `ResourceSat-2A_LISS3_BOA`, `ResourceSat-2A_AWIFS_BOA`.
+- EOS-04 (RISAT-1A): `EOS-04_SAR-MRS_SM`, ISRO's 500 m operational surface-soil-moisture product derived from C-band SAR and SMAP, with a 17-day repeat/composite.
 
 A scene is attached to the field report only when its STAC item includes an HTTPS image preview asset hosted by Bhoonidhi. The connector does not download raw ZIP/HDF products and never treats a product archive as an image. If preview assets are absent, the layer is reported as unavailable rather than fabricating imagery.
 
@@ -270,7 +271,7 @@ A scene is attached to the field report only when its STAC item includes an HTTP
 4. Never put these values in frontend variables or GitHub.
 5. The `/api/satellite/status` response reports whether Bhoonidhi credentials are configured.
 
-Bhoonidhi policy distinguishes free open products from finer-resolution paid products; free access does not mean every product, API call or download is unrestricted. Use only products the account is authorized to access and retain the source/licensing metadata.
+Bhoonidhi policy distinguishes free open products from finer-resolution paid products; free access does not mean every product, API call or download is unrestricted. Use only products the account is authorized to access and retain the source/licensing metadata. EOS-04's operational 500 m soil-moisture product is described by ISRO as an open-data resource; it is a surface-moisture context product, not a small-farm row-level irrigation map.
 
 Official API documentation: https://bhoonidhi.nrsc.gov.in/bhoonidhi-api/
 
