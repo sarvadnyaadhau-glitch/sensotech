@@ -1,4 +1,8 @@
-import { matchMaharashtraDistrict } from "./imd-gkms-bulletins";
+function isAkolaLocation(location: string): boolean {
+  const tokens = location.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().split(/\\s+/);
+  return tokens.includes("akola");
+}
+
 
 /**
  * Verified pilot extraction from the Government of Maharashtra DES
@@ -223,8 +227,9 @@ function buildAkolaPrompt(source: AkolaDsaSource): string {
 }
 
 export function buildAkolaDsa2025_26Context(location: string): AkolaDsaContext {
-  const district = matchMaharashtraDistrict(location);
-  if (district !== "Akola") {
+  const isAkola = isAkolaLocation(location);
+  const district = isAkola ? "Akola" : null;
+  if (!isAkola) {
     const source = unavailableSource(district);
     return { source, promptContext: buildAkolaPrompt(source) };
   }
