@@ -717,6 +717,7 @@ router.post("/ask", async (req, res) => {
       cropPurpose: context.cropPurpose,
     });
     const vnmkv2026 = buildVnmkv2026Context({ crop: context.crop, location: context.location });
+    const dbskkv2023 = buildDbskkvAgronomy2023Context({ crop: context.crop, location: context.location, season: context.cropSeason });
     const ipmContext = buildIpmContext({ crop: context.crop, location: context.location });
     const systemPrompt = [
       "You are SENSOTECH, a practical farm helper for Indian farmers.",
@@ -731,6 +732,7 @@ router.post("/ask", async (req, res) => {
       pdkv2026.promptContext,
       mpkv2026.promptContext,
       vnmkv2026.promptContext,
+      dbskkv2023.promptContext,
       pocraSoilContext.promptContext,
       cropsapContext.promptContext,
       ipmContext.promptContext,
@@ -787,6 +789,8 @@ router.post("/ask", async (req, res) => {
         mpkv2026Recommendations: mpkv2026.matchedRecommendations,
         vnmkv2026VarietyReferencesAvailable: vnmkv2026.matchedRecommendations.length > 0,
         vnmkv2026VarietyReferences: vnmkv2026.matchedRecommendations,
+        dbskkvAgronomy2023RecommendationsAvailable: dbskkv2023.matchedRecommendations.length > 0,
+        dbskkvAgronomy2023Recommendations: dbskkv2023.matchedRecommendations,
         pocraSoilContext,
         cropsapContext,
         ipmContext,
