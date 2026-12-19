@@ -537,63 +537,6 @@ export default function FarmDashboard({
               </div>
             )}
 
-            {weatherForecast && (
-              <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
-                {[
-                  {
-                    label: "Rain expected",
-                    value: formatWeatherNumber(weatherForecast.daily[0]?.precipitationMm ?? null, " mm"),
-                    detail: "Today · forecast",
-                  },
-                  {
-                    label: "Rain probability",
-                    value: formatWeatherNumber(weatherForecast.daily[0]?.precipitationProbabilityMax ?? null, "%"),
-                    detail: "Today's maximum",
-                  },
-                  {
-                    label: "Reference ET₀",
-                    value: formatWeatherNumber(weatherForecast.daily[0]?.et0Mm ?? null, " mm"),
-                    detail: "FAO reference · daily",
-                  },
-                  {
-                    label: "Air humidity",
-                    value: formatWeatherNumber(weatherForecast.current.relativeHumidityPercent, "%"),
-                    detail: "Current model snapshot",
-                  },
-                  {
-                    label: "Feels like",
-                    value: formatWeatherNumber(weatherForecast.current.apparentTemperatureC, "°C"),
-                    detail: "Apparent temperature",
-                  },
-                  {
-                    label: "UV index",
-                    value: formatWeatherNumber(weatherForecast.current.uvIndex, ""),
-                    detail: "Current model estimate",
-                  },
-                  {
-                    label: "Air pressure",
-                    value: formatWeatherNumber(weatherForecast.current.pressureHpa, " hPa"),
-                    detail: "Mean sea-level pressure",
-                  },
-                  {
-                    label: "Surface soil temp",
-                    value: formatWeatherNumber(weatherForecast.soilEstimate.temperature0cmC, "°C"),
-                    detail: "Model estimate · 0 cm",
-                  },
-                  {
-                    label: "Shallow soil moisture",
-                    value: formatWeatherNumber(weatherForecast.soilEstimate.moisture0to7cm, " m³/m³"),
-                    detail: "Model estimate · 0–7 cm",
-                  },
-                ].map((metric) => (
-                  <div key={metric.label} className="rounded-xl border border-white/10 bg-black/20 px-3 py-2.5">
-                    <p className="text-[10px] text-white/45">{metric.label}</p>
-                    <p className="mt-1 text-base font-bold text-white">{metric.value}</p>
-                    <p className="text-[9px] text-white/35">{metric.detail}</p>
-                  </div>
-                ))}
-              </div>
-            )}
             {weatherError && !weatherLoading && (
               <div className="mt-3 rounded-xl border border-amber-400/20 bg-amber-400/[0.06] px-3 py-2.5">
                 <p className="text-xs text-amber-100/80">Weather could not be loaded for “{weatherLocation}”. {weatherError}</p>
@@ -602,7 +545,7 @@ export default function FarmDashboard({
             )}
             {weatherForecast && (
               <p className="mt-2 text-[9px] leading-relaxed text-white/35">
-                Weather data by Open-Meteo.com. ET₀ is reference evapotranspiration; shallow-soil values are gridded model estimates, not SENSOTECH sensor readings.
+                Weather forecast by Open-Meteo.com. Air-flow readings are regional model estimates, not on-field anemometer measurements.
               </p>
             )}
           </div>
