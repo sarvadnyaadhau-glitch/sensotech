@@ -1,0 +1,38 @@
+export type FarmAiActionPlanSourceMetadataInput = {
+  sensorFresh: boolean;
+  weatherAvailable: boolean;
+  satelliteAvailable: boolean;
+  cameraScanAvailable?: boolean;
+  pdkvAdvisories: unknown[];
+  pdkv2026Recommendations: unknown[];
+  mpkv2026Recommendations: unknown[];
+  vnmkv2026VarietyReferences: unknown[];
+  pocraSoilContext: unknown;
+  cropsapContext: unknown;
+  ipmContext: unknown;
+  fallback?: boolean;
+};
+
+/**
+ * Keep the action-plan source payload consistent with the source context
+ * actually used to generate the plan. In particular, VNMKV variety-release
+ * references must be surfaced beside the other university references.
+ */
+export function buildFarmAiActionPlanSourceMetadata(
+  input: FarmAiActionPlanSourceMetadataInput,
+) {
+  return {
+    sensorFresh: input.sensorFresh,
+    weatherAvailable: input.weatherAvailable,
+    satelliteAvailable: input.satelliteAvailable,
+    cameraScanAvailable: input.cameraScanAvailable ?? false,
+    pdkvAdvisories: input.pdkvAdvisories,
+    pdkv2026Recommendations: input.pdkv2026Recommendations,
+    mpkv2026Recommendations: input.mpkv2026Recommendations,
+    vnmkv2026VarietyReferences: input.vnmkv2026VarietyReferences,
+    pocraSoilContext: input.pocraSoilContext,
+    cropsapContext: input.cropsapContext,
+    ipmContext: input.ipmContext,
+    ...(input.fallback === true ? { fallback: true } : {}),
+  };
+}
