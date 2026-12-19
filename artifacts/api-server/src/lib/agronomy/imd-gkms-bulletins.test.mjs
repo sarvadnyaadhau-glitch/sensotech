@@ -43,7 +43,7 @@ test("attaches only a validated official PDF and exposes provenance metadata", a
   assert.equal(context.documentPart?.inlineData.mimeType, "application/pdf");
   assert.match(context.promptContext, /printed issue date/i);
   assert.match(context.promptContext, /forecast-validity/i);
-  assert.match(context.promptContext, /Never repeat or derive pesticide/i);
+  assert.match(context.promptContext, /Do not repeat or derive pesticide/i);
 });
 
 test("rejects non-official redirects", async () => {
