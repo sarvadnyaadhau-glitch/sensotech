@@ -1154,7 +1154,10 @@ router.post("/ask", async (req, res) => {
               savedBoundary.geometry, from, to, item.collection,
             );
             imageResponse = bhoonidhiResult.response;
-            bounds = getExpandedImageBounds(savedBoundary.geometry);
+            // Only draw the saved farm boundary when the STAC scene provides a
+            // verified geospatial extent for its preview. Never assume a thumbnail
+            // is already cropped to the requested farm polygon.
+            bounds = bhoonidhiResult.scene.bounds;
             observation =
               "Bhoonidhi scene " + bhoonidhiResult.scene.id +
               "; collection " + bhoonidhiResult.scene.collection +
