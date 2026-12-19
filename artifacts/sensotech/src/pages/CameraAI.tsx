@@ -51,6 +51,15 @@ interface Diagnosis {
   photoTips: string[];
 }
 
+interface CropIdentification {
+  cropName: string;
+  scientificName: string;
+  confidence: "provided" | "high" | "medium" | "low";
+  source: "farmer" | "image";
+  visibleEvidence: string;
+  alternatives: string[];
+}
+
 interface CropProtectionEvidence {
   checkedAt: string;
   crop: string;
@@ -101,6 +110,7 @@ interface SavedCameraScan {
   generatedAt: string;
   imageCount: number;
   diagnosis: Diagnosis;
+  cropIdentification?: CropIdentification;
   cropProtectionEvidence?: CropProtectionEvidence;
 }
 
@@ -190,6 +200,15 @@ const COPY: Record<Language, Record<string, string>> = {
     savedToHistory: "Scan report saved privately for this farm.",
     historySaveFailed: "Report generated, but it could not be saved to history. You can still read it now.",
     unknownCrop: "Crop not specified",
+    cropIdentification: "Crop identification",
+    farmerProvided: "Provided by you",
+    aiDetected: "AI detected",
+    highConfidence: "High confidence",
+    tentative: "Tentative — please verify",
+    notIdentified: "Could not reliably identify this crop",
+    scientificName: "Scientific name",
+    visibleEvidenceLabel: "Visible clues",
+    alternatives: "Other possible crops",
   },
   hi: {
     title: "Camera AI",
@@ -271,6 +290,15 @@ const COPY: Record<Language, Record<string, string>> = {
     savedToHistory: "रिपोर्ट इस खेत के निजी जांच इतिहास में सेव हो गई है।",
     historySaveFailed: "रिपोर्ट बन गई, लेकिन इतिहास में सेव नहीं हो सकी। आप अभी इसे पढ़ सकते हैं।",
     unknownCrop: "फसल का नाम नहीं दिया",
+    cropIdentification: "फसल की पहचान",
+    farmerProvided: "आपने नाम दिया",
+    aiDetected: "AI ने फोटो से पहचाना",
+    highConfidence: "पहचान पर अच्छा भरोसा",
+    tentative: "संभावित पहचान — पुष्टि करें",
+    notIdentified: "फसल की पक्की पहचान नहीं हो सकी",
+    scientificName: "वैज्ञानिक नाम",
+    visibleEvidenceLabel: "फोटो में दिखे संकेत",
+    alternatives: "दूसरी संभावित फसलें",
   },
   mr: {
     title: "Camera AI",
@@ -352,6 +380,15 @@ const COPY: Record<Language, Record<string, string>> = {
     savedToHistory: "अहवाल या शेताच्या खाजगी तपासणी इतिहासात सेव्ह झाला आहे.",
     historySaveFailed: "अहवाल तयार झाला, पण इतिहासात सेव्ह करता आला नाही. तुम्ही तो आत्ता वाचू शकता.",
     unknownCrop: "पीक नमूद केलेले नाही",
+    cropIdentification: "पिकाची ओळख",
+    farmerProvided: "तुम्ही दिलेले नाव",
+    aiDetected: "AI ने फोटोवरून ओळखले",
+    highConfidence: "ओळखीबाबत चांगला विश्वास",
+    tentative: "संभाव्य ओळख — कृपया खात्री करा",
+    notIdentified: "पीक निश्चितपणे ओळखता आले नाही",
+    scientificName: "शास्त्रीय नाव",
+    visibleEvidenceLabel: "फोटोत दिसणारे संकेत",
+    alternatives: "इतर संभाव्य पिके",
   },
 };
 
@@ -418,6 +455,7 @@ export default function CameraAI({ farmId, farmName, lang, onBack }: CameraAIPro
   const [cropStage, setCropStage] = useState("");
   const [analyzing, setAnalyzing] = useState(false);
   const [diagnosis, setDiagnosis] = useState<Diagnosis | null>(null);
+  const [cropIdentification, setCropIdentification] = useState<CropIdentification | null>(null);
   const [cropProtectionEvidence, setCropProtectionEvidence] = useState<CropProtectionEvidence | null>(null);
   const [history, setHistory] = useState<SavedCameraScan[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
@@ -565,6 +603,7 @@ export default function CameraAI({ farmId, farmName, lang, onBack }: CameraAIPro
     setAnalyzing(true);
     setError("");
     setDiagnosis(null);
+    setCropIdentification(null);
     setCropProtectionEvidence(null);
     try {
       const images = await Promise.all(photos.map(async (photo) => ({
@@ -589,6 +628,13 @@ export default function CameraAI({ farmId, farmName, lang, onBack }: CameraAIPro
         throw new Error(typeof payload.error === "string" ? payload.error : copy.analyzeError);
       }
       setDiagnosis(payload.diagnosis as Diagnosis);
+      const detectedCrop = payload.cropIdentification && typeof payload.cropIdentification === "object"
+        ? payload.cropIdentification as CropIdentification
+        : null;
+      setCropIdentification(detectedCrop);
+      if (detectedCrop?.source === "image" && detectedCrop.confidence === "high" && detectedCrop.cropName) {
+        setCropType(detectedCrop.cropName);
+      }
       setCropProtectionEvidence(payload.cropProtectionEvidence && typeof payload.cropProtectionEvidence === "object"
         ? payload.cropProtectionEvidence as CropProtectionEvidence
         : null);
@@ -624,6 +670,7 @@ export default function CameraAI({ farmId, farmName, lang, onBack }: CameraAIPro
 
   const openSavedReport = (scan: SavedCameraScan) => {
     setDiagnosis(scan.diagnosis);
+    setCropIdentification(scan.cropIdentification ?? null);
     setCropProtectionEvidence(scan.cropProtectionEvidence ?? null);
     setCropType(scan.cropType);
     setCropStage(scan.cropStage);
@@ -817,6 +864,7 @@ export default function CameraAI({ farmId, farmName, lang, onBack }: CameraAIPro
                         {copy[scan.diagnosis.severity] ?? copy.uncertain}
                       </span>
                     </div>
+                    <p className="mt-1 text-[11px] text-emerald-200/75">{scan.cropType || scan.cropIdentification?.cropName || copy.unknownCrop}</p>
                     <p className="mt-3 line-clamp-2 text-sm leading-5 text-white/70">{scan.diagnosis.summary}</p>
                     <span className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-emerald-200">
                       {copy.viewReport} <span aria-hidden="true">→</span>
@@ -912,6 +960,8 @@ export default function CameraAI({ farmId, farmName, lang, onBack }: CameraAIPro
               <p className="text-sm leading-6 text-white/90">{diagnosis.summary || copy.noClearIssue}</p>
               {diagnosis.cropAssessment && <p className="mt-3 border-t border-white/10 pt-3 text-sm leading-6 text-white/70">{diagnosis.cropAssessment}</p>}
             </div>
+
+            {cropIdentification && <CropIdentificationPanel identification={cropIdentification} copy={copy} />}
 
             {diagnosis.possibleIssues.length > 0 && (
               <div className="space-y-3">
