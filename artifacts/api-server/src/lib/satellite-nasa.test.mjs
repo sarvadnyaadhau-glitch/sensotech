@@ -20,6 +20,9 @@ test("registers unique public NASA GIBS layers", () => {
     "landsat-8-9-hls-l30",
     "modis-terra-ndvi-8day",
     "modis-terra-land-surface-temp",
+    "gpm-imerg-rainfall-rate",
+    "smap-day-soil-moisture",
+    "smap-night-soil-moisture",
   ]);
   for (const id of ids) assert.equal(isNasaGibsLayer(id), true);
   assert.equal(isNasaGibsLayer("sentinel-2"), false);
@@ -37,6 +40,11 @@ test("NASA GIBS layer metadata states native resolution and scale limits", () =>
   assert.match(getNasaGibsLayer("modis-terra-land-surface-temp").limitation, /100 hectares/);
   assert.equal(getNasaGibsLayer("landsat-8-9-hls-l30").resolution, "30 m");
   assert.match(getNasaGibsLayer("landsat-8-9-hls-l30").limitation, /4–5 pixels/);
+  assert.equal(getNasaGibsLayer("gpm-imerg-rainfall-rate").resolution, "~10–11 km");
+  assert.match(getNasaGibsLayer("gpm-imerg-rainfall-rate").limitation, /regional rainfall estimate/);
+  assert.equal(getNasaGibsLayer("smap-day-soil-moisture").resolution, "~9 km");
+  assert.match(getNasaGibsLayer("smap-day-soil-moisture").limitation, /does not measure root-zone water/);
+  assert.equal(getNasaGibsLayer("smap-night-soil-moisture").resolution, "~9 km");
 });
 
 
