@@ -102,6 +102,13 @@ function cropKey(value: string): string | null {
   return null;
 }
 
+function locationContainsDistrict(location: string, districtName: string): boolean {
+  const normalizedLocation = " " + normalize(location) + " ";
+  const normalizedDistrict = normalize(districtName);
+  return !!normalizedLocation.trim() && !!normalizedDistrict &&
+    normalizedLocation.includes(" " + normalizedDistrict + " ");
+}
+
 function isVidarbha(location: string): boolean {
   const normalized = normalize(location);
   return normalized.includes("vidarbha") || VIDARBHA_DISTRICTS.some((district) =>
@@ -134,8 +141,11 @@ export function buildCameraCropProtectionContext(input: {
   const location = clean(input.location, 180);
   const key = cropKey(crop);
   const sourceCrop = clean(input.cropsap.crop?.name, 100);
+  const sourceDistrict = clean(input.cropsap.district?.name, 100);
   const cropsapCropMatches = !!key && !!sourceCrop && cropKey(sourceCrop) === key;
-  const advisories = cropsapCropMatches
+  const cropsapDistrictMatches = !!location && !!sourceDistrict &&
+    locationContainsDistrict(location, sourceDistrict);
+  const advisories = input.cropsap.available && cropsapCropMatches && cropsapDistrictMatches
     ? input.cropsap.advisories.slice(0, 5).map((item) => ({
         advisoryDate: clean(item.advisoryDate, 10),
         crop: clean(item.crop, 80),
@@ -195,11 +205,13 @@ export function buildCameraCropProtectionContext(input: {
         ? "Dated district-level village surveillance records. These are not observations from this farm."
         : !location
           ? "Farm district was not confirmed, so no CROPSAP location-specific records were requested."
-          : !crop
+          : !cropsapDistrictMatches
+            ? "The CROPSAP district did not match the farm location, so these records are not shown."
+            : !crop
             ? "Crop name was not supplied, so crop-specific surveillance was not requested."
-            : !cropsapCropMatches
-              ? "No exact CROPSAP crop filter match was confirmed; unrelated crop records are not shown."
-              : clean(input.cropsap.notice, 300) || "No recent matching record was returned.",
+              : !cropsapCropMatches
+                ? "No exact CROPSAP crop filter match was confirmed; unrelated crop records are not shown."
+                : clean(input.cropsap.notice, 300) || "No recent matching record was returned.",
     },
     universityReferences,
     ipmReferences,
