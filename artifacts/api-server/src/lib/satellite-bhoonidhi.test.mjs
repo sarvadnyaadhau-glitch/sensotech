@@ -36,6 +36,7 @@ test("normalizes a Resourcesat STAC item and selects its image thumbnail", () =>
   const scene = normalizeBhoonidhiScene({
     id: "RESOURCE_2026_12_15",
     collection: "ResourceSat-2A_LISS4-MX70_L2",
+    bbox: [76.9, 20.5, 77.0, 20.6],
     properties: {
       datetime: "2026-12-15T05:30:00Z",
       "eo:cloud_cover": 12.5,
@@ -57,6 +58,7 @@ test("normalizes a Resourcesat STAC item and selects its image thumbnail", () =>
   assert.equal(scene.collection, "ResourceSat-2A_LISS4-MX70_L2");
   assert.equal(scene.previewUrl, "https://bhoonidhi-api.nrsc.gov.in/previews/resource.png");
   assert.equal(scene.cloudCover, 12.5);
+  assert.deepEqual(scene.bounds, [76.9, 20.5, 77.0, 20.6]);
 });
 
 test("does not treat raw product archives or non-Bhoonidhi URLs as report images", () => {
