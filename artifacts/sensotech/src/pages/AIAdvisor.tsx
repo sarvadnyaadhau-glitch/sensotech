@@ -711,7 +711,7 @@ export default function AIAdvisor({
                 <p className="text-[10px] font-bold uppercase tracking-wide text-lime-100">Maharashtra DES · Akola district baseline · {answerAkolaDsaSource.referenceYear}</p>
                 <a href={answerAkolaDsaSource.sourceUrl} target="_blank" rel="noreferrer" className="text-[10px] text-lime-200 underline">Open official report</a>
               </div>
-              <p className="mt-1 text-[10px] text-white/60">Published {answerAkolaDsaSource.issueDate} · {answerAkolaDsaSource.provisional ? "Provisional annual statistics" : "Annual statistics"}</p>
+              <p className="mt-1 text-[10px] text-white/60">Published {answerAkolaDsaSource.issueDate} · {answerAkolaDsaSource.provisional ? "Area figures marked provisional" : "Annual statistics"}</p>
               {answerAkolaDsaSource.landUse && (
                 <p className="mt-2 text-[10px] leading-4 text-lime-100/85">
                   Cultivable area: {answerAkolaDsaSource.landUse.cultivableAreaHa.toLocaleString("en-IN")} ha · Area sown more than once: {answerAkolaDsaSource.landUse.areaSownMoreThanOnceHa.toLocaleString("en-IN")} ha
