@@ -7,6 +7,7 @@ export type FarmAiActionPlanSourceMetadataInput = {
   pdkv2026Recommendations: unknown[];
   mpkv2026Recommendations: unknown[];
   vnmkv2026VarietyReferences: unknown[];
+  dbskkvAgronomy2023Recommendations: unknown[];
   pocraSoilContext: unknown;
   cropsapContext: unknown;
   ipmContext: unknown;
@@ -30,6 +31,7 @@ export function buildFarmAiActionPlanSourceMetadata(
     pdkv2026Recommendations: input.pdkv2026Recommendations,
     mpkv2026Recommendations: input.mpkv2026Recommendations,
     vnmkv2026VarietyReferences: input.vnmkv2026VarietyReferences,
+    dbskkvAgronomy2023Recommendations: input.dbskkvAgronomy2023Recommendations,
     pocraSoilContext: input.pocraSoilContext,
     cropsapContext: input.cropsapContext,
     ipmContext: input.ipmContext,
