@@ -27,12 +27,14 @@ export function normalizeImageCropIdentification(value: unknown): CameraCropIden
   const raw = value && typeof value === "object" && !Array.isArray(value)
     ? value as Record<string, unknown>
     : {};
-  const cropName = usableCropName(raw.cropName ?? raw.commonName);
+  const candidateCropName = usableCropName(raw.cropName ?? raw.commonName);
   const requestedConfidence = clean(raw.confidence, 20).toLowerCase();
-  const confidence = cropName && ["high", "medium", "low"].includes(requestedConfidence)
+  const confidence = candidateCropName && ["high", "medium", "low"].includes(requestedConfidence)
     ? requestedConfidence as "high" | "medium" | "low"
     : "low";
-  const alternatives = Array.isArray(raw.alternatives)
+  // Low-confidence names are suppressed instead of being displayed as guesses.
+  const cropName = confidence === "low" ? "" : candidateCropName;
+  const alternatives = confidence !== "low" && Array.isArray(raw.alternatives)
     ? raw.alternatives.map((item) => usableCropName(item)).filter(Boolean).filter((item) => item !== cropName).slice(0, 3)
     : [];
 
