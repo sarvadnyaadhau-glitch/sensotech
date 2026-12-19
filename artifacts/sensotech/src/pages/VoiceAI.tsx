@@ -136,6 +136,16 @@ type IpmVoiceSource = {
   notice: string;
 };
 
+type GkmsVoiceSource = {
+  available: boolean;
+  district: string | null;
+  sourceUrl: string;
+  retrievedAt: string;
+  documentType: "application/pdf" | null;
+  sizeBytes: number | null;
+  notice: string;
+};
+
 type Phase = "idle" | "listening" | "processing" | "speaking";
 
 type CropFlowState =
@@ -579,6 +589,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
   const [cropsapSource, setCropsapSource] = useState<CropsapVoiceSource | null>(null);
   const [ipmSource, setIpmSource] = useState<IpmVoiceSource | null>(null);
   const [dbskkvReferences, setDbskkvReferences] = useState<DbskkvVoiceReference[]>([]);
+  const [gkmsSource, setGkmsSource] = useState<GkmsVoiceSource | null>(null);
   const [selectedCrop, setSelectedCrop] = useState<string>("");
 
   const recognitionRef = useRef<SpeechRecognition | null>(null);
@@ -838,11 +849,12 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
 
     const json = await resp.json() as {
       answer?: string;
-      dataSources?: { cropsapContext?: CropsapVoiceSource; ipmContext?: IpmVoiceSource; dbskkvAgronomy2023Recommendations?: DbskkvVoiceReference[] };
+      dataSources?: { cropsapContext?: CropsapVoiceSource; ipmContext?: IpmVoiceSource; dbskkvAgronomy2023Recommendations?: DbskkvVoiceReference[]; gkmsContext?: GkmsVoiceSource };
     };
     setCropsapSource(json.dataSources?.cropsapContext?.available ? json.dataSources.cropsapContext : null);
     setIpmSource(json.dataSources?.ipmContext?.available ? json.dataSources.ipmContext : null);
     setDbskkvReferences(Array.isArray(json.dataSources?.dbskkvAgronomy2023Recommendations) ? json.dataSources.dbskkvAgronomy2023Recommendations : []);
+    setGkmsSource(json.dataSources?.gkmsContext?.available ? json.dataSources.gkmsContext : null);
     return json.answer || ui.errAI;
   };
 
@@ -855,6 +867,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
     setCropsapSource(null);
     setIpmSource(null);
     setDbskkvReferences([]);
+    setGkmsSource(null);
     addMessage("user", question);
     setPhase("processing");
     setError("");
@@ -1657,6 +1670,24 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
                       <a href={source.sourceUrl} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-[10px] text-amber-200 underline">Open DBSKKV source ↗</a>
                     </div>
                   ))}
+                </div>
+              )}
+
+
+              {gkmsSource?.available && (
+                <div
+                  className="ml-9 rounded-2xl px-4 py-3"
+                  style={{
+                    background: "rgba(12,74,110,0.18)",
+                    border: "1px solid rgba(56,189,248,0.24)",
+                  }}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-sky-200 text-xs font-bold">IMD GKMS official district bulletin</p>
+                    <a href={gkmsSource.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-sky-200 text-xs underline">Open IMD PDF ↗</a>
+                  </div>
+                  <p className="mt-1 text-white/50 text-[10px]">{gkmsSource.district} district · Retrieved {new Date(gkmsSource.retrievedAt).toLocaleString()}</p>
+                  <p className="mt-2 text-sky-100/75 text-[10px] leading-relaxed">{gkmsSource.notice}</p>
                 </div>
               )}
 
