@@ -63,22 +63,12 @@ export default function HomeScreen({ profile, onFarmClick, onNav, activeNav, lan
   }, [profileModalRequest, onProfileModalHandled]);
 
   return (
-    <div
-      className="sens-app-screen sens-app-home relative min-h-screen flex flex-col"
-      style={{
-        backgroundImage: `url('https://images.unsplash.com/photo-1500382017468-9049fed747ef?w=1920&q=80')`,
-        backgroundSize: "cover",
-        backgroundPosition: "center",
-              }}
-    >
-      <div className="absolute inset-0" style={{ background: "rgba(0, 10, 0, 0.65)" }} />
+    <div className="sens-app-screen sens-app-home relative min-h-screen flex flex-col">
+      <div className="sens-app-home-backdrop absolute inset-0" aria-hidden="true" />
 
       <div className="sens-app-inner relative z-10 flex flex-col min-h-screen">
         {/* Professional Header */}
-        <div
-          className="sens-app-header px-5 pt-5 pb-3"
-          style={{ borderBottom: "1px solid rgba(74, 222, 128, 0.15)" }}
-        >
+        <div className="sens-app-header px-5 pt-5 pb-3">
           <div className="flex items-center justify-between mb-1">
             <div className="flex items-center gap-3">
               <AppSidebar currentFarmName={currentFarmName} onNavigate={onMenuNavigate} />
