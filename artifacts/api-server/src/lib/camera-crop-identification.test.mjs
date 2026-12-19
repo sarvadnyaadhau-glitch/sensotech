@@ -33,6 +33,19 @@ test("keeps medium-confidence crop tentative and blocks official crop matching",
   assert.equal(cropNameForOfficialEvidence(identification), "");
 });
 
+test("suppresses a low-confidence crop candidate instead of showing it as a guess", () => {
+  const identification = normalizeImageCropIdentification({
+    cropName: "Cotton",
+    confidence: "low",
+    alternatives: ["Okra"],
+  });
+
+  assert.equal(identification.cropName, "");
+  assert.equal(identification.confidence, "low");
+  assert.deepEqual(identification.alternatives, []);
+  assert.equal(cropNameForOfficialEvidence(identification), "");
+});
+
 test("does not invent a crop name when the image model cannot identify it", () => {
   const identification = normalizeImageCropIdentification({
     cropName: "Unknown",
