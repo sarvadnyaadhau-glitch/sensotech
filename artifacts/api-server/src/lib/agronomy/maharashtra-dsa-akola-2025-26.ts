@@ -1,6 +1,5 @@
 function isAkolaLocation(location: string): boolean {
-  const tokens = location.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().split(/\\s+/);
-  return tokens.includes("akola");
+  return /(^|[^a-z0-9])akola([^a-z0-9]|$)/i.test(location);
 }
 
 
