@@ -6,6 +6,7 @@ import {
   CameraOff,
   CheckCircle2,
   FlipHorizontal,
+  History as HistoryIcon,
   Images,
   Loader2,
   Plus,
@@ -50,7 +51,18 @@ interface Diagnosis {
   photoTips: string[];
 }
 
-type ScreenMode = "camera" | "review" | "result";
+interface SavedCameraScan {
+  id: string;
+  farmId: string;
+  farmName: string;
+  cropType: string;
+  cropStage: string;
+  generatedAt: string;
+  imageCount: number;
+  diagnosis: Diagnosis;
+}
+
+type ScreenMode = "camera" | "review" | "result" | "history";
 
 const MAX_PHOTOS = 5;
 const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
@@ -116,6 +128,16 @@ const COPY: Record<Language, Record<string, string>> = {
     privacy: "Your selected photos are sent securely for this analysis and are not saved to a SENSOTECH gallery.",
     retry: "Try again",
     back: "Back",
+    history: "History",
+    historyTitle: "Farm scan history",
+    historyHint: "Your saved AI crop-health reports for this farm.",
+    historyEmpty: "No saved scans for this farm yet. Complete a Camera AI scan to see it here.",
+    historyError: "Could not load scan history. Please retry.",
+    backToCamera: "Back to camera",
+    viewReport: "View report",
+    savedToHistory: "Scan report saved privately for this farm.",
+    historySaveFailed: "Report generated, but it could not be saved to history. You can still read it now.",
+    unknownCrop: "Crop not specified",
   },
   hi: {
     title: "Camera AI",
@@ -177,6 +199,16 @@ const COPY: Record<Language, Record<string, string>> = {
     privacy: "चुनी हुई फोटो सिर्फ इस जांच के लिए सुरक्षित तरीके से भेजी जाती हैं। SENSOTECH गैलरी में सेव नहीं होतीं।",
     retry: "फिर कोशिश करें",
     back: "वापस",
+    history: "इतिहास",
+    historyTitle: "खेत की जांच का इतिहास",
+    historyHint: "इस खेत की सेव की गई AI फसल रिपोर्ट।",
+    historyEmpty: "अभी इस खेत की कोई सेव रिपोर्ट नहीं है। Camera AI से जांच करने पर रिपोर्ट यहां दिखेगी।",
+    historyError: "जांच का इतिहास नहीं खुल सका। दोबारा कोशिश करें।",
+    backToCamera: "कैमरे पर वापस जाएं",
+    viewReport: "रिपोर्ट देखें",
+    savedToHistory: "रिपोर्ट इस खेत के निजी जांच इतिहास में सेव हो गई है।",
+    historySaveFailed: "रिपोर्ट बन गई, लेकिन इतिहास में सेव नहीं हो सकी। आप अभी इसे पढ़ सकते हैं।",
+    unknownCrop: "फसल का नाम नहीं दिया",
   },
   mr: {
     title: "Camera AI",
@@ -238,6 +270,16 @@ const COPY: Record<Language, Record<string, string>> = {
     privacy: "निवडलेले फोटो फक्त या तपासणीसाठी सुरक्षितपणे पाठवले जातात. SENSOTECH गॅलरीमध्ये सेव्ह होत नाहीत.",
     retry: "पुन्हा प्रयत्न करा",
     back: "मागे",
+    history: "इतिहास",
+    historyTitle: "शेतातील तपासणी इतिहास",
+    historyHint: "या शेतासाठी सेव्ह केलेले AI पीक आरोग्य अहवाल.",
+    historyEmpty: "या शेतासाठी अजून कोणताही अहवाल सेव्ह नाही. Camera AI तपासणी केल्यावर तो येथे दिसेल.",
+    historyError: "तपासणी इतिहास उघडता आला नाही. पुन्हा प्रयत्न करा.",
+    backToCamera: "कॅमेऱ्याकडे परत जा",
+    viewReport: "अहवाल पाहा",
+    savedToHistory: "अहवाल या शेताच्या खाजगी तपासणी इतिहासात सेव्ह झाला आहे.",
+    historySaveFailed: "अहवाल तयार झाला, पण इतिहासात सेव्ह करता आला नाही. तुम्ही तो आत्ता वाचू शकता.",
+    unknownCrop: "पीक नमूद केलेले नाही",
   },
 };
 
@@ -304,6 +346,10 @@ export default function CameraAI({ farmId, farmName, lang, onBack }: CameraAIPro
   const [cropStage, setCropStage] = useState("");
   const [analyzing, setAnalyzing] = useState(false);
   const [diagnosis, setDiagnosis] = useState<Diagnosis | null>(null);
+  const [history, setHistory] = useState<SavedCameraScan[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState("");
+  const [historySaved, setHistorySaved] = useState<boolean | null>(null);
 
   useEffect(() => {
     photosRef.current = photos;
@@ -469,12 +515,43 @@ export default function CameraAI({ farmId, farmName, lang, onBack }: CameraAIPro
         throw new Error(typeof payload.error === "string" ? payload.error : copy.analyzeError);
       }
       setDiagnosis(payload.diagnosis as Diagnosis);
+      setHistorySaved(payload.savedToHistory === true);
+      if (payload.scan && typeof payload.scan.id === "string") {
+        setHistory((previous) => [payload.scan as SavedCameraScan, ...previous.filter((item) => item.id !== payload.scan.id)].slice(0, 5));
+      }
       setMode("result");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : copy.analyzeError);
     } finally {
       setAnalyzing(false);
     }
+  };
+
+  const openHistory = async () => {
+    setHistoryError("");
+    setMode("history");
+    setHistoryLoading(true);
+    try {
+      const response = await apiFetch("/api/camera-ai/history?farmId=" + encodeURIComponent(farmId));
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || !Array.isArray(payload.items)) {
+        throw new Error(typeof payload.error === "string" ? payload.error : copy.historyError);
+      }
+      setHistory(payload.items as SavedCameraScan[]);
+    } catch (cause) {
+      setHistoryError(cause instanceof Error ? cause.message : copy.historyError);
+    } finally {
+      setHistoryLoading(false);
+    }
+  };
+
+  const openSavedReport = (scan: SavedCameraScan) => {
+    setDiagnosis(scan.diagnosis);
+    setCropType(scan.cropType);
+    setCropStage(scan.cropStage);
+    setHistorySaved(true);
+    setHistoryError("");
+    setMode("result");
   };
 
   const severityLabel = diagnosis ? copy[diagnosis.severity] ?? copy.uncertain : "";
