@@ -106,6 +106,9 @@ jobs:
       - name: Test Camera AI crop-protection evidence matching and source safeguards
         run: node --experimental-strip-types --test artifacts/api-server/src/lib/camera-ai-evidence.test.mjs
 
+      - name: Test automatic Camera AI crop identification and confidence safeguards
+        run: node --experimental-strip-types --test artifacts/api-server/src/lib/camera-crop-identification.test.mjs
+
       - name: Test saved Camera AI context farm isolation and age safeguards
         run: node --experimental-strip-types --test artifacts/api-server/src/lib/camera-ai-context.test.mjs
 
