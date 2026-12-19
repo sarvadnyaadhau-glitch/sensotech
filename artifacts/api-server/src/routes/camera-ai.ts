@@ -140,7 +140,7 @@ function readSavedCropIdentification(value: unknown): CameraCropIdentification |
   const cropName = clean(raw.cropName, 100);
   const source = clean(raw.source, 20);
   const confidence = clean(raw.confidence, 20);
-  if (!cropName || !["farmer", "image"].includes(source) ||
+  if ((!cropName && source !== "image") || !["farmer", "image"].includes(source) ||
       !["provided", "high", "medium", "low"].includes(confidence)) return undefined;
   return {
     cropName,
