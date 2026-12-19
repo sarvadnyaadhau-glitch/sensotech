@@ -22,13 +22,13 @@ function fixture() {
       wind_gusts_10m: 21.4,
       cloud_cover: 18,
       pressure_msl: 1012.6,
-      uv_index: 4.2,
       weather_code: 1,
     },
     hourly: {
       time: ["2026-12-17T15:00", "2026-12-17T16:00"],
       soil_temperature_0cm: [31.2, 31.8],
       soil_moisture_0_to_7cm: [0.18, 0.19],
+      uv_index: [3.8, 4.2],
     },
     daily: {
       time: ["2026-12-17", "2026-12-18", "2026-12-19"],
@@ -62,6 +62,8 @@ test("requests weather, reference ET0 and shallow soil estimates and normalizes 
   assert.equal(urls[0].searchParams.get("forecast_days"), "5");
   assert.match(urls[0].searchParams.get("daily") ?? "", /et0_fao_evapotranspiration/);
   assert.match(urls[0].searchParams.get("hourly") ?? "", /soil_moisture_0_to_7cm/);
+  assert.match(urls[0].searchParams.get("hourly") ?? "", /uv_index/);
+  assert.doesNotMatch(urls[0].searchParams.get("current") ?? "", /uv_index/);
   assert.match(urls[0].searchParams.get("current") ?? "", /wind_direction_10m/);
   assert.match(urls[0].searchParams.get("current") ?? "", /wind_gusts_10m/);
   assert.equal(result.location.name, "Akola, Maharashtra");
