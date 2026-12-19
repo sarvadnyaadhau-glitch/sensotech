@@ -9,7 +9,9 @@ import { buildVnmkv2026Context } from "../lib/agronomy/vnmkv-parbhani-2026";
 import { buildPocraVillageSoilContext, fetchPocraDistricts, fetchPocraTalukas, fetchPocraVillages, type PocraVillageSelection } from "../lib/agronomy/pocra-soil-context";
 import { buildCropsapContext, fetchCropsapFilterOptions } from "../lib/agronomy/cropsap-public-advisories";
 import { buildIpmContext } from "../lib/agronomy/icar-nriipm-ipm";
+import { buildDbskkvAgronomy2023Context } from "../lib/agronomy/dbskkv-agronomy-2023";
 import { buildCameraScanContext } from "../lib/camera-ai-context";
+import { buildFarmAiActionPlanSourceMetadata } from "../lib/farm-ai-source-metadata";
 
 const router = Router();
 
@@ -409,6 +411,7 @@ async function createActionPlan(context: ReturnType<typeof buildFarmContext>, la
   pdkv2026Recommendations: ReturnType<typeof buildPdkvAgresco2026Context>["matchedRecommendations"];
   mpkv2026Recommendations: ReturnType<typeof buildMpkv2026Context>["matchedRecommendations"];
   vnmkv2026VarietyReferences: ReturnType<typeof buildVnmkv2026Context>["matchedRecommendations"];
+  dbskkvAgronomy2023Recommendations: ReturnType<typeof buildDbskkvAgronomy2023Context>["matchedRecommendations"];
   pocraSoilContext: Awaited<ReturnType<typeof buildPocraVillageSoilContext>>;
   cropsapContext: Awaited<ReturnType<typeof buildCropsapContext>>;
   ipmContext: ReturnType<typeof buildIpmContext>;
@@ -457,6 +460,7 @@ async function createActionPlan(context: ReturnType<typeof buildFarmContext>, la
     cropPurpose: context.cropPurpose,
   });
   const vnmkv2026 = buildVnmkv2026Context({ crop: context.crop, location: context.location });
+  const dbskkv2023 = buildDbskkvAgronomy2023Context({ crop: context.crop, location: context.location, season: context.cropSeason });
     const ipmContext = buildIpmContext({ crop: context.crop, location: context.location });
 
   const systemPrompt = [
@@ -515,6 +519,7 @@ async function createActionPlan(context: ReturnType<typeof buildFarmContext>, la
     pdkv2026.promptContext,
     mpkv2026.promptContext,
     vnmkv2026.promptContext,
+    dbskkv2023.promptContext,
     pocraSoilContext.promptContext,
     cropsapContext.promptContext,
       ipmContext.promptContext,
@@ -627,6 +632,7 @@ async function createActionPlan(context: ReturnType<typeof buildFarmContext>, la
     pdkv2026Recommendations: pdkv2026.matchedRecommendations,
     mpkv2026Recommendations: mpkv2026.matchedRecommendations,
     vnmkv2026VarietyReferences: vnmkv2026.matchedRecommendations,
+    dbskkvAgronomy2023Recommendations: dbskkv2023.matchedRecommendations,
     pocraSoilContext,
     cropsapContext,
     ipmContext,
@@ -711,6 +717,7 @@ router.post("/ask", async (req, res) => {
       cropPurpose: context.cropPurpose,
     });
     const vnmkv2026 = buildVnmkv2026Context({ crop: context.crop, location: context.location });
+    const dbskkv2023 = buildDbskkvAgronomy2023Context({ crop: context.crop, location: context.location, season: context.cropSeason });
     const ipmContext = buildIpmContext({ crop: context.crop, location: context.location });
     const systemPrompt = [
       "You are SENSOTECH, a practical farm helper for Indian farmers.",
@@ -725,6 +732,7 @@ router.post("/ask", async (req, res) => {
       pdkv2026.promptContext,
       mpkv2026.promptContext,
       vnmkv2026.promptContext,
+      dbskkv2023.promptContext,
       pocraSoilContext.promptContext,
       cropsapContext.promptContext,
       ipmContext.promptContext,
@@ -781,6 +789,8 @@ router.post("/ask", async (req, res) => {
         mpkv2026Recommendations: mpkv2026.matchedRecommendations,
         vnmkv2026VarietyReferencesAvailable: vnmkv2026.matchedRecommendations.length > 0,
         vnmkv2026VarietyReferences: vnmkv2026.matchedRecommendations,
+        dbskkvAgronomy2023RecommendationsAvailable: dbskkv2023.matchedRecommendations.length > 0,
+        dbskkvAgronomy2023Recommendations: dbskkv2023.matchedRecommendations,
         pocraSoilContext,
         cropsapContext,
         ipmContext,
@@ -824,7 +834,7 @@ router.post("/action-plan", async (req, res) => {
     const result = await createActionPlan(context, input.language, userId);
     res.json({
       ...result,
-      sources: {
+      sources: buildFarmAiActionPlanSourceMetadata({
         sensorFresh: context.fresh,
         weatherAvailable: result.weatherAvailable,
         satelliteAvailable: result.satelliteAvailable,
@@ -832,10 +842,12 @@ router.post("/action-plan", async (req, res) => {
         pdkvAdvisories: result.pdkvAdvisories,
         pdkv2026Recommendations: result.pdkv2026Recommendations,
         mpkv2026Recommendations: result.mpkv2026Recommendations,
+        vnmkv2026VarietyReferences: result.vnmkv2026VarietyReferences,
+        dbskkvAgronomy2023Recommendations: result.dbskkvAgronomy2023Recommendations,
         pocraSoilContext: result.pocraSoilContext,
         cropsapContext: result.cropsapContext,
         ipmContext: result.ipmContext,
-      },
+      }),
       generatedAt: new Date().toISOString(),
     });
   } catch (error: unknown) {
@@ -847,7 +859,37 @@ router.post("/action-plan", async (req, res) => {
       req.log.warn("Farm AI returned an incomplete structured plan; sending clearly labelled safe checks.");
       res.json({
         plan: createSafeFallbackPlan(input.language),
-        sources: { sensorFresh: false, weatherAvailable: false, satelliteAvailable: false, pdkvAdvisories: [], pdkv2026Recommendations: [], mpkv2026Recommendations: [], vnmkv2026VarietyReferences: [], pocraSoilContext: { available: false, parameters: [], sourceUrl: "https://gis.mahapocra.gov.in/html/soil-services/nbss-soil-advisory.html", dataDate: null, promptContext: "No verified PoCRA village context is available.", notice: "Fallback response." }, cropsapContext: { available: false, sourceUrl: "https://cropsap.maharashtra.gov.in/", retrievedAt: new Date().toISOString(), totalAdvisories: 0, advisories: [], promptContext: "No verified CROPSAP advisory is available.", notice: "Fallback response.", staleRecordsExcluded: 0 }, ipmContext: buildIpmContext({ crop: "", location: "" }), fallback: true },
+        sources: buildFarmAiActionPlanSourceMetadata({
+          sensorFresh: false,
+          weatherAvailable: false,
+          satelliteAvailable: false,
+          cameraScanAvailable: false,
+          pdkvAdvisories: [],
+          pdkv2026Recommendations: [],
+          mpkv2026Recommendations: [],
+          vnmkv2026VarietyReferences: [],
+          dbskkvAgronomy2023Recommendations: [],
+          pocraSoilContext: {
+            available: false,
+            parameters: [],
+            sourceUrl: "https://gis.mahapocra.gov.in/html/soil-services/nbss-soil-advisory.html",
+            dataDate: null,
+            promptContext: "No verified PoCRA village context is available.",
+            notice: "Fallback response.",
+          },
+          cropsapContext: {
+            available: false,
+            sourceUrl: "https://cropsap.maharashtra.gov.in/",
+            retrievedAt: new Date().toISOString(),
+            totalAdvisories: 0,
+            advisories: [],
+            promptContext: "No verified CROPSAP advisory is available.",
+            notice: "Fallback response.",
+            staleRecordsExcluded: 0,
+          },
+          ipmContext: buildIpmContext({ crop: "", location: "" }),
+          fallback: true,
+        }),
         generatedAt: new Date().toISOString(),
       });
     } else {

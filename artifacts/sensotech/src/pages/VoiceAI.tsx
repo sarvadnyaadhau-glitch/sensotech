@@ -107,6 +107,23 @@ type IpmVoiceReference = {
   sourceUrl: string;
   farmerGuidance: string;
 };
+type DbskkvVoiceReference = {
+  id: string;
+  title: string;
+  district: string;
+  sourceYear: 2023;
+  sourceUrl: string;
+  sourcePage: string;
+  sowingWindows: Array<{
+    meteorologicalWeek: string;
+    calendarWindow: string;
+    earlyVarieties: string[];
+    midLateVarieties: string[];
+    lateVarieties: string[];
+  }>;
+  verificationStatus: string;
+};
+
 type IpmVoiceSource = {
   available: boolean;
   sourceUrl: string;
@@ -561,6 +578,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
   const [vnmkvReferences, setVnmkvReferences] = useState<Array<{ crop: string; recommendations: VnmkvCropReference[] }>>([]);
   const [cropsapSource, setCropsapSource] = useState<CropsapVoiceSource | null>(null);
   const [ipmSource, setIpmSource] = useState<IpmVoiceSource | null>(null);
+  const [dbskkvReferences, setDbskkvReferences] = useState<DbskkvVoiceReference[]>([]);
   const [selectedCrop, setSelectedCrop] = useState<string>("");
 
   const recognitionRef = useRef<SpeechRecognition | null>(null);
@@ -820,10 +838,11 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
 
     const json = await resp.json() as {
       answer?: string;
-      dataSources?: { cropsapContext?: CropsapVoiceSource; ipmContext?: IpmVoiceSource };
+      dataSources?: { cropsapContext?: CropsapVoiceSource; ipmContext?: IpmVoiceSource; dbskkvAgronomy2023Recommendations?: DbskkvVoiceReference[] };
     };
     setCropsapSource(json.dataSources?.cropsapContext?.available ? json.dataSources.cropsapContext : null);
     setIpmSource(json.dataSources?.ipmContext?.available ? json.dataSources.ipmContext : null);
+    setDbskkvReferences(Array.isArray(json.dataSources?.dbskkvAgronomy2023Recommendations) ? json.dataSources.dbskkvAgronomy2023Recommendations : []);
     return json.answer || ui.errAI;
   };
 
@@ -835,6 +854,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
     setVnmkvReferences([]);
     setCropsapSource(null);
     setIpmSource(null);
+    setDbskkvReferences([]);
     addMessage("user", question);
     setPhase("processing");
     setError("");
@@ -1598,6 +1618,43 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
                           {item.title} · {item.sourcePage} ↗
                         </a>
                       ))}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {dbskkvReferences.length > 0 && (
+                <div
+                  className="ml-9 rounded-2xl px-4 py-3"
+                  style={{
+                    background: "rgba(180,83,9,0.14)",
+                    border: "1px solid rgba(251,191,36,0.22)",
+                  }}
+                >
+                  <p className="text-amber-300 text-xs font-bold mb-1">
+                    {lang === "hi"
+                      ? "DBSKKV 2023 ke historical Konkan rice references"
+                      : lang === "mr"
+                        ? "DBSKKV २०२३ ऐतिहासिक कोकण भात संदर्भ"
+                        : "DBSKKV 2023 historical Konkan rice references"}
+                  </p>
+                  <p className="text-white/45 text-xs leading-relaxed mb-2">
+                    {lang === "hi"
+                      ? "Ye purane research records hain, aaj ki sowing advice nahi."
+                      : lang === "mr"
+                        ? "हे जुने संशोधन संदर्भ आहेत; आजचा पेरणी सल्ला नाही."
+                        : "Historical research only; not a current-season sowing instruction."}
+                  </p>
+                  {dbskkvReferences.map((source) => (
+                    <div key={source.id} className="mb-2 last:mb-0 rounded-lg border border-white/10 bg-black/20 p-2">
+                      <p className="text-white/85 text-xs font-semibold">{source.district} · {source.title}</p>
+                      {source.sowingWindows.map((window) => (
+                        <p key={window.meteorologicalWeek} className="mt-1 text-[10px] leading-relaxed text-white/65">
+                          {window.meteorologicalWeek} ({window.calendarWindow}) · Early: {window.earlyVarieties.join(", ") || "—"} · Mid-late: {window.midLateVarieties.join(", ") || "—"} · Late: {window.lateVarieties.join(", ") || "—"}
+                        </p>
+                      ))}
+                      <p className="mt-1 text-[10px] leading-relaxed text-amber-100/70">{source.verificationStatus}</p>
+                      <a href={source.sourceUrl} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-[10px] text-amber-200 underline">Open DBSKKV source ↗</a>
                     </div>
                   ))}
                 </div>

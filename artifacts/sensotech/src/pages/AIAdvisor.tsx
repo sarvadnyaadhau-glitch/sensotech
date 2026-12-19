@@ -76,6 +76,28 @@ type Vnmkv2026Source = {
   verificationStatus: string;
 };
 
+type Dbskkv2023Source = {
+  id: string;
+  title: string;
+  crop: "Rice";
+  district: string;
+  kind: "historical-kharif-rice-sowing-reference";
+  sourceYear: 2023;
+  sourceLabel: string;
+  sourceUrl: string;
+  sourcePage: string;
+  sowingWindows: Array<{
+    meteorologicalWeek: string;
+    calendarWindow: string;
+    earlyVarieties: string[];
+    midLateVarieties: string[];
+    lateVarieties: string[];
+  }>;
+  applicability: string;
+  matchReason: string;
+  verificationStatus: string;
+};
+
 type PocraDistrictOption = { dtncode: number; dtname: string; is_pocra: number };
 type PocraTalukaOption = { thncode: number; thname: string; dtncode: number };
 type PocraVillageOption = { vincode: number; vlname: string; thncode: number; dtncode: number };
@@ -187,12 +209,13 @@ export default function AIAdvisor({
   } | null>(null);
   const [planning, setPlanning] = useState(false);
   const [planError, setPlanError] = useState("");
-  const [planSources, setPlanSources] = useState<{ sensorFresh: boolean; weatherAvailable: boolean; satelliteAvailable: boolean; pdkvAdvisories?: PdkvAdvisorySource[]; pdkv2026Recommendations?: PdkvAgresco2026Source[]; mpkv2026Recommendations?: Mpkv2026Source[]; vnmkv2026VarietyReferences?: Vnmkv2026Source[]; pocraSoilContext?: PocraSoilSource; cropsapContext?: CropsapSource; ipmContext?: IpmSource } | null>(null);
+  const [planSources, setPlanSources] = useState<{ sensorFresh: boolean; weatherAvailable: boolean; satelliteAvailable: boolean; pdkvAdvisories?: PdkvAdvisorySource[]; pdkv2026Recommendations?: PdkvAgresco2026Source[]; mpkv2026Recommendations?: Mpkv2026Source[]; vnmkv2026VarietyReferences?: Vnmkv2026Source[]; dbskkvAgronomy2023Recommendations?: Dbskkv2023Source[]; pocraSoilContext?: PocraSoilSource; cropsapContext?: CropsapSource; ipmContext?: IpmSource } | null>(null);
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState("");
   const [answerPocraSource, setAnswerPocraSource] = useState<PocraSoilSource | null>(null);
   const [answerCropsapSource, setAnswerCropsapSource] = useState<CropsapSource | null>(null);
   const [answerIpmSource, setAnswerIpmSource] = useState<IpmSource | null>(null);
+  const [answerDbskkvReferences, setAnswerDbskkvReferences] = useState<Dbskkv2023Source[]>([]);
   const [error, setError] = useState("");
   const [asking, setAsking] = useState(false);
   const autoPlanKey = useRef("");
@@ -234,6 +257,7 @@ export default function AIAdvisor({
     setAnswerPocraSource(null);
     setAnswerCropsapSource(null);
     setAnswerIpmSource(null);
+    setAnswerDbskkvReferences([]);
     setQuestion(cleanQuestion);
 
     try {
@@ -270,7 +294,7 @@ export default function AIAdvisor({
       const payload = (await response.json().catch(() => ({}))) as {
         answer?: string;
         error?: string;
-        dataSources?: { pocraSoilContext?: PocraSoilSource; cropsapContext?: CropsapSource; ipmContext?: IpmSource };
+        dataSources?: { pocraSoilContext?: PocraSoilSource; cropsapContext?: CropsapSource; ipmContext?: IpmSource; dbskkvAgronomy2023Recommendations?: Dbskkv2023Source[] };
       };
 
       if (!response.ok || !payload.answer) {
@@ -280,6 +304,7 @@ export default function AIAdvisor({
       setAnswerPocraSource(payload.dataSources?.pocraSoilContext?.available ? payload.dataSources.pocraSoilContext : null);
       setAnswerCropsapSource(payload.dataSources?.cropsapContext?.available ? payload.dataSources.cropsapContext : null);
       setAnswerIpmSource(payload.dataSources?.ipmContext?.available ? payload.dataSources.ipmContext : null);
+      setAnswerDbskkvReferences(Array.isArray(payload.dataSources?.dbskkvAgronomy2023Recommendations) ? payload.dataSources.dbskkvAgronomy2023Recommendations : []);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "AI service is temporarily unavailable.");
     } finally {
@@ -635,6 +660,26 @@ export default function AIAdvisor({
               <p className="mt-2 text-[10px] leading-4 text-amber-100/75">{answerIpmSource.notice}</p>
             </div>
           )}
+          {answerDbskkvReferences.length > 0 && (
+            <div className="mt-2 rounded-xl border border-amber-700/30 bg-amber-950/15 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[10px] font-bold uppercase tracking-wide text-amber-100">DBSKKV historical agronomy references · 2023</p>
+                <span className="text-[10px] text-amber-200">Konkan Kharif rice only</span>
+              </div>
+              {answerDbskkvReferences.map((source) => (
+                <div key={source.id} className="mt-2 rounded-lg border border-white/10 bg-black/20 p-2">
+                  <p className="text-xs font-semibold text-white">{source.district} · {source.title}</p>
+                  {source.sowingWindows.map((window) => (
+                    <p key={window.meteorologicalWeek} className="mt-1 text-[10px] leading-4 text-white/70">
+                      {window.meteorologicalWeek} ({window.calendarWindow}) · Early: {window.earlyVarieties.join(", ") || "—"} · Mid-late: {window.midLateVarieties.join(", ") || "—"} · Late: {window.lateVarieties.join(", ") || "—"}
+                    </p>
+                  ))}
+                  <p className="mt-1 text-[10px] leading-4 text-amber-100/70">{source.verificationStatus}</p>
+                  <a href={source.sourceUrl} target="_blank" rel="noreferrer" className="mt-1 inline-flex text-[10px] text-amber-200 underline">Open DBSKKV source</a>
+                </div>
+              ))}
+            </div>
+          )}
 
         </section>
 
@@ -893,6 +938,18 @@ export default function AIAdvisor({
                   className="inline-flex rounded-full border border-violet-700/40 bg-violet-900/20 px-2.5 py-1 text-[10px] text-violet-100 hover:bg-violet-800/40"
                 >
                   MPKV Rahuri 2026 · #{source.sourceRecommendationNumber} · {source.title}
+                </a>
+              ))}
+              {planSources?.dbskkvAgronomy2023Recommendations?.map((source) => (
+                <a
+                  key={source.id}
+                  href={source.sourceUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  title={source.verificationStatus}
+                  className="inline-flex rounded-full border border-orange-700/40 bg-orange-900/20 px-2.5 py-1 text-[10px] text-orange-100 hover:bg-orange-800/40"
+                >
+                  DBSKKV Agronomy 2023 · Historical · {source.district}
                 </a>
               ))}
               {planSources?.vnmkv2026VarietyReferences?.map((source) => (

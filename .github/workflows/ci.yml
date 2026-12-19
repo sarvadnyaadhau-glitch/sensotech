@@ -97,6 +97,12 @@ jobs:
       - name: Test VNMKV Parbhani 2026 variety-release reference matching and safeguards
         run: node --experimental-strip-types --test artifacts/api-server/src/lib/agronomy/vnmkv-parbhani-2026.test.mjs
 
+      - name: Test Farm AI action-plan source provenance
+        run: node --experimental-strip-types --test artifacts/api-server/src/lib/farm-ai-source-metadata.test.mjs
+
+      - name: Test DBSKKV 2023 Konkan agronomy source safeguards
+        run: node --experimental-strip-types --test artifacts/api-server/src/lib/agronomy/dbskkv-agronomy-2023.test.mjs
+
       - name: Test PoCRA NBSS village soil context and safeguards
         run: node --experimental-strip-types --test artifacts/api-server/src/lib/agronomy/pocra-soil-context.test.mjs
 
