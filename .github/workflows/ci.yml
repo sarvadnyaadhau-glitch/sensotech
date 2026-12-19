@@ -103,6 +103,9 @@ jobs:
       - name: Test Maharashtra DES Akola 2025-26 annual agriculture baseline safeguards
         run: node --experimental-strip-types --test artifacts/api-server/src/lib/agronomy/maharashtra-dsa-akola-2025-26.test.mjs
 
+      - name: Test MAHABEEJ seed portfolio matching and provenance safeguards
+        run: node --experimental-strip-types --test artifacts/api-server/src/lib/agronomy/mahabeej-seed-portfolio.test.mjs
+
       - name: Test Farm AI action-plan source provenance
         run: node --experimental-strip-types --test artifacts/api-server/src/lib/farm-ai-source-metadata.test.mjs
 

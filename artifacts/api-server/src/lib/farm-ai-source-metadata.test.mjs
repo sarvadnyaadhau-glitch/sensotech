@@ -17,6 +17,7 @@ const base = {
   ipmContext: { available: true },
   gkmsContext: { available: false, district: null },
   akolaDsaContext: { available: false, district: null },
+  mahabeejContext: { available: false, districtOrState: null },
 };
 
 test("includes VNMKV variety references in action-plan source metadata", () => {
@@ -82,4 +83,7 @@ test("includes Akola DES annual baseline provenance in action-plan source metada
   };
   const sources = buildFarmAiActionPlanSourceMetadata({ ...base, akolaDsaContext: dsa });
   assert.deepEqual(sources.akolaDsaContext, dsa);
+  const mahabeej = { available: true, districtOrState: "Maharashtra", catalogueUpdatedAt: "2025-09-15", references: [{ id: "mahabeej-moong-utkarsha" }] };
+  const withMahabeej = buildFarmAiActionPlanSourceMetadata({ ...base, mahabeejContext: mahabeej });
+  assert.deepEqual(withMahabeej.mahabeejContext, mahabeej);
 });

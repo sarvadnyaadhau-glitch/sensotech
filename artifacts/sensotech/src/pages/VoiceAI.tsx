@@ -163,6 +163,29 @@ type AkolaDsaVoiceSource = {
   notice: string;
 };
 
+type MahabeejVoiceSource = {
+  available: boolean;
+  districtOrState: string | null;
+  catalogueUpdatedAt: string;
+  sourceUrl: string;
+  researchSourceUrl: string;
+  references: Array<{
+    id: string;
+    crop: string;
+    variety: string;
+    productType: "hybrid" | "variety";
+    cropDurationDays: { min: number; max: number } | null;
+    season: "Kharif" | null;
+    applicabilityNote: string;
+    traits: string[];
+    releaseStatus: string;
+    sourceUrl: string;
+    sourcePage: string;
+    verificationStatus: string;
+  }>;
+  notice: string;
+};
+
 type Phase = "idle" | "listening" | "processing" | "speaking";
 
 type CropFlowState =
@@ -608,6 +631,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
   const [dbskkvReferences, setDbskkvReferences] = useState<DbskkvVoiceReference[]>([]);
   const [gkmsSource, setGkmsSource] = useState<GkmsVoiceSource | null>(null);
   const [akolaDsaSource, setAkolaDsaSource] = useState<AkolaDsaVoiceSource | null>(null);
+  const [mahabeejSource, setMahabeejSource] = useState<MahabeejVoiceSource | null>(null);
   const [selectedCrop, setSelectedCrop] = useState<string>("");
 
   const recognitionRef = useRef<SpeechRecognition | null>(null);
@@ -867,13 +891,14 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
 
     const json = await resp.json() as {
       answer?: string;
-      dataSources?: { cropsapContext?: CropsapVoiceSource; ipmContext?: IpmVoiceSource; dbskkvAgronomy2023Recommendations?: DbskkvVoiceReference[]; gkmsContext?: GkmsVoiceSource; akolaDsaContext?: AkolaDsaVoiceSource };
+      dataSources?: { cropsapContext?: CropsapVoiceSource; ipmContext?: IpmVoiceSource; dbskkvAgronomy2023Recommendations?: DbskkvVoiceReference[]; gkmsContext?: GkmsVoiceSource; akolaDsaContext?: AkolaDsaVoiceSource; mahabeejContext?: MahabeejVoiceSource };
     };
     setCropsapSource(json.dataSources?.cropsapContext?.available ? json.dataSources.cropsapContext : null);
     setIpmSource(json.dataSources?.ipmContext?.available ? json.dataSources.ipmContext : null);
     setDbskkvReferences(Array.isArray(json.dataSources?.dbskkvAgronomy2023Recommendations) ? json.dataSources.dbskkvAgronomy2023Recommendations : []);
     setGkmsSource(json.dataSources?.gkmsContext?.available ? json.dataSources.gkmsContext : null);
     setAkolaDsaSource(json.dataSources?.akolaDsaContext?.available ? json.dataSources.akolaDsaContext : null);
+    setMahabeejSource(json.dataSources?.mahabeejContext?.available ? json.dataSources.mahabeejContext : null);
     return json.answer || ui.errAI;
   };
 
@@ -888,6 +913,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
     setDbskkvReferences([]);
     setGkmsSource(null);
     setAkolaDsaSource(null);
+    setMahabeejSource(null);
     addMessage("user", question);
     setPhase("processing");
     setError("");
@@ -1736,6 +1762,30 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
                   <p className="mt-1 text-[10px] leading-relaxed text-white/40">
                     Extracted tables: {akolaDsaSource.sourceTables.map((item) => item.table).join(", ")}. Tables not yet ingested: {akolaDsaSource.notIngestedTables.map((item) => item.table).join(", ")}.
                   </p>
+                </div>
+              )}
+
+              {mahabeejSource?.available && (
+                <div
+                  className="ml-9 rounded-2xl px-4 py-3"
+                  style={{
+                    background: "rgba(6,78,59,0.18)",
+                    border: "1px solid rgba(52,211,153,0.24)",
+                  }}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-emerald-200 text-xs font-bold">MAHABEEJ / MSSCL R&amp;D portfolio references</p>
+                    <a href={mahabeejSource.researchSourceUrl} target="_blank" rel="noopener noreferrer" className="text-emerald-200 text-xs underline">Open official R&amp;D page ↗</a>
+                  </div>
+                  <p className="mt-1 text-white/50 text-[10px]">Catalogue website update: {mahabeejSource.catalogueUpdatedAt}</p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {mahabeejSource.references.map((item) => (
+                      <a key={item.id} href={item.sourceUrl} target="_blank" rel="noopener noreferrer" title={item.applicabilityNote + " " + item.verificationStatus} className="rounded-lg border border-white/10 bg-black/20 px-2 py-1 text-[10px] text-emerald-100 underline">
+                        {item.crop} · {item.variety}
+                      </a>
+                    ))}
+                  </div>
+                  <p className="mt-2 text-[10px] leading-relaxed text-emerald-100/70">{mahabeejSource.notice}</p>
                 </div>
               )}
 

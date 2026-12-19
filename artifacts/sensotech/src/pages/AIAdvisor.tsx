@@ -186,6 +186,29 @@ type AkolaDsaSource = {
   notice: string;
 };
 
+type MahabeejSource = {
+  available: boolean;
+  districtOrState: string | null;
+  catalogueUpdatedAt: string;
+  sourceUrl: string;
+  researchSourceUrl: string;
+  references: Array<{
+    id: string;
+    crop: string;
+    variety: string;
+    productType: "hybrid" | "variety";
+    cropDurationDays: { min: number; max: number } | null;
+    season: "Kharif" | null;
+    applicabilityNote: string;
+    traits: string[];
+    releaseStatus: string;
+    sourceUrl: string;
+    sourcePage: string;
+    verificationStatus: string;
+  }>;
+  notice: string;
+};
+
 type RecommendationCard = {
   status: "ready" | "check" | "hold";
   title: string;
@@ -236,7 +259,7 @@ export default function AIAdvisor({
   } | null>(null);
   const [planning, setPlanning] = useState(false);
   const [planError, setPlanError] = useState("");
-  const [planSources, setPlanSources] = useState<{ sensorFresh: boolean; weatherAvailable: boolean; satelliteAvailable: boolean; pdkvAdvisories?: PdkvAdvisorySource[]; pdkv2026Recommendations?: PdkvAgresco2026Source[]; mpkv2026Recommendations?: Mpkv2026Source[]; vnmkv2026VarietyReferences?: Vnmkv2026Source[]; dbskkvAgronomy2023Recommendations?: Dbskkv2023Source[]; pocraSoilContext?: PocraSoilSource; cropsapContext?: CropsapSource; ipmContext?: IpmSource; gkmsContext?: GkmsSource; akolaDsaContext?: AkolaDsaSource } | null>(null);
+  const [planSources, setPlanSources] = useState<{ sensorFresh: boolean; weatherAvailable: boolean; satelliteAvailable: boolean; pdkvAdvisories?: PdkvAdvisorySource[]; pdkv2026Recommendations?: PdkvAgresco2026Source[]; mpkv2026Recommendations?: Mpkv2026Source[]; vnmkv2026VarietyReferences?: Vnmkv2026Source[]; dbskkvAgronomy2023Recommendations?: Dbskkv2023Source[]; pocraSoilContext?: PocraSoilSource; cropsapContext?: CropsapSource; ipmContext?: IpmSource; gkmsContext?: GkmsSource; akolaDsaContext?: AkolaDsaSource; mahabeejContext?: MahabeejSource } | null>(null);
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState("");
   const [answerPocraSource, setAnswerPocraSource] = useState<PocraSoilSource | null>(null);
@@ -245,6 +268,7 @@ export default function AIAdvisor({
   const [answerDbskkvReferences, setAnswerDbskkvReferences] = useState<Dbskkv2023Source[]>([]);
   const [answerGkmsSource, setAnswerGkmsSource] = useState<GkmsSource | null>(null);
   const [answerAkolaDsaSource, setAnswerAkolaDsaSource] = useState<AkolaDsaSource | null>(null);
+  const [answerMahabeejSource, setAnswerMahabeejSource] = useState<MahabeejSource | null>(null);
   const [error, setError] = useState("");
   const [asking, setAsking] = useState(false);
   const autoPlanKey = useRef("");
@@ -289,6 +313,7 @@ export default function AIAdvisor({
     setAnswerDbskkvReferences([]);
     setAnswerGkmsSource(null);
     setAnswerAkolaDsaSource(null);
+    setAnswerMahabeejSource(null);
     setQuestion(cleanQuestion);
 
     try {
@@ -325,7 +350,7 @@ export default function AIAdvisor({
       const payload = (await response.json().catch(() => ({}))) as {
         answer?: string;
         error?: string;
-        dataSources?: { pocraSoilContext?: PocraSoilSource; cropsapContext?: CropsapSource; ipmContext?: IpmSource; dbskkvAgronomy2023Recommendations?: Dbskkv2023Source[]; gkmsContext?: GkmsSource; akolaDsaContext?: AkolaDsaSource };
+        dataSources?: { pocraSoilContext?: PocraSoilSource; cropsapContext?: CropsapSource; ipmContext?: IpmSource; dbskkvAgronomy2023Recommendations?: Dbskkv2023Source[]; gkmsContext?: GkmsSource; akolaDsaContext?: AkolaDsaSource; mahabeejContext?: MahabeejSource };
       };
 
       if (!response.ok || !payload.answer) {
@@ -338,6 +363,7 @@ export default function AIAdvisor({
       setAnswerDbskkvReferences(Array.isArray(payload.dataSources?.dbskkvAgronomy2023Recommendations) ? payload.dataSources.dbskkvAgronomy2023Recommendations : []);
       setAnswerGkmsSource(payload.dataSources?.gkmsContext?.available ? payload.dataSources.gkmsContext : null);
       setAnswerAkolaDsaSource(payload.dataSources?.akolaDsaContext?.available ? payload.dataSources.akolaDsaContext : null);
+      setAnswerMahabeejSource(payload.dataSources?.mahabeejContext?.available ? payload.dataSources.mahabeejContext : null);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "AI service is temporarily unavailable.");
     } finally {
@@ -732,6 +758,27 @@ export default function AIAdvisor({
             </div>
           )}
 
+          {answerMahabeejSource?.available && (
+            <div className="mt-2 rounded-xl border border-emerald-700/30 bg-emerald-950/15 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[10px] font-bold uppercase tracking-wide text-emerald-100">MAHABEEJ / MSSCL R&amp;D portfolio reference</p>
+                <div className="flex gap-3 text-[10px]">
+                  <a href={answerMahabeejSource.sourceUrl} target="_blank" rel="noreferrer" className="text-emerald-200 underline">MSSCL FAQ</a>
+                  <a href={answerMahabeejSource.researchSourceUrl} target="_blank" rel="noreferrer" className="text-emerald-200 underline">R&amp;D portfolio</a>
+                </div>
+              </div>
+              <p className="mt-1 text-[10px] text-white/55">Catalogue website update: {answerMahabeejSource.catalogueUpdatedAt}</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {answerMahabeejSource.references.map((item) => (
+                  <a key={item.id} href={item.sourceUrl} target="_blank" rel="noreferrer" title={item.applicabilityNote + " " + item.verificationStatus} className="rounded-lg border border-white/10 bg-black/20 px-2 py-1 text-[10px] text-emerald-100 underline">
+                    {item.crop} · {item.variety}
+                  </a>
+                ))}
+              </div>
+              <p className="mt-2 text-[10px] leading-4 text-emerald-100/70">{answerMahabeejSource.notice}</p>
+            </div>
+          )}
+
           {answerDbskkvReferences.length > 0 && (
             <div className="mt-2 rounded-xl border border-amber-700/30 bg-amber-950/15 p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1046,6 +1093,26 @@ export default function AIAdvisor({
                 >
                   Maharashtra DES Akola · {planSources.akolaDsaContext.referenceYear} baseline
                 </a>
+              )}
+              {planSources?.mahabeejContext?.available && (
+                <div className="rounded-xl border border-emerald-700/30 bg-emerald-950/15 p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs font-semibold text-emerald-100">MAHABEEJ / MSSCL R&amp;D portfolio reference</p>
+                    <div className="flex gap-3 text-[10px]">
+                      <a href={planSources.mahabeejContext.sourceUrl} target="_blank" rel="noreferrer" className="text-emerald-200 underline">MSSCL FAQ</a>
+                      <a href={planSources.mahabeejContext.researchSourceUrl} target="_blank" rel="noreferrer" className="text-emerald-200 underline">R&amp;D portfolio</a>
+                    </div>
+                  </div>
+                  <p className="mt-1 text-[10px] text-white/55">Catalogue website update: {planSources.mahabeejContext.catalogueUpdatedAt}</p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {planSources.mahabeejContext.references.map((item) => (
+                      <span key={item.id} title={item.applicabilityNote + " " + item.verificationStatus} className="rounded-lg border border-white/10 bg-black/20 px-2 py-1 text-[10px] text-emerald-100">
+                        {item.crop} · {item.variety}
+                      </span>
+                    ))}
+                  </div>
+                  <p className="mt-2 text-[10px] leading-4 text-emerald-100/70">{planSources.mahabeejContext.notice}</p>
+                </div>
               )}
               {planSources?.vnmkv2026VarietyReferences?.map((source) => (
                 <a
