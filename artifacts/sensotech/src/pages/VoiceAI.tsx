@@ -3,6 +3,7 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import {
   Leaf,
   Mic,
+  Phone,
   MicOff,
   Trash2,
   Send,
@@ -1786,7 +1787,11 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
                 />
               )}
             </button>
+            {/* Compact Expert Call icon — kept beside the message composer */}
             <button
+              type="button"
+              aria-label="Call SENSOTECH expert"
+              title="Expert Call"
               onClick={() => {
                 setExpertMode(true);
                 const msg =
@@ -1800,14 +1805,15 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
                 setLastAIText(msg);
                 speakText(msg);
               }}
-              className="w-full mt-2 rounded-xl py-3 font-bold"
+              className="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 transition-all duration-300 hover:scale-105 active:scale-95"
               style={{
-                background: "rgba(74,222,128,0.12)",
-                border: "1px solid rgba(74,222,128,0.3)",
+                background: "linear-gradient(135deg, rgba(21,128,61,0.28), rgba(74,222,128,0.16))",
+                border: "1px solid rgba(74,222,128,0.42)",
+                boxShadow: "0 0 14px rgba(74,222,128,0.12)",
                 color: "#4ade80",
               }}
             >
-              📞 Expert Call
+              <Phone size={19} color="#4ade80" />
             </button>
           </div>
           <p className="text-white/18 text-xs text-center mt-2.5">
