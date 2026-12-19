@@ -112,17 +112,19 @@ export default function AppSidebar({
                 >
                   <Leaf size={21} color="#4ade80" />
                 </div>
-                <span
-                  className="text-lg font-black tracking-[0.16em]"
-                  style={{
-                    background: "linear-gradient(135deg, #4ade80, #fde047)",
-                    WebkitBackgroundClip: "text",
-                    WebkitTextFillColor: "transparent",
-                  }}
-                >
-                  SENSOTECH
-                </span>
-                <span className="sens-sidebar-brand-caption">SMART SOIL INTELLIGENCE</span>
+                <div className="sens-sidebar-brand-text">
+                  <span
+                    className="text-lg font-black tracking-[0.16em]"
+                    style={{
+                      background: "linear-gradient(135deg, #8af2c4, #d8f27b)",
+                      WebkitBackgroundClip: "text",
+                      WebkitTextFillColor: "transparent",
+                    }}
+                  >
+                    SENSOTECH
+                  </span>
+                  <span className="sens-sidebar-brand-caption">SMART SOIL INTELLIGENCE</span>
+                </div>
               </div>
               <button
                 type="button"
