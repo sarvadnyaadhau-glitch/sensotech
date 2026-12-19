@@ -1,5 +1,7 @@
 import { clerkClient, getAuth } from "@clerk/express";
 import { Router } from "express";
+import { randomUUID } from "node:crypto";
+import { MAX_PRIVATE_METADATA_BYTES, serializedMetadataBytes } from "../lib/satellite-geometry";
 import { ai, isAIConfigured } from "@workspace/integrations-gemini-ai";
 
 const router = Router();
@@ -10,6 +12,162 @@ const ALLOWED_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const FARM_IDS = new Set(["mauli", "sarvadnya", "kranti", "mauli-training"]);
 const OWNER_EMAILS = new Set(["sarvadnyaadhau@gmail.com", "vanshalmadhau@gmail.com"]);
 const LANGUAGES: Record<string, string> = { en: "simple English", hi: "simple Hindi", mr: "simple Marathi" };
+
+const CAMERA_SCAN_HISTORY_KEY = "sensotechCameraScanHistoryV1";
+const MAX_CAMERA_SCAN_HISTORY_PER_FARM = 5;
+
+type CameraDiagnosis = {
+  summary: string;
+  cropAssessment: string;
+  possibleIssues: Array<{
+    name: string;
+    likelihood: "likely" | "possible" | "uncertain";
+    confidence: "high" | "medium" | "low";
+    visibleSigns: string;
+    whatToCheck: string;
+  }>;
+  severity: "low" | "moderate" | "high" | "urgent" | "uncertain";
+  nextSteps: string[];
+  treatmentGuidance: string[];
+  prevention: string[];
+  needMorePhotos: boolean;
+  photoTips: string[];
+};
+
+type SavedCameraScan = {
+  id: string;
+  farmId: string;
+  farmName: string;
+  cropType: string;
+  cropStage: string;
+  generatedAt: string;
+  imageCount: number;
+  diagnosis: CameraDiagnosis;
+};
+
+function compactCameraDiagnosis(diagnosis: CameraDiagnosis, level: number): CameraDiagnosis {
+  const summaryLimit = [420, 240, 120][level] ?? 120;
+  const detailLimit = [180, 120, 70][level] ?? 70;
+  const itemLimit = level === 0 ? 2 : 1;
+  return {
+    summary: diagnosis.summary.slice(0, summaryLimit),
+    cropAssessment: diagnosis.cropAssessment.slice(0, detailLimit),
+    possibleIssues: diagnosis.possibleIssues.slice(0, itemLimit).map((issue) => ({
+      ...issue,
+      name: issue.name.slice(0, 90),
+      visibleSigns: issue.visibleSigns.slice(0, detailLimit),
+      whatToCheck: issue.whatToCheck.slice(0, detailLimit),
+    })),
+    severity: diagnosis.severity,
+    nextSteps: diagnosis.nextSteps.slice(0, itemLimit).map((item) => item.slice(0, detailLimit)),
+    treatmentGuidance: diagnosis.treatmentGuidance.slice(0, itemLimit).map((item) => item.slice(0, detailLimit)),
+    prevention: diagnosis.prevention.slice(0, itemLimit).map((item) => item.slice(0, detailLimit)),
+    needMorePhotos: diagnosis.needMorePhotos,
+    photoTips: diagnosis.photoTips.slice(0, itemLimit).map((item) => item.slice(0, detailLimit)),
+  };
+}
+
+async function saveCameraScanHistory(userId: string, scan: SavedCameraScan): Promise<boolean> {
+  try {
+    const user = await clerkClient.users.getUser(userId);
+    const privateMetadata = (user.privateMetadata ?? {}) as Record<string, unknown>;
+    const rawHistory = privateMetadata[CAMERA_SCAN_HISTORY_KEY];
+    const historyMap =
+      rawHistory && typeof rawHistory === "object" && !Array.isArray(rawHistory)
+        ? rawHistory as Record<string, unknown>
+        : {};
+    const oldFarmHistory = Array.isArray(historyMap[scan.farmId])
+      ? (historyMap[scan.farmId] as unknown[]).filter((item) =>
+          !!item && typeof item === "object" &&
+          (item as Record<string, unknown>).id !== scan.id,
+        )
+      : [];
+
+    for (let level = 0; level < 3; level += 1) {
+      const candidateScan = {
+        ...scan,
+        diagnosis: compactCameraDiagnosis(scan.diagnosis, level),
+      };
+      for (const keepCount of [MAX_CAMERA_SCAN_HISTORY_PER_FARM, 4, 3, 2, 1]) {
+        const nextHistory = [candidateScan, ...oldFarmHistory].slice(0, keepCount);
+        const nextMetadata = {
+          ...privateMetadata,
+          [CAMERA_SCAN_HISTORY_KEY]: {
+            ...historyMap,
+            [scan.farmId]: nextHistory,
+          },
+        };
+        if (serializedMetadataBytes(nextMetadata) > MAX_PRIVATE_METADATA_BYTES) continue;
+        await clerkClient.users.updateUserMetadata(userId, {
+          privateMetadata: nextMetadata,
+        });
+        return true;
+      }
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+function readSavedCameraScan(value: unknown, farmId: string): SavedCameraScan | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const item = value as Record<string, unknown>;
+  const rawDiagnosis = item.diagnosis;
+  if (
+    typeof item.id !== "string" ||
+    typeof item.generatedAt !== "string" ||
+    !Number.isFinite(Date.parse(item.generatedAt)) ||
+    !rawDiagnosis || typeof rawDiagnosis !== "object" || Array.isArray(rawDiagnosis)
+  ) return null;
+
+  const raw = rawDiagnosis as Record<string, unknown>;
+  const severity = clean(raw.severity, 20);
+  const possibleIssues = Array.isArray(raw.possibleIssues)
+    ? raw.possibleIssues.slice(0, 3).map((entry) => {
+        const issue = entry && typeof entry === "object" && !Array.isArray(entry)
+          ? entry as Record<string, unknown>
+          : {};
+        const likelihood = clean(issue.likelihood, 20);
+        const confidence = clean(issue.confidence, 20);
+        return {
+          name: clean(issue.name, 140) || "Unclear condition",
+          likelihood: (["likely", "possible", "uncertain"].includes(likelihood) ? likelihood : "uncertain") as "likely" | "possible" | "uncertain",
+          confidence: (["high", "medium", "low"].includes(confidence) ? confidence : "low") as "high" | "medium" | "low",
+          visibleSigns: clean(issue.visibleSigns, 360),
+          whatToCheck: clean(issue.whatToCheck, 360),
+        };
+      })
+    : [];
+
+  const safeList = (input: unknown, limit = 4) =>
+    Array.isArray(input)
+      ? input.filter((entry): entry is string => typeof entry === "string")
+          .map((entry) => entry.trim().slice(0, 360)).filter(Boolean).slice(0, limit)
+      : [];
+
+  return {
+    id: item.id.slice(0, 80),
+    farmId,
+    farmName: clean(item.farmName, 120) || "Selected farm",
+    cropType: clean(item.cropType, 100),
+    cropStage: clean(item.cropStage, 80),
+    generatedAt: item.generatedAt,
+    imageCount: Math.max(1, Math.min(5, Number(item.imageCount) || 1)),
+    diagnosis: {
+      summary: clean(raw.summary, 900),
+      cropAssessment: clean(raw.cropAssessment, 500),
+      possibleIssues,
+      severity: (["low", "moderate", "high", "urgent", "uncertain"].includes(severity) ? severity : "uncertain") as CameraDiagnosis["severity"],
+      nextSteps: safeList(raw.nextSteps),
+      treatmentGuidance: safeList(raw.treatmentGuidance),
+      prevention: safeList(raw.prevention),
+      needMorePhotos: raw.needMorePhotos === true,
+      photoTips: safeList(raw.photoTips, 3),
+    },
+  };
+}
+
 
 async function canAccessFarm(userId: string, farmId: string): Promise<boolean> {
   if (!FARM_IDS.has(farmId)) return false;
@@ -37,6 +195,36 @@ function list(value: unknown, limit: number): string[] {
   return value.filter((item): item is string => typeof item === "string")
     .map((item) => item.trim().slice(0, 360)).filter(Boolean).slice(0, limit);
 }
+
+router.get("/history", async (req, res) => {
+  const { userId } = getAuth(req);
+  if (!userId) return res.status(401).json({ error: "Please sign in to view scan history." });
+
+  const farmId = clean(req.query.farmId, 80);
+  try {
+    if (!(await canAccessFarm(userId, farmId))) {
+      const known = FARM_IDS.has(farmId);
+      return res.status(known ? 403 : 400).json({ error: known ? "This farm is not assigned to your account." : "Select a valid farm." });
+    }
+    const user = await clerkClient.users.getUser(userId);
+    const privateMetadata = (user.privateMetadata ?? {}) as Record<string, unknown>;
+    const rawHistory = privateMetadata[CAMERA_SCAN_HISTORY_KEY];
+    const historyMap =
+      rawHistory && typeof rawHistory === "object" && !Array.isArray(rawHistory)
+        ? rawHistory as Record<string, unknown>
+        : {};
+    const items = Array.isArray(historyMap[farmId])
+      ? (historyMap[farmId] as unknown[])
+          .map((item) => readSavedCameraScan(item, farmId))
+          .filter((item): item is SavedCameraScan => item !== null)
+          .sort((a, b) => Date.parse(b.generatedAt) - Date.parse(a.generatedAt))
+          .slice(0, MAX_CAMERA_SCAN_HISTORY_PER_FARM)
+      : [];
+    return res.json({ items });
+  } catch {
+    return res.status(502).json({ error: "Could not load this farm's scan history. Please retry." });
+  }
+});
 
 router.post("/diagnose", async (req, res) => {
   const { userId } = getAuth(req);
@@ -147,21 +335,36 @@ router.post("/diagnose", async (req, res) => {
       };
     });
     const severity = clean(parsed.severity, 20);
-    return res.json({
-      diagnosis: {
-        summary: clean(parsed.summary, 900) || "The photos were reviewed, but no clear summary was returned.",
-        cropAssessment: clean(parsed.cropAssessment, 500),
-        possibleIssues,
-        severity: ["low", "moderate", "high", "urgent", "uncertain"].includes(severity) ? severity : "uncertain",
-        nextSteps: list(parsed.nextSteps, 4),
-        treatmentGuidance: list(parsed.treatmentGuidance, 4),
-        prevention: list(parsed.prevention, 4),
-        needMorePhotos: parsed.needMorePhotos === true,
-        photoTips: list(parsed.photoTips, 3),
-      },
+    const diagnosis: CameraDiagnosis = {
+      summary: clean(parsed.summary, 900) || "The photos were reviewed, but no clear summary was returned.",
+      cropAssessment: clean(parsed.cropAssessment, 500),
+      possibleIssues,
+      severity: (["low", "moderate", "high", "urgent", "uncertain"].includes(severity) ? severity : "uncertain") as CameraDiagnosis["severity"],
+      nextSteps: list(parsed.nextSteps, 4),
+      treatmentGuidance: list(parsed.treatmentGuidance, 4),
+      prevention: list(parsed.prevention, 4),
+      needMorePhotos: parsed.needMorePhotos === true,
+      photoTips: list(parsed.photoTips, 3),
+    };
+    const generatedAt = new Date().toISOString();
+    const scan: SavedCameraScan = {
+      id: randomUUID(),
+      farmId,
+      farmName,
+      cropType: crop === "not supplied" ? "" : crop,
+      cropStage: stage === "not supplied" ? "" : stage,
+      generatedAt,
       imageCount: images.length,
-      generatedAt: new Date().toISOString(),
-      storage: "not-saved; analysed for this request only",
+      diagnosis,
+    };
+    const savedToHistory = await saveCameraScanHistory(userId, scan);
+    return res.json({
+      diagnosis,
+      imageCount: images.length,
+      generatedAt,
+      scan,
+      savedToHistory,
+      storage: "photos-not-saved; report-history-is-private-to-this-account",
     });
   } catch (error: unknown) {
     req.log.error({ err: error instanceof Error ? error.message : String(error) }, "Camera AI diagnosis failed");
