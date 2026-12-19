@@ -63,22 +63,12 @@ export default function HomeScreen({ profile, onFarmClick, onNav, activeNav, lan
   }, [profileModalRequest, onProfileModalHandled]);
 
   return (
-    <div
-      className="sens-app-screen sens-app-home relative min-h-screen flex flex-col"
-      style={{
-        backgroundImage: `url('https://images.unsplash.com/photo-1500382017468-9049fed747ef?w=1920&q=80')`,
-        backgroundSize: "cover",
-        backgroundPosition: "center",
-              }}
-    >
-      <div className="absolute inset-0" style={{ background: "rgba(0, 10, 0, 0.65)" }} />
+    <div className="sens-app-screen sens-app-home relative min-h-screen flex flex-col">
+      <div className="sens-app-home-backdrop absolute inset-0" aria-hidden="true" />
 
       <div className="sens-app-inner relative z-10 flex flex-col min-h-screen">
         {/* Professional Header */}
-        <div
-          className="sens-app-header px-5 pt-5 pb-3"
-          style={{ borderBottom: "1px solid rgba(74, 222, 128, 0.15)" }}
-        >
+        <div className="sens-app-header px-5 pt-5 pb-3">
           <div className="flex items-center justify-between mb-1">
             <div className="flex items-center gap-3">
               <AppSidebar currentFarmName={currentFarmName} onNavigate={onMenuNavigate} />
@@ -143,11 +133,21 @@ export default function HomeScreen({ profile, onFarmClick, onNav, activeNav, lan
         <div className="sens-app-content sens-app-content--bottom-nav flex-1 px-4 pt-5 pb-24 overflow-y-auto">
           {activeNav === "home" && (
             <>
-              <div className="flex items-center justify-between mb-4">
-                <h2 className="text-white font-black text-2xl">{t(lang, "myFarms")}</h2>
-                <span className="text-white/40 text-xs">
-                  {new Date().toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" })}
-                </span>
+              <div className="sens-home-overview-heading">
+                <div className="sens-home-heading-copy">
+                  <p className="sens-home-eyebrow">{lang === "hi" ? "खेत प्रबंधन" : lang === "mr" ? "शेत व्यवस्थापन" : "FIELD OPERATIONS"}</p>
+                  <h2>{t(lang, "myFarms")}</h2>
+                  <p className="sens-home-overview-subtitle">
+                    {lang === "hi" ? "अपने खेतों और उनकी जानकारी एक ही जगह देखें।" : lang === "mr" ? "तुमची शेते आणि त्यांची माहिती एकाच ठिकाणी पाहा." : "Your fields, connected intelligence and farm activity in one place."}
+                  </p>
+                </div>
+                <div className="sens-home-overview-meta">
+                  <span className="sens-home-date">{new Date().toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" })}</span>
+                  <div className="sens-home-farm-total">
+                    <strong>{String(visibleFarms.length).padStart(2, "0")}</strong>
+                    <span>{lang === "hi" ? "खेत" : lang === "mr" ? "शेते" : "FARMS"}</span>
+                  </div>
+                </div>
               </div>
               <div className="sens-home-farms-grid flex flex-col gap-4">
                 {visibleFarms.map((farm) => (
