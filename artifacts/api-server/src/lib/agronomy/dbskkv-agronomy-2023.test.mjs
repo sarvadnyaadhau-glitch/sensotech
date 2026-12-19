@@ -67,6 +67,6 @@ test("preserves the historical-source limitation on every matched source card", 
   });
   assert.equal(result.matchedRecommendations.length, 1);
   assert.equal(result.matchedRecommendations[0].kind, "historical-kharif-rice-sowing-reference");
-  assert.match(result.matchedRecommendations[0].verificationStatus, /not a current-season advisory/i);
+  assert.match(result.matchedRecommendations[0].verificationStatus, /not a 2026–27 or current-season advisory/i);
   assert.match(result.matchedRecommendations[0].sourceUrl, /api\.dbskkv\.org/);
 });
