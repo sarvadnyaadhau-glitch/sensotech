@@ -61,6 +61,33 @@ export const NASA_GIBS_LAYERS = [
     limitation: "A 1 km pixel covers 100 hectares. It is a regional heat-context layer, not crop-leaf temperature or farm soil temperature.",
     format: "image/png",
   },
+  {
+    id: "gpm-imerg-rainfall-rate",
+    layerId: "IMERG_Precipitation_Rate_30min",
+    label: "GPM IMERG · 30-minute rainfall rate",
+    description: "Satellite-derived rainfall-rate estimate for regional weather and pest-risk context",
+    resolution: "0.1° · about 10–11 km",
+    limitation: "A grid cell is roughly 100 km² near Maharashtra. It is a satellite/gauge-calibrated area estimate, not a farm rain gauge; use Open-Meteo and local observations for field decisions. Final and near-real-time IMERG runs can have different latency and quality.",
+    format: "image/png",
+  },
+  {
+    id: "smap-day-soil-moisture",
+    layerId: "SMAP_L2_Passive_Enhanced_Day_Soil_Moisture_Option3",
+    label: "SMAP · Day surface soil moisture",
+    description: "Regional surface-soil-moisture context for drought and wetness monitoring",
+    resolution: "9 km",
+    limitation: "SMAP senses approximately the top 0–5 cm at coarse regional resolution. A 9 km pixel covers about 81 km²; it cannot identify water-stressed zones inside a small farm or root-zone moisture.",
+    format: "image/png",
+  },
+  {
+    id: "smap-night-soil-moisture",
+    layerId: "SMAP_L2_Passive_Enhanced_Night_Soil_Moisture_Option3",
+    label: "SMAP · Night surface soil moisture",
+    description: "Regional night-time surface-soil-moisture context",
+    resolution: "9 km",
+    limitation: "SMAP senses approximately the top 0–5 cm at coarse regional resolution. A 9 km pixel covers about 81 km²; it cannot identify water-stressed zones inside a small farm or root-zone moisture.",
+    format: "image/png",
+  },
 ] as const;
 
 export type NasaGibsLayer = (typeof NASA_GIBS_LAYERS)[number]["id"];
