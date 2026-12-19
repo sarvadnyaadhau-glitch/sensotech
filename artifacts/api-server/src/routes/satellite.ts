@@ -5,6 +5,11 @@ import { getSatelliteEvalscript, isSatelliteLayer, type SatelliteLayer } from ".
 import { getSentinel1Evalscript, isSentinel1Layer, type Sentinel1Layer } from "../lib/satellite-sar";
 import { getNasaGibsBounds, getNasaGibsLayer, isNasaGibsLayer, requestNasaGibsImage, type NasaGibsLayer } from "../lib/satellite-nasa";
 import { getSatelliteReportLayerCatalog } from "../lib/satellite-report";
+import {
+  BHOONIDHI_COLLECTIONS,
+  isBhoonidhiConfigured,
+  requestBhoonidhiCollectionPreview,
+} from "../lib/satellite-bhoonidhi";
 import { isEcostressLayer, requestEcostressPreview } from "../lib/satellite-ecostress";
 import {
   AppEearsTaskSubmissionError,
@@ -541,7 +546,22 @@ router.get("/status", (_req, res) => {
   res.json({
     provider: "Copernicus Data Space Ecosystem",
     collection: "Sentinel-2 L2A + Sentinel-1 GRD",
-    freeProviders: ["NASA GIBS MODIS Terra/Aqua and VIIRS browse imagery"],
+    freeProviders: [
+      "NASA GIBS MODIS Terra/Aqua, VIIRS, GPM IMERG rainfall and SMAP surface-soil-moisture browse imagery",
+      "ISRO NRSC Bhoonidhi NISAR and Resourcesat scene previews when server credentials and a browse asset are available",
+    ],
+    bhoonidhi: {
+      configured: isBhoonidhiConfigured(),
+      requiredEnvironmentVariables: isBhoonidhiConfigured()
+        ? []
+        : ["BHOONIDHI_USER_ID", "BHOONIDHI_PASSWORD"],
+      collections: BHOONIDHI_COLLECTIONS.map((item) => ({
+        id: item.id,
+        collection: item.collection,
+        label: item.label,
+        satellite: item.satellite,
+      })),
+    },
     configured,
     requiredEnvironmentVariables: configured
       ? []
@@ -1089,6 +1109,7 @@ router.post("/ask", async (req, res) => {
       const firstByMode = [
         ...catalog.filter((item) => item.mode === "sentinel-2").slice(0, 4),
         ...catalog.filter((item) => item.mode === "sentinel-1"),
+        ...catalog.filter((item) => item.mode === "bhoonidhi"),
         ...catalog.filter((item) => item.mode === "nasa-gibs"),
         ...catalog.filter((item) => item.mode === "ecostress"),
         ...catalog.filter((item) => item.mode === "sentinel-2").slice(4),
@@ -1121,6 +1142,21 @@ router.post("/ask", async (req, res) => {
               REPORT_IMAGE_DIMENSION,
             );
             observation = "Sentinel-1 date window: " + from + " to " + to;
+          } else if (item.mode === "bhoonidhi" && item.collection) {
+            const bhoonidhiResult = await requestBhoonidhiCollectionPreview(
+              savedBoundary.geometry,
+              from,
+              to,
+              item.collection,
+            );
+            imageResponse = bhoonidhiResult.response;
+            bounds = getExpandedImageBounds(savedBoundary.geometry);
+            observation =
+              "Bhoonidhi scene " + bhoonidhiResult.scene.id +
+              " · acquisition: " + bhoonidhiResult.scene.acquiredAt +
+              (bhoonidhiResult.scene.cloudCover === null
+                ? ""
+                : " · cloud cover: " + bhoonidhiResult.scene.cloudCover + "%");
           } else if (item.mode === "nasa-gibs") {
             const nasaResult = await requestNasaGibsImage(
               savedBoundary.geometry,
@@ -1233,14 +1269,19 @@ router.post("/ask", async (req, res) => {
         "Sentinel-1 radar is affected by vegetation structure, surface roughness, moisture, incidence angle and acquisition conditions; it is not a direct soil moisture test.",
         "NASA MODIS/VIIRS layers are coarse regional context. Do not use a 250 m or 1 km image to claim a small farm has a farm-specific pattern. HLS L30 is 30 m and still only supports broad patterns.",
         "ECOSTRESS is an irregular ISS overpass and its image is a browse preview of land-surface skin temperature, not calibrated temperature values, air temperature, leaf temperature or root-zone conditions.",
-        "Do not diagnose pests or diseases, confirm nutrient deficiency, or recommend pesticide/chemical use from satellite images. Do not prescribe exact fertilizer quantity or irrigation water/time. Ask for a soil test or field check where needed.",
+        "PRIMARY SENSOTECH PURPOSE: provide evidence for crop-health change detection, field scouting hotspots, water-stress/waterlogging context, and safer farmer actions. This is not a soil chemistry calculator; never claim satellite imagery measures NPK, pH or EC.",
+        "PEST FORECAST RULE: satellite images cannot identify individual insects or confirm a pest species. A next-10-day pest-risk forecast is allowed only when crop and crop stage, a forecast weather series, local historical pest observations or trap/scouting counts, and a validated crop-pest model are supplied. If verified pest observations or a validated model are absent, say the 10-day pest forecast is not yet supported; provide a monitoring checklist instead. Never invent pest probability, arrival date, or outbreak.",
+        "WATER-STRESS RULE: use field-scale Sentinel-2 changes, radar changes, thermal evidence when valid, crop stage and weather together to identify possible zones for field inspection. GPM IMERG rainfall (~10–11 km) and SMAP surface moisture (~9 km) are regional context only; never draw or claim a farm-internal stress zone from those coarse pixels.",
+        "Do not diagnose pests or diseases, confirm nutrient deficiency, or recommend pesticide/chemical use from satellite images. Do not prescribe exact fertilizer quantity or irrigation water/time. Ask for field scouting, trap checks, close-up camera evidence, or a soil test when needed.",
         "Use the Open-Meteo information only as forecast/model context, never as an on-field weather station or satellite measurement. Do not turn ET0 into an irrigation dose.",
         "If an image is missing, cloudy, blurry, low resolution, outside the farm, or not useful for this farm size, say so. Never pretend every layer was informative.",
         "REPORT STRUCTURE — use these section headings exactly in the selected language:",
         "English: Overall recommendation; Signals across satellite images; What the farmer should check; Practical next steps; Confidence and limitations.",
         "Hindi: कुल सलाह; satellite तस्वीरों से संकेत; किसान को क्या जांचना चाहिए; अगले व्यावहारिक कदम; भरोसा और सीमाएं.",
         "Marathi: एकूण सल्ला; satellite प्रतिमांमधील संकेत; शेतकऱ्याने काय तपासावे; पुढील व्यावहारिक पावले; विश्वास आणि मर्यादा.",
-        "Write a useful but focused report (about 250–450 words). Include only strong, decision-relevant signals; do not list all 45 layers one by one.",
+        "Write a useful but focused report (about 250–450 words). Include only strong, decision-relevant signals; do not list all layers one by one.",
+        "Include a next-10-day pest-risk outlook only when the required verified pest observations and validated crop-pest model are actually present in the supplied inputs; otherwise state that it is not yet scientifically evaluated.",
+        "Distinguish field-level observations from regional rainfall or SMAP context, and state the actual observation dates for every actionable signal.",
         "Recommend low-risk field verification first. Never say to apply a product or treatment without adequate evidence.",
         "Always spell the brand name SENSOTECH in uppercase.",
       ].join("\n");
