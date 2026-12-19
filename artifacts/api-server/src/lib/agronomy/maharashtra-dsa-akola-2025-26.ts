@@ -219,7 +219,7 @@ function buildAkolaPrompt(source: AkolaDsaSource): string {
     yieldText,
     "Table 5.9 (printed page 128), rainfall history for reference year 2025-26:",
     rainfallText,
-    "STRICT USE LIMITS: these are annual district/taluka statistics, not this farmer's plot measurements, live weather, forecast, current pest surveillance or a guarantee of future yield. Use them only as historical/local context when the farmer asks about district crop patterns, past yields or rainfall. Never infer farm-level yield, soil NPK, pH, EC, salinity, soil moisture, disease or pest status from this report.",
+    "STRICT USE LIMITS: these are annual district/taluka statistics, not this farmer's plot measurements and not a live field reading, live weather, forecast, current pest surveillance or a guarantee of future yield. Use them only as historical/local context when the farmer asks about district crop patterns, past yields or rainfall. Never infer farm-level yield, soil NPK, pH, EC, salinity, soil moisture, disease or pest status from this report.",
     "Never use area or yield statistics to declare a crop suitable for the individual farm. Never convert fertilizer-distribution statistics into fertilizer doses. Do not prescribe fertilizer, pesticide, fungicide, irrigation quantities, schedules or pump runtime from this source.",
     "Extraction coverage is intentionally partial: tables 5.3, 5.4, 5.6, 5.7 and 5.8 are not ingested. Do not invent or paraphrase their values. The full PDF remains the authoritative reference.",
   ].join("\n");
