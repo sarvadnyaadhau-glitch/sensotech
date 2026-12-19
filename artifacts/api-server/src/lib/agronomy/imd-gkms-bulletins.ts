@@ -223,7 +223,7 @@ export async function fetchImdGkmsBulletin(input: {
       promptContext: [
         "IMD GRAMIN KRISHI MAUSAM SEWA (GKMS) — OFFICIAL DISTRICT BULLETIN:",
         `District: ${district}. Official PDF URL: ${sourceUrl}.`,
-        `Retrieved at: ${retrievedAt}. Current date/time for freshness checks: ${now.toISOString()}.`,
+        `Retrieved at: ${retrievedAt}. Current India local date/time for freshness checks: ${now.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "full", timeStyle: "medium" })} (Asia/Kolkata).`,
         "The official PDF is attached as a separate application/pdf document part. Read its printed bulletin number, issue date, forecast dates and validity window directly from the document.",
         "Use weather forecast and crop advisories as current evidence only when the bulletin has an explicit issue date that is not in the future and its stated forecast-validity period includes the current date. Retrieval time is not the issue date. If the issue date or validity window is missing, unreadable, future-dated or expired, do not use the bulletin as current advice; say that a current IMD advisory could not be verified.",
         "Only apply a crop advisory when the crop is explicitly listed and the crop stage is compatible with the farmer's supplied stage. Do not transfer advice to unlisted crops or stages.",
