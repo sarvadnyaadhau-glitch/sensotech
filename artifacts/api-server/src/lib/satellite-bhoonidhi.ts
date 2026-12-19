@@ -135,7 +135,7 @@ export function isAllowedBhoonidhiPreviewUrl(value: unknown): value is string {
 }
 
 function getCollection(value: string) {
-  return BHOONIDHI_COLLECTIONS.find((item) => item.id === value || item.collection === value || item.collectionCandidates.includes(value)) ?? null;
+  return BHOONIDHI_COLLECTIONS.find((item) => item.id === value || item.collection === value || (item.collectionCandidates as readonly string[]).includes(value)) ?? null;
 }
 
 function parseSceneDate(item: BhoonidhiStacItem): string {
@@ -189,7 +189,7 @@ export function normalizeBhoonidhiScene(value: unknown): BhoonidhiScene | null {
       ? Math.max(0, Math.min(100, rawCloud))
       : null;
   const previewUrl = getPreviewUrl(item);
-  const metadata = BHOONIDHI_COLLECTIONS.find((entry) => entry.collectionCandidates.includes(collection));
+  const metadata = BHOONIDHI_COLLECTIONS.find((entry) => (entry.collectionCandidates as readonly string[]).includes(collection));
   const rawBounds = item.bbox;
   const bounds: [number, number, number, number] | null =
     Array.isArray(rawBounds) &&
@@ -268,7 +268,7 @@ async function getAccessToken(forceRefresh = false): Promise<string> {
 export function resolveAvailableBhoonidhiCollectionId(collectionId: string, availableCollectionIds: string[]): string | null {
   const definition = getCollection(collectionId);
   if (!definition) return null;
-  return definition.collectionCandidates.find((candidate) => availableCollectionIds.includes(candidate)) ?? null;
+  return (definition.collectionCandidates as readonly string[]).find((candidate) => availableCollectionIds.includes(candidate)) ?? null;
 }
 
 async function getAvailableBhoonidhiCollectionIds(): Promise<string[]> {
