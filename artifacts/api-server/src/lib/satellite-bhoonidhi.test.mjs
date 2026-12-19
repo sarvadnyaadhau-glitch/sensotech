@@ -8,10 +8,12 @@ import {
 } from "./satellite-bhoonidhi.ts";
 
 test("registers NISAR and Resourcesat open-data collections", () => {
-  assert.equal(BHOONIDHI_COLLECTIONS.length, 5);
-  assert.equal(new Set(BHOONIDHI_COLLECTIONS.map((item) => item.collection)).size, 5);
+  assert.equal(BHOONIDHI_COLLECTIONS.length, 7);
+  assert.equal(new Set(BHOONIDHI_COLLECTIONS.map((item) => item.collection)).size, 7);
   assert.equal(isBhoonidhiCollectionId("nisar-gslc"), true);
   assert.equal(isBhoonidhiCollectionId("resourcesat-liss4"), true);
+  assert.equal(isBhoonidhiCollectionId("nisar-rslc"), true);
+  assert.equal(isBhoonidhiCollectionId("eos04-surface-soil-moisture"), true);
   assert.equal(isBhoonidhiCollectionId("planet-scope"), false);
 });
 
@@ -74,4 +76,22 @@ test("does not treat raw product archives or non-Bhoonidhi URLs as report images
 test("rejects malformed STAC scenes", () => {
   assert.equal(normalizeBhoonidhiScene(null), null);
   assert.equal(normalizeBhoonidhiScene({ id: "missing-collection" }), null);
+});
+
+test("normalizes EOS-04 surface soil-moisture scene with preview metadata", () => {
+  const scene = normalizeBhoonidhiScene({
+    id: "EOS04_SM_2026_12_15",
+    collection: "EOS-04_SAR-MRS_SM",
+    properties: { datetime: "2026-12-15T05:30:00Z" },
+    assets: {
+      thumbnail: {
+        href: "https://bhoonidhi-api.nrsc.gov.in/previews/eos04-sm.png",
+        type: "image/png",
+        roles: ["thumbnail"],
+      },
+    },
+  });
+  assert.ok(scene);
+  assert.equal(scene.collection, "EOS-04_SAR-MRS_SM");
+  assert.equal(scene.previewUrl, "https://bhoonidhi-api.nrsc.gov.in/previews/eos04-sm.png");
 });
