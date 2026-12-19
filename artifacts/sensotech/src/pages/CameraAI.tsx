@@ -1026,6 +1026,42 @@ export default function CameraAI({ farmId, farmName, lang, onBack }: CameraAIPro
   );
 }
 
+function CropIdentificationPanel({ identification, copy }: { identification: CropIdentification; copy: Record<string, string> }) {
+  const confirmed = identification.source === "farmer" ||
+    (identification.source === "image" && identification.confidence === "high");
+  const label = identification.source === "farmer"
+    ? copy.farmerProvided
+    : identification.confidence === "high"
+      ? copy.highConfidence
+      : identification.confidence === "medium"
+        ? copy.tentative
+        : copy.notIdentified;
+
+  return (
+    <section className={"rounded-2xl border p-4 " + (confirmed
+      ? "border-emerald-300/20 bg-emerald-300/[0.055]"
+      : "border-amber-300/20 bg-amber-300/[0.045]")}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-sm font-black text-white">{copy.cropIdentification}</h3>
+        <span className="rounded-full bg-white/10 px-2.5 py-1 text-[10px] font-semibold text-white/75">
+          {identification.source === "farmer" ? copy.farmerProvided : copy.aiDetected}
+        </span>
+      </div>
+      <p className="mt-2 text-base font-bold text-white">{identification.cropName || copy.notIdentified}</p>
+      <p className={"mt-1 text-xs " + (confirmed ? "text-emerald-200" : "text-amber-200")}>{label}</p>
+      {identification.scientificName && (
+        <p className="mt-2 text-xs text-white/55">{copy.scientificName}: <i>{identification.scientificName}</i></p>
+      )}
+      {identification.visibleEvidence && (
+        <p className="mt-2 text-xs leading-5 text-white/70">{copy.visibleEvidenceLabel}: {identification.visibleEvidence}</p>
+      )}
+      {identification.alternatives.length > 0 && (
+        <p className="mt-2 text-xs leading-5 text-white/60">{copy.alternatives}: {identification.alternatives.join(", ")}</p>
+      )}
+    </section>
+  );
+}
+
 function CropProtectionPanel({ evidence, copy }: { evidence: CropProtectionEvidence; copy: Record<string, string> }) {
   const ipmLabel = (matchType: CropProtectionEvidence["ipmReferences"][number]["matchType"]) =>
     matchType === "local-validation"
