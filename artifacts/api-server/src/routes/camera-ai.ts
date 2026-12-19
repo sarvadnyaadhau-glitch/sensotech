@@ -328,8 +328,8 @@ router.post("/diagnose", async (req, res) => {
       const confidence = clean(issue.confidence, 20);
       return {
         name: clean(issue.name, 140) || "Unclear condition",
-        likelihood: ["likely", "possible", "uncertain"].includes(likelihood) ? likelihood : "uncertain",
-        confidence: ["high", "medium", "low"].includes(confidence) ? confidence : "low",
+        likelihood: (["likely", "possible", "uncertain"].includes(likelihood) ? likelihood : "uncertain") as CameraDiagnosis["possibleIssues"][number]["likelihood"],
+        confidence: (["high", "medium", "low"].includes(confidence) ? confidence : "low") as CameraDiagnosis["possibleIssues"][number]["confidence"],
         visibleSigns: clean(issue.visibleSigns, 360),
         whatToCheck: clean(issue.whatToCheck, 360),
       };
