@@ -1723,7 +1723,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
                     <p className="text-lime-200 text-xs font-bold">Maharashtra DES · Akola district baseline · {akolaDsaSource.referenceYear}</p>
                     <a href={akolaDsaSource.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-lime-200 text-xs underline">Open official report ↗</a>
                   </div>
-                  <p className="mt-1 text-white/55 text-[10px]">Published {akolaDsaSource.issueDate} · {akolaDsaSource.provisional ? "Provisional annual statistics" : "Annual statistics"}</p>
+                  <p className="mt-1 text-white/55 text-[10px]">Published {akolaDsaSource.issueDate} · {akolaDsaSource.provisional ? "Area figures marked provisional" : "Annual statistics"}</p>
                   {akolaDsaSource.landUse && (
                     <p className="mt-2 text-[10px] leading-relaxed text-lime-100/80">
                       Cultivable area {akolaDsaSource.landUse.cultivableAreaHa.toLocaleString("en-IN")} ha · Area sown more than once {akolaDsaSource.landUse.areaSownMoreThanOnceHa.toLocaleString("en-IN")} ha
