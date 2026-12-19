@@ -20,6 +20,9 @@ test("registers unique public NASA GIBS layers", () => {
     "landsat-8-9-hls-l30",
     "modis-terra-ndvi-8day",
     "modis-terra-land-surface-temp",
+    "gpm-imerg-rainfall-rate",
+    "smap-day-soil-moisture",
+    "smap-night-soil-moisture",
   ]);
   for (const id of ids) assert.equal(isNasaGibsLayer(id), true);
   assert.equal(isNasaGibsLayer("sentinel-2"), false);
