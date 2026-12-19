@@ -61,13 +61,13 @@ interface OpenMeteoRawResponse {
     wind_gusts_10m?: number;
     cloud_cover?: number;
     pressure_msl?: number;
-    uv_index?: number;
     weather_code?: number;
   };
   hourly?: {
     time?: string[];
     soil_temperature_0cm?: number[];
     soil_moisture_0_to_7cm?: number[];
+    uv_index?: number[];
   };
   daily?: {
     time?: string[];
@@ -206,13 +206,12 @@ export async function fetchOpenMeteoForecast(
       "wind_gusts_10m",
       "cloud_cover",
       "pressure_msl",
-      "uv_index",
       "weather_code",
     ].join(","),
   );
   url.searchParams.set(
     "hourly",
-    ["soil_temperature_0cm", "soil_moisture_0_to_7cm"].join(","),
+    ["soil_temperature_0cm", "soil_moisture_0_to_7cm", "uv_index"].join(","),
   );
   url.searchParams.set(
     "daily",
@@ -267,7 +266,8 @@ export async function fetchOpenMeteoForecast(
       windGustsKmh: numberOrNull(current.wind_gusts_10m),
       cloudCoverPercent: numberOrNull(current.cloud_cover),
       pressureHpa: numberOrNull(current.pressure_msl),
-      uvIndex: numberOrNull(current.uv_index),
+      uvIndex:
+        soilIndex >= 0 ? numberOrNull(hourly.uv_index?.[soilIndex]) : null,
       weatherCode: numberOrNull(current.weather_code),
     },
     soilEstimate: {
