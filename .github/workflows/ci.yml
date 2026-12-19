@@ -78,6 +78,9 @@ jobs:
       - name: Test NASA GIBS public satellite catalogue
         run: node --experimental-strip-types --test artifacts/api-server/src/lib/satellite-nasa.test.mjs
 
+      - name: Test ISRO Bhoonidhi NISAR and Resourcesat integration
+        run: node --experimental-strip-types --test artifacts/api-server/src/lib/satellite-bhoonidhi.test.mjs
+
       - name: Test NASA MODIS numerical products and quality filtering
         run: node --experimental-strip-types --test artifacts/api-server/src/lib/satellite-modis.test.mjs
 
