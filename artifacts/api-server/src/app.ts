@@ -13,6 +13,9 @@ import { logger } from "./lib/logger";
 
 const app: Express = express();
 
+// Authenticated farm and weather responses must not be revalidated from a stale browser cache.
+app.set("etag", false);
+
 app.use(
   pinoHttp({
     logger,
@@ -45,6 +48,11 @@ app.use(
   })),
 );
 
-app.use("/api", router);
+app.use("/api", (_req, res, next) => {
+  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
+  res.setHeader("Pragma", "no-cache");
+  res.setHeader("Expires", "0");
+  next();
+}, router);
 
 export default app;

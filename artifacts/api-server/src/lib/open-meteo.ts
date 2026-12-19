@@ -24,6 +24,11 @@ export interface OpenMeteoForecast {
     relativeHumidityPercent: number | null;
     precipitationMm: number | null;
     windSpeedKmh: number | null;
+    windDirectionDeg: number | null;
+    windGustsKmh: number | null;
+    cloudCoverPercent: number | null;
+    pressureHpa: number | null;
+    uvIndex: number | null;
     weatherCode: number | null;
   };
   soilEstimate: {
@@ -52,6 +57,11 @@ interface OpenMeteoRawResponse {
     relative_humidity_2m?: number;
     precipitation?: number;
     wind_speed_10m?: number;
+    wind_direction_10m?: number;
+    wind_gusts_10m?: number;
+    cloud_cover?: number;
+    pressure_msl?: number;
+    uv_index?: number;
     weather_code?: number;
   };
   hourly?: {
@@ -84,9 +94,6 @@ function numberOrNull(value: unknown): number | null {
 
 function getOpenMeteoHosts() {
   const apiKey = process.env.OPEN_METEO_API_KEY?.trim();
-  if (!apiKey && process.env.NODE_ENV === "production") {
-    throw new Error("OPEN_METEO_COMMERCIAL_KEY_REQUIRED");
-  }
   return {
     apiKey,
     forecastHost: apiKey
@@ -195,6 +202,11 @@ export async function fetchOpenMeteoForecast(
       "relative_humidity_2m",
       "precipitation",
       "wind_speed_10m",
+      "wind_direction_10m",
+      "wind_gusts_10m",
+      "cloud_cover",
+      "pressure_msl",
+      "uv_index",
       "weather_code",
     ].join(","),
   );
@@ -251,6 +263,11 @@ export async function fetchOpenMeteoForecast(
       relativeHumidityPercent: numberOrNull(current.relative_humidity_2m),
       precipitationMm: numberOrNull(current.precipitation),
       windSpeedKmh: numberOrNull(current.wind_speed_10m),
+      windDirectionDeg: numberOrNull(current.wind_direction_10m),
+      windGustsKmh: numberOrNull(current.wind_gusts_10m),
+      cloudCoverPercent: numberOrNull(current.cloud_cover),
+      pressureHpa: numberOrNull(current.pressure_msl),
+      uvIndex: numberOrNull(current.uv_index),
       weatherCode: numberOrNull(current.weather_code),
     },
     soilEstimate: {

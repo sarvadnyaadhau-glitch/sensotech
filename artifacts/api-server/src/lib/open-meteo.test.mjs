@@ -18,6 +18,11 @@ function fixture() {
       relative_humidity_2m: 46,
       precipitation: 0,
       wind_speed_10m: 12.5,
+      wind_direction_10m: 225,
+      wind_gusts_10m: 21.4,
+      cloud_cover: 18,
+      pressure_msl: 1012.6,
+      uv_index: 4.2,
       weather_code: 1,
     },
     hourly: {
@@ -57,8 +62,15 @@ test("requests weather, reference ET0 and shallow soil estimates and normalizes 
   assert.equal(urls[0].searchParams.get("forecast_days"), "5");
   assert.match(urls[0].searchParams.get("daily") ?? "", /et0_fao_evapotranspiration/);
   assert.match(urls[0].searchParams.get("hourly") ?? "", /soil_moisture_0_to_7cm/);
+  assert.match(urls[0].searchParams.get("current") ?? "", /wind_direction_10m/);
+  assert.match(urls[0].searchParams.get("current") ?? "", /wind_gusts_10m/);
   assert.equal(result.location.name, "Akola, Maharashtra");
   assert.equal(result.current.temperatureC, 28.4);
+  assert.equal(result.current.windDirectionDeg, 225);
+  assert.equal(result.current.windGustsKmh, 21.4);
+  assert.equal(result.current.cloudCoverPercent, 18);
+  assert.equal(result.current.pressureHpa, 1012.6);
+  assert.equal(result.current.uvIndex, 4.2);
   assert.equal(result.soilEstimate.temperature0cmC, 31.8);
   assert.equal(result.soilEstimate.moisture0to7cm, 0.19);
   assert.equal(result.daily[1].precipitationProbabilityMax, 75);
@@ -125,10 +137,15 @@ test("rejects invalid coordinates without making a request", async (t) => {
   assert.equal(requestCount, 0);
 });
 
-test("blocks public Open-Meteo use in production without a commercial key", async (t) => {
+test("uses the public Open-Meteo endpoint in production when no commercial key is configured", async (t) => {
   const originalNodeEnv = process.env.NODE_ENV;
   delete process.env.OPEN_METEO_API_KEY;
   process.env.NODE_ENV = "production";
+  const urls = [];
+  globalThis.fetch = async (input) => {
+    urls.push(new URL(String(input)));
+    return { ok: true, json: async () => fixture() };
+  };
   t.after(() => {
     globalThis.fetch = originalFetch;
     if (originalApiKey === undefined) delete process.env.OPEN_METEO_API_KEY;
@@ -137,8 +154,8 @@ test("blocks public Open-Meteo use in production without a commercial key", asyn
     else process.env.NODE_ENV = originalNodeEnv;
   });
 
-  await assert.rejects(
-    () => fetchOpenMeteoForecast(20.8, 77.1),
-    /OPEN_METEO_COMMERCIAL_KEY_REQUIRED/,
-  );
+  const result = await fetchOpenMeteoForecast(20.8, 77.1);
+  assert.equal(urls.length, 1);
+  assert.equal(urls[0].hostname, "api.open-meteo.com");
+  assert.equal(result.current.windDirectionDeg, 225);
 });

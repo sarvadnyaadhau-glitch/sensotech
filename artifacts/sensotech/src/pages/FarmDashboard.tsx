@@ -1,5 +1,5 @@
-import { useState, useEffect } from "react";
-import { Leaf, Mic, Phone } from "lucide-react";
+import { useState, useEffect, type FormEvent } from "react";
+import { Leaf, Mic, Phone, Wind, MapPin, Search, RotateCcw } from "lucide-react";
 import { t, type Language } from "@/lib/translations";
 import { useSensorData } from "@/lib/useSensorData";
 import { apiFetch } from "@/lib/api-url";
@@ -109,7 +109,31 @@ function wmoToWeather(code: number): { icon: string; cond: string } {
   return { icon: "❔", cond: "Unknown" };
 }
 
-const AKOLA_WEATHER_LOCATION = "Akola, Maharashtra";
+const AKOLA_WEATHER_LOCATION = "Akola, Maharashtra, India";
+const WEATHER_LOCATION_STORAGE_KEY = "sensotech-weather-location-v1";
+
+function getInitialWeatherLocation(): string {
+  try {
+    return window.localStorage.getItem(WEATHER_LOCATION_STORAGE_KEY)?.trim() || AKOLA_WEATHER_LOCATION;
+  } catch {
+    return AKOLA_WEATHER_LOCATION;
+  }
+}
+
+function windDirectionLabel(degrees: number | null): string {
+  if (degrees === null || !Number.isFinite(degrees)) return "Not available";
+  const compass = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"];
+  const normalized = ((degrees % 360) + 360) % 360;
+  return compass[Math.round(normalized / 22.5) % 16] + " · " + Math.round(normalized) + "°";
+}
+
+function windFieldNote(speed: number | null): string {
+  if (speed === null || !Number.isFinite(speed)) return "Live wind information is not available for this location yet.";
+  if (speed < 5) return "Very light air movement. Wind near crop height can differ from this modelled 10 m reading.";
+  if (speed < 15) return "Light to moderate breeze. Check actual field conditions before any spray operation.";
+  if (speed < 25) return "Breezy conditions. Take extra care about spray drift and follow the product label and local advisories.";
+  return "Strong wind conditions. Avoid drift-sensitive spraying and secure loose farm covers.";
+}
 
 function mapOpenMeteoDays(forecast: OpenMeteoForecast): WeatherDay[] {
   return forecast.daily.map((day, index) => {
@@ -148,43 +172,71 @@ export default function FarmDashboard({
 }: FarmDashboardProps) {
   const sensor = useSensorData(farmId, allowLegacyMauliFeed);
   const { data: sensorData } = sensor;
+  const [weatherLocation, setWeatherLocation] = useState(getInitialWeatherLocation);
+  const [weatherLocationInput, setWeatherLocationInput] = useState(weatherLocation);
   const [weatherForecast, setWeatherForecast] = useState<OpenMeteoForecast | null>(null);
   const [weatherLoading, setWeatherLoading] = useState(true);
-  const [weatherError, setWeatherError] = useState(false);
+  const [weatherError, setWeatherError] = useState<string | null>(null);
   const weatherDays = weatherForecast ? mapOpenMeteoDays(weatherForecast) : [];
+
+  const saveWeatherLocation = (nextLocation: string) => {
+    const normalized = nextLocation.trim();
+    if (!normalized) return;
+    setWeatherLocationInput(normalized);
+    setWeatherLocation(normalized);
+    try {
+      window.localStorage.setItem(WEATHER_LOCATION_STORAGE_KEY, normalized);
+    } catch {
+      // The weather selection still works for this session when storage is unavailable.
+    }
+  };
+
+  const submitWeatherLocation = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    saveWeatherLocation(weatherLocationInput);
+  };
 
   useEffect(() => {
     let cancelled = false;
     async function load() {
-      if (!cancelled) {
-        setWeatherLoading(true);
-        setWeatherError(false);
-      }
+      setWeatherLoading(true);
+      setWeatherError(null);
+      setWeatherForecast(null);
       try {
-        const forecast = await getOpenMeteoForecastForLocation(AKOLA_WEATHER_LOCATION, 5);
-        if (!cancelled) setWeatherForecast(forecast);
-      } catch {
-        if (!cancelled) setWeatherError(true);
+        const forecast = await getOpenMeteoForecastForLocation(weatherLocation, 5);
+        if (!cancelled) {
+          setWeatherForecast(forecast);
+          setWeatherLocationInput(forecast.location.name);
+          try {
+            window.localStorage.setItem(WEATHER_LOCATION_STORAGE_KEY, weatherLocation);
+          } catch {
+            // Local storage is optional; forecast data remains usable.
+          }
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setWeatherError(error instanceof Error ? error.message : "Weather data is temporarily unavailable.");
+        }
       } finally {
         if (!cancelled) setWeatherLoading(false);
       }
     }
     void load();
 
-    // Refresh at midnight so the rolling window advances automatically.
+    // Refresh at midnight so the rolling forecast window advances automatically.
     const now = new Date();
     const msUntilMidnight =
       new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime() -
       now.getTime();
-    const midnightTimer = setTimeout(() => {
+    const midnightTimer = window.setTimeout(() => {
       void load();
     }, msUntilMidnight);
 
     return () => {
       cancelled = true;
-      clearTimeout(midnightTimer);
+      window.clearTimeout(midnightTimer);
     };
-  }, []);
+  }, [weatherLocation]);
   const speak = (text: string) => {
     const utter = new SpeechSynthesisUtterance(text);
     utter.lang = lang === "hi" ? "hi-IN" : lang === "mr" ? "mr-IN" : "en-IN";
@@ -355,15 +407,49 @@ export default function FarmDashboard({
         <div className="sens-app-content sens-dashboard-content sens-app-content--bottom-nav flex-1 px-4 pt-4 pb-28 overflow-y-auto">
           {/* Weather */}
           <div className="sens-dashboard-section sens-dashboard-weather mb-5">
-            <div className="flex items-center justify-between mb-3">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-white font-bold text-base">
                 {lang === "hi" ? "5-दिन का मौसम" : lang === "mr" ? "५-दिवसांचे हवामान" : "5-day weather"}
               </h2>
               <div className="flex items-center gap-1.5">
                 <div className="w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse" />
-                <span className="text-white/40 text-xs">{weatherForecast?.location.name || "Akola, Maharashtra"}</span>
+                <span className="text-white/55 text-xs">{weatherForecast?.location.name || weatherLocation}</span>
               </div>
             </div>
+
+            <form onSubmit={submitWeatherLocation} className="mb-3 flex flex-col gap-2 sm:flex-row">
+              <label className="sr-only" htmlFor="sens-weather-location">Weather location</label>
+              <div className="relative min-w-0 flex-1">
+                <MapPin size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-white/40" />
+                <input
+                  id="sens-weather-location"
+                  type="search"
+                  value={weatherLocationInput}
+                  onChange={(event) => setWeatherLocationInput(event.target.value)}
+                  placeholder="Enter city or town, e.g. Akola or Nagpur"
+                  maxLength={100}
+                  className="h-11 w-full rounded-xl border border-white/10 bg-black/30 pl-9 pr-3 text-sm text-white outline-none placeholder:text-white/35 focus:border-emerald-400/50"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={weatherLoading || !weatherLocationInput.trim()}
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-emerald-400/30 bg-emerald-400/10 px-4 text-sm font-semibold text-emerald-100 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Search size={15} />
+                {weatherLoading ? "Loading…" : "Update location"}
+              </button>
+              {weatherLocation !== AKOLA_WEATHER_LOCATION && (
+                <button
+                  type="button"
+                  onClick={() => saveWeatherLocation(AKOLA_WEATHER_LOCATION)}
+                  className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-white/10 px-3 text-xs font-medium text-white/65"
+                >
+                  <RotateCcw size={13} /> Akola
+                </button>
+              )}
+            </form>
+
             <div className="sens-weather-days flex gap-2 overflow-x-auto pb-1">
               {weatherLoading
                 ? Array.from({ length: 5 }).map((_, i) => (
@@ -424,6 +510,34 @@ export default function FarmDashboard({
                   ))}
             </div>
             {weatherForecast && (
+              <div className="mt-3 rounded-xl border border-sky-300/20 bg-sky-400/[0.06] p-3">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Wind size={17} className="text-sky-200" />
+                    <h3 className="text-sm font-bold text-white">Air flow · Wind</h3>
+                  </div>
+                  <span className="text-[10px] text-white/40">Modelled wind at 10 m</span>
+                </div>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {[
+                    { label: "Wind speed", value: formatWeatherNumber(weatherForecast.current.windSpeedKmh, " km/h") },
+                    { label: "Wind direction", value: windDirectionLabel(weatherForecast.current.windDirectionDeg) },
+                    { label: "Wind gusts", value: formatWeatherNumber(weatherForecast.current.windGustsKmh, " km/h") },
+                    { label: "Cloud cover", value: formatWeatherNumber(weatherForecast.current.cloudCoverPercent, "%") },
+                  ].map((item) => (
+                    <div key={item.label} className="rounded-lg border border-white/10 bg-black/20 px-3 py-2.5">
+                      <p className="text-[10px] text-white/45">{item.label}</p>
+                      <p className="mt-1 text-sm font-bold text-white">{item.value}</p>
+                    </div>
+                  ))}
+                </div>
+                <p className="mt-3 text-[11px] leading-relaxed text-sky-100/65">
+                  {windFieldNote(weatherForecast.current.windSpeedKmh)} Wind speed at crop height may differ from this regional model estimate.
+                </p>
+              </div>
+            )}
+
+            {weatherForecast && (
               <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {[
                   {
@@ -447,6 +561,21 @@ export default function FarmDashboard({
                     detail: "Current model snapshot",
                   },
                   {
+                    label: "Feels like",
+                    value: formatWeatherNumber(weatherForecast.current.apparentTemperatureC, "°C"),
+                    detail: "Apparent temperature",
+                  },
+                  {
+                    label: "UV index",
+                    value: formatWeatherNumber(weatherForecast.current.uvIndex, ""),
+                    detail: "Current model estimate",
+                  },
+                  {
+                    label: "Air pressure",
+                    value: formatWeatherNumber(weatherForecast.current.pressureHpa, " hPa"),
+                    detail: "Mean sea-level pressure",
+                  },
+                  {
                     label: "Surface soil temp",
                     value: formatWeatherNumber(weatherForecast.soilEstimate.temperature0cmC, "°C"),
                     detail: "Model estimate · 0 cm",
@@ -466,9 +595,10 @@ export default function FarmDashboard({
               </div>
             )}
             {weatherError && !weatherLoading && (
-              <p className="mt-2 text-xs text-amber-100/65">
-                Live weather data is unavailable right now. No values are being estimated in the dashboard.
-              </p>
+              <div className="mt-3 rounded-xl border border-amber-400/20 bg-amber-400/[0.06] px-3 py-2.5">
+                <p className="text-xs text-amber-100/80">Weather could not be loaded for “{weatherLocation}”. {weatherError}</p>
+                <p className="mt-1 text-[10px] text-white/45">Try another city or select Akola again. No weather values are fabricated.</p>
+              </div>
             )}
             {weatherForecast && (
               <p className="mt-2 text-[9px] leading-relaxed text-white/35">
