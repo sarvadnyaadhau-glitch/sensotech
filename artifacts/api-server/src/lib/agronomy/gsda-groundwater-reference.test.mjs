@@ -15,6 +15,7 @@ test("registers the official GSDA manual monthly dataset without claiming ingest
   assert.equal(source.manualMonthlyDataset.ingestionStatus, "metadata-verified-csv-not-ingested");
   assert.match(source.manualMonthlyDataset.datasetUrl, /^https:\/\/nwdp\.nwic\.gov\.in\//);
   assert.match(source.manualMonthlyDataset.resourceUrl, /\.csv$/);
+  assert.match(source.notice, /catalogue title says monthly while the linked CSV filename says quarterly/);
 });
 
 test("keeps the telemetry catalogue attribution mismatch out of live use", () => {
