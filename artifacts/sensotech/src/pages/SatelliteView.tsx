@@ -678,6 +678,7 @@ export default function SatelliteView({
   const [imageryBounds, setImageryBounds] = useState<[number, number, number, number] | null>(null);
   const [imageryRange, setImageryRange] = useState("");
   const [imagerySource, setImagerySource] = useState("");
+  const [imageryMetadata, setImageryMetadata] = useState("");
   const [imageryError, setImageryError] = useState<string | null>(null);
   const [satelliteAIQuestion, setSatelliteAIQuestion] = useState("");
   const [satelliteAIMessages, setSatelliteAIMessages] = useState<SatelliteAIMessage[]>([]);
@@ -1043,6 +1044,9 @@ export default function SatelliteView({
     if (!geometry || !boundarySaved) return;
     setIsLoadingImage(true);
     setImageryError(null);
+    setImageryUrl(null);
+    setImageryBounds(null);
+    setImageryMetadata("");
     try {
       const isHlsSelection = nasaOpenLayer === "landsat-8-9-hls-l30" || nasaOpenLayer === "hls-s30";
       const response = await apiFetch("/api/satellite/nasa-gibs/preview", {
@@ -1078,6 +1082,16 @@ export default function SatelliteView({
             : "Latest available: " + acquiredDate,
       );
       setImagerySource(response.headers.get("x-satellite-source") || "NASA GIBS");
+      const hlsGranule = response.headers.get("x-satellite-granule");
+      const hlsCloudCover = response.headers.get("x-satellite-cloud-cover");
+      setImageryMetadata(
+        isHlsSelection
+          ? [
+              hlsGranule ? "Granule " + hlsGranule : "",
+              hlsCloudCover !== null ? "Cloud cover " + hlsCloudCover + "%" : "",
+            ].filter(Boolean).join(" · ")
+          : "",
+      );
     } catch (error) {
       setImageryError(error instanceof Error ? error.message : "NASA GIBS imagery is unavailable.");
     } finally {
@@ -1769,6 +1783,9 @@ export default function SatelliteView({
                     <div>
                       <p className="text-xs font-bold text-green-100">{(satelliteMode === "sentinel-2" ? selectedLayer.label : satelliteMode === "sentinel-1" ? selectedSentinel1Layer.label : selectedNasaOpenLayer.label) + " layer"}</p>
                       <p className="text-[10px] text-white/45">{imagerySource} · {imageryRange}</p>
+                      {imageryMetadata && (
+                        <p className="mt-1 max-w-full break-words text-[9px] text-white/35" title={imageryMetadata}>{imageryMetadata}</p>
+                      )}
                     </div>
                     <span className="rounded-full px-2 py-1 text-[9px] font-semibold text-green-200" style={{ background: "rgba(74,222,128,0.1)" }}>
                       Satellite result
