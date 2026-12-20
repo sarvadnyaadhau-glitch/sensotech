@@ -721,7 +721,7 @@ export default function AIAdvisor({
           throw new Error(satelliteResult.error || "No usable recent satellite image pair was available.");
         }
         satellitePayload = satelliteResult;
-      } catch (satelliteError) {
+      } catch {
         // Keep weather and CROPSAP analysis usable, but mark satellite imagery unavailable.
         satellitePayload = null;
       }
