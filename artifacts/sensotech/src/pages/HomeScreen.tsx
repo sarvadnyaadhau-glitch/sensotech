@@ -218,7 +218,7 @@ export default function HomeScreen({ profile, onFarmClick, onNav, activeNav, lan
             type="button"
             onClick={() => onNav("chat")}
             aria-pressed={activeNav === "chat"}
-            className={\`sens-bottom-nav-item\${activeNav === "chat" ? " is-active" : ""}\`}
+            className={`sens-bottom-nav-item${activeNav === "chat" ? " is-active" : ""}`}
           >
             <span className="sens-bottom-nav-icon"><MessageCircle size={19} strokeWidth={1.9} aria-hidden="true" /></span>
             <span className="sens-bottom-nav-label">{t(lang, "community")}</span>
@@ -227,7 +227,7 @@ export default function HomeScreen({ profile, onFarmClick, onNav, activeNav, lan
             type="button"
             onClick={() => onNav("home")}
             aria-pressed={activeNav === "home"}
-            className={\`sens-bottom-nav-item\${activeNav === "home" ? " is-active" : ""}\`}
+            className={`sens-bottom-nav-item${activeNav === "home" ? " is-active" : ""}`}
           >
             <span className="sens-bottom-nav-icon"><HomeIcon size={19} strokeWidth={1.9} aria-hidden="true" /></span>
             <span className="sens-bottom-nav-label">{t(lang, "home")}</span>
@@ -236,7 +236,7 @@ export default function HomeScreen({ profile, onFarmClick, onNav, activeNav, lan
             type="button"
             onClick={() => onNav("news")}
             aria-pressed={activeNav === "news"}
-            className={\`sens-bottom-nav-item\${activeNav === "news" ? " is-active" : ""}\`}
+            className={`sens-bottom-nav-item${activeNav === "news" ? " is-active" : ""}`}
           >
             <span className="sens-bottom-nav-icon"><Newspaper size={19} strokeWidth={1.9} aria-hidden="true" /></span>
             <span className="sens-bottom-nav-label">{t(lang, "news")}</span>
