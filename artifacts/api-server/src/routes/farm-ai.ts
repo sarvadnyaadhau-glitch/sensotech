@@ -353,7 +353,7 @@ async function getWeatherContext(location: string): Promise<{ summary: string; a
     };
   } catch {
     return {
-      summary: "Open-Meteo forecast unavailable right now. Do not make a weather-based irrigation claim.",
+      summary: "Weather providers are unavailable right now. Do not make a weather-based irrigation claim.",
       available: false,
     };
   }
