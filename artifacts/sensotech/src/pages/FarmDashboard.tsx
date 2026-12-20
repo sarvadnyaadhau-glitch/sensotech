@@ -413,7 +413,7 @@ export default function FarmDashboard({
               </h2>
               <div className="flex items-center gap-1.5">
                 <div className="w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse" />
-                <span className="text-white/55 text-xs">{weatherForecast?.location.name || weatherLocation}</span>
+                <span className="text-white/55 text-xs">{weatherForecast?.location.name || weatherLocation}{weatherForecast?.isStale ? " · saved forecast" : ""}</span>
               </div>
             </div>
 
@@ -540,12 +540,18 @@ export default function FarmDashboard({
             {weatherError && !weatherLoading && (
               <div className="mt-3 rounded-xl border border-amber-400/20 bg-amber-400/[0.06] px-3 py-2.5">
                 <p className="text-xs text-amber-100/80">Weather could not be loaded for “{weatherLocation}”. {weatherError}</p>
-                <p className="mt-1 text-[10px] text-white/45">Try another city or select Akola again. No weather values are fabricated.</p>
+                <p className="mt-1 text-[10px] text-white/45">Try again later. Changing cities will not bypass a provider-wide limit. No weather values are fabricated.</p>
               </div>
             )}
             {weatherForecast && (
               <p className="mt-2 text-[9px] leading-relaxed text-white/35">
-                Weather forecast by Open-Meteo.com. Air-flow readings are regional model estimates, not on-field anemometer measurements.
+                {weatherForecast.provider === "MET Norway" ? (
+                  <>Weather data from MET Norway (api.met.no), licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer" className="underline">CC BY 4.0</a>. </> 
+                ) : "Weather forecast by Open-Meteo.com. "}
+                {weatherForecast.isStale
+                  ? "Saved forecast from " + new Date(weatherForecast.fetchedAt).toLocaleString("en-IN") + "; live refresh is unavailable. "
+                  : "Forecast retrieved " + new Date(weatherForecast.fetchedAt).toLocaleString("en-IN") + ". "}
+                Air-flow readings are regional model estimates, not on-field anemometer measurements.
               </p>
             )}
           </div>
