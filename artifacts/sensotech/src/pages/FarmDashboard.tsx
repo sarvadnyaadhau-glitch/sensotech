@@ -813,7 +813,9 @@ export default function FarmDashboard({
               </p>
               <button
                 onClick={startListening}
-                className="mt-4 w-16 h-16 rounded-full flex items-center justify-center"
+                aria-label="Start voice input"
+                title="Start voice input"
+                className="sens-icon-button mt-4 w-16 h-16 rounded-full flex items-center justify-center"
                 style={{
                   background: "linear-gradient(135deg,#15803d,#4ade80)",
                 }}
