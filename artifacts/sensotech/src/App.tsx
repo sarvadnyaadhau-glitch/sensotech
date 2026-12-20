@@ -520,6 +520,7 @@ function AuthenticatedApp() {
     return (
       <MarketPrices
         lang={lang}
+        currentFarmName={currentFarmName}
         onBack={() => setStep("home")}
         onMenuNavigate={handleMenuNavigate}
       />
