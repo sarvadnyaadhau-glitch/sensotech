@@ -19,11 +19,13 @@ import { buildHortsapHistoricalContext } from "../lib/agronomy/hortsap-historica
 import { buildGsdaGroundwaterReference } from "../lib/agronomy/gsda-groundwater-reference";
 import { buildIcarBhoomiSoilReference } from "../lib/agronomy/icar-nbsslup-bhoomi-soil-reference";
 import { buildMahavedhWeatherSourceReference } from "../lib/agronomy/mahavedh-weather-source";
+import { buildMaharashtraMarketPriceSourceReference } from "../lib/agronomy/msamb-agmarknet-market-reference";
 
 const router = Router();
 const gsdaGroundwaterSource = buildGsdaGroundwaterReference();
 const icarBhoomiSoilReference = buildIcarBhoomiSoilReference();
 const mahavedhWeatherSource = buildMahavedhWeatherSourceReference();
+const marketPriceSources = buildMaharashtraMarketPriceSourceReference();
 
 router.get("/cropsap/filters", async (req, res) => {
   if (!getAuth(req).userId) {
@@ -838,6 +840,7 @@ router.post("/ask", async (req, res) => {
         gsdaGroundwaterSource,
         icarBhoomiSoilReference,
         mahavedhWeatherSource,
+        marketPriceSources,
       },
     });
   } catch (error: unknown) {
@@ -898,6 +901,7 @@ router.post("/action-plan", async (req, res) => {
         gsdaGroundwaterSource,
         icarBhoomiSoilReference,
         mahavedhWeatherSource,
+        marketPriceSources,
       }),
       generatedAt: new Date().toISOString(),
     });
@@ -946,6 +950,7 @@ router.post("/action-plan", async (req, res) => {
           gsdaGroundwaterSource,
           icarBhoomiSoilReference,
         mahavedhWeatherSource,
+        marketPriceSources,
           fallback: true,
         }),
         generatedAt: new Date().toISOString(),

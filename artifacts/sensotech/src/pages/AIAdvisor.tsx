@@ -326,6 +326,50 @@ type MahavedhWeatherSource = {
   notice: string;
 };
 
+type MarketPriceSources = {
+  registered: boolean;
+  dataIngested: boolean;
+  liveApiVerified: boolean;
+  apiCredentialsOrDataSharingTermsVerified: boolean;
+  recommendationReady: boolean;
+  agency: string;
+  msambDailyReportUrl: string;
+  msambArrivalPriceInformationUrl: string;
+  msamb: {
+    reportFrequency: string;
+    priceStatistic: string;
+    reportDateObserved: string;
+    publicReportReadTested: boolean;
+    machineReadableFeedVerified: boolean;
+    note: string;
+  };
+  agmarknetUrl: string;
+  ogdMandiPriceCatalogueUrl: string;
+  ogdVarietyWiseDailyPricesUrl: string;
+  ogdCurrentDailyPriceResourceUrl: string;
+  ogdCatalogApiDirectoryUrl: string;
+  agmarknet: {
+    priceStatistic: string;
+    granularity: string;
+    catalogApiListed: boolean;
+    exactAuthorizedResourceEndpointVerified: boolean;
+    projectApiCredentialsVerified: boolean;
+    note: string;
+  };
+  enamLivePriceDashboardUrl: string;
+  enamTradeDetailsUrl: string;
+  enam: {
+    tradeDetailsPagePublic: boolean;
+    nationalCoverageOnly: boolean;
+    maharashtraMandiCoverageVerifiedForEveryApmc: boolean;
+    note: string;
+  };
+  marketIntelligenceCellMethodologyUrl: string;
+  statisticSemantics: { msambAveragePriceIsNotAgmarknetModalPrice: boolean; note: string };
+  qualityAndDecisionSafeguards: { notice: string };
+  notice: string;
+};
+
 type RecommendationCard = {
   status: "ready" | "check" | "hold";
   title: string;
@@ -390,6 +434,7 @@ export default function AIAdvisor({
   const [answerGsdaGroundwaterSource, setAnswerGsdaGroundwaterSource] = useState<GsdaGroundwaterSource | null>(null);
   const [answerIcarBhoomiSoilReference, setAnswerIcarBhoomiSoilReference] = useState<IcarBhoomiSoilReference | null>(null);
   const [answerMahavedhWeatherSource, setAnswerMahavedhWeatherSource] = useState<MahavedhWeatherSource | null>(null);
+  const [answerMarketPriceSources, setAnswerMarketPriceSources] = useState<MarketPriceSources | null>(null);
   const [error, setError] = useState("");
   const [asking, setAsking] = useState(false);
   const autoPlanKey = useRef("");
@@ -474,7 +519,7 @@ export default function AIAdvisor({
       const payload = (await response.json().catch(() => ({}))) as {
         answer?: string;
         error?: string;
-        dataSources?: { pocraSoilContext?: PocraSoilSource; cropsapContext?: CropsapSource; ipmContext?: IpmSource; dbskkvAgronomy2023Recommendations?: Dbskkv2023Source[]; gkmsContext?: GkmsSource; akolaDsaContext?: AkolaDsaSource; mahabeejContext?: MahabeejSource; hortsapContext?: HortsapSource; gsdaGroundwaterSource?: GsdaGroundwaterSource; icarBhoomiSoilReference?: IcarBhoomiSoilReference; mahavedhWeatherSource?: MahavedhWeatherSource };
+        dataSources?: { pocraSoilContext?: PocraSoilSource; cropsapContext?: CropsapSource; ipmContext?: IpmSource; dbskkvAgronomy2023Recommendations?: Dbskkv2023Source[]; gkmsContext?: GkmsSource; akolaDsaContext?: AkolaDsaSource; mahabeejContext?: MahabeejSource; hortsapContext?: HortsapSource; gsdaGroundwaterSource?: GsdaGroundwaterSource; icarBhoomiSoilReference?: IcarBhoomiSoilReference; mahavedhWeatherSource?: MahavedhWeatherSource; marketPriceSources?: MarketPriceSources };
       };
 
       if (!response.ok || !payload.answer) {
@@ -492,6 +537,7 @@ export default function AIAdvisor({
       setAnswerGsdaGroundwaterSource(payload.dataSources?.gsdaGroundwaterSource?.registered ? payload.dataSources.gsdaGroundwaterSource : null);
       setAnswerIcarBhoomiSoilReference(payload.dataSources?.icarBhoomiSoilReference?.registered ? payload.dataSources.icarBhoomiSoilReference : null);
       setAnswerMahavedhWeatherSource(payload.dataSources?.mahavedhWeatherSource?.registered ? payload.dataSources.mahavedhWeatherSource : null);
+      setAnswerMarketPriceSources(payload.dataSources?.marketPriceSources?.registered ? payload.dataSources.marketPriceSources : null);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "AI service is temporarily unavailable.");
     } finally {
@@ -990,6 +1036,26 @@ export default function AIAdvisor({
               <p className="mt-2 text-[10px] leading-4 text-sky-100/75">{answerMahavedhWeatherSource.publicRainfallSummary.notice}</p>
               <p className="mt-1 text-[10px] leading-4 text-amber-100/75">{answerMahavedhWeatherSource.qualityControls.notice}</p>
               <p className="mt-1 text-[10px] leading-4 text-white/65">{answerMahavedhWeatherSource.notice}</p>
+            </div>
+          )}
+
+          {answerMarketPriceSources?.registered && (
+            <div className="mt-2 rounded-xl border border-amber-700/30 bg-amber-950/15 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[10px] font-bold uppercase tracking-wide text-amber-100">Maharashtra mandi prices · source registry</p>
+                <span className="text-[10px] text-amber-200">Registered · price rows not ingested</span>
+              </div>
+              <p className="mt-1 text-[10px] text-white/70">MSAMB reports daily APMC arrivals and average prices. AGMARKNET/OGD reports daily minimum, maximum and modal prices. These statistics are not interchangeable.</p>
+              <p className="mt-1 text-[10px] text-amber-100/75">{answerMarketPriceSources.statisticSemantics.note}</p>
+              <div className="mt-2 flex flex-wrap gap-3 text-[10px]">
+                <a href={answerMarketPriceSources.msambDailyReportUrl} target="_blank" rel="noreferrer" className="text-amber-200 underline">MSAMB daily report</a>
+                <a href={answerMarketPriceSources.msambArrivalPriceInformationUrl} target="_blank" rel="noreferrer" className="text-amber-200 underline">MSAMB APMC price search</a>
+                <a href={answerMarketPriceSources.agmarknetUrl} target="_blank" rel="noreferrer" className="text-amber-200 underline">AGMARKNET</a>
+                <a href={answerMarketPriceSources.ogdMandiPriceCatalogueUrl} target="_blank" rel="noreferrer" className="text-amber-200 underline">Open Government Data</a>
+                <a href={answerMarketPriceSources.enamLivePriceDashboardUrl} target="_blank" rel="noreferrer" className="text-amber-200 underline">e-NAM live price</a>
+              </div>
+              <p className="mt-2 text-[10px] leading-4 text-amber-100/75">{answerMarketPriceSources.qualityAndDecisionSafeguards.notice}</p>
+              <p className="mt-1 text-[10px] leading-4 text-white/65">{answerMarketPriceSources.notice}</p>
             </div>
           )}
 
