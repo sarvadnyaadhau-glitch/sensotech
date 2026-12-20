@@ -1701,7 +1701,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
                                   speakText(msg.text);
                                 }
                               }}
-                              className="sens-icon-button ml-2 p-1 rounded-full transition-all"
+                              className="sens-icon-button ml-2 w-8 h-8 flex items-center justify-center rounded-full transition-all"
                               style={{
                                 background:
                                   isLastAI && phase === "speaking"
@@ -1714,6 +1714,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
                                   ? ui.stopSpeech
                                   : ui.replay
                               }
+                              aria-label={isLastAI && phase === "speaking" ? ui.stopSpeech : ui.replay}
                             >
                               {isLastAI && phase === "speaking" ? (
                                 <VolumeX size={11} color="#60a5fa" />
@@ -2204,9 +2205,10 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
             </p>
             <button
               onClick={() => setError("")}
+              type="button"
               aria-label="Dismiss error"
               title="Dismiss error"
-              className="sens-icon-button text-orange-300/50 text-xs flex-shrink-0"
+              className="sens-icon-button inline-flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full text-orange-300/50 text-xs"
             >
               \u2715
             </button>
@@ -2226,6 +2228,8 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
             <button
               onClick={startListening}
               disabled={phase === "processing" || isSending}
+              aria-label={lang === "mr" ? "आवाजाने प्रश्न विचारा" : lang === "hi" ? "आवाज़ से सवाल पूछें" : "Start voice input"}
+              title={lang === "mr" ? "आवाजाने प्रश्न विचारा" : lang === "hi" ? "आवाज़ से सवाल पूछें" : "Start voice input"}
               className="sens-icon-button w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0"
               style={{
                 background: "rgba(74,222,128,0.1)",
@@ -2255,6 +2259,8 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
             <button
               onClick={handleTextSend}
               disabled={!textInput.trim() || isbusy}
+              aria-label={lang === "mr" ? "संदेश पाठवा" : lang === "hi" ? "संदेश भेजें" : "Send message"}
+              title={lang === "mr" ? "संदेश पाठवा" : lang === "hi" ? "संदेश भेजें" : "Send message"}
               className="sens-icon-button w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 transition-all duration-200"
               style={{
                 background:
