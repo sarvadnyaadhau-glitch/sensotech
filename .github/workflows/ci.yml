@@ -115,6 +115,9 @@ jobs:
       - name: Test ICAR-NBSS&LUP BHOOMI soil-map provenance and safeguards
         run: node --experimental-strip-types --test artifacts/api-server/src/lib/agronomy/icar-nbsslup-bhoomi-soil-reference.test.mjs
 
+      - name: Test MAHAvedh weather source provenance and data-quality safeguards
+        run: node --experimental-strip-types --test artifacts/api-server/src/lib/agronomy/mahavedh-weather-source.test.mjs
+
       - name: Test Farm AI action-plan source provenance
         run: node --experimental-strip-types --test artifacts/api-server/src/lib/farm-ai-source-metadata.test.mjs
 
