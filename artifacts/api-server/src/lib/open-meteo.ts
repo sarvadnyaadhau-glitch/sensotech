@@ -168,6 +168,46 @@ function localDateKey(timestamp: string, timezone: string): string {
   return values.year + "-" + values.month + "-" + values.day;
 }
 
+function addLocalCalendarDays(date: string, days: number): string {
+  const [year, month, day] = date.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
+}
+
+function localMidnightTimestamp(date: string, timezone: string): number {
+  const [year, month, day] = date.split("-").map(Number);
+  const targetWallClockAsUtc = Date.UTC(year, month - 1, day);
+  const formatter = new Intl.DateTimeFormat("en-GB", {
+    timeZone: timezone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  });
+
+  // Convert local midnight to UTC by correcting the timezone offset iteratively.
+  let guess = targetWallClockAsUtc;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const values = Object.fromEntries(
+      formatter.formatToParts(new Date(guess)).map((part) => [part.type, part.value]),
+    );
+    const observedWallClockAsUtc = Date.UTC(
+      Number(values.year),
+      Number(values.month) - 1,
+      Number(values.day),
+      Number(values.hour),
+      Number(values.minute),
+      Number(values.second),
+    );
+    const nextGuess = targetWallClockAsUtc - (observedWallClockAsUtc - guess);
+    if (nextGuess === guess) return guess;
+    guess = nextGuess;
+  }
+  return guess;
+}
+
 async function fetchMetNorwayForecast(
   latitude: number,
   longitude: number,
@@ -258,10 +298,7 @@ async function fetchMetNorwayForecast(
       weatherCodeDistance: number;
     };
     const dailyByDate = new Map<string, DailyAccumulator>();
-
-    for (const step of timeseries) {
-      if (!step.time || !step.data?.instant?.details) continue;
-      const date = localDateKey(step.time, resolvedTimezone);
+    const getDay = (date: string): DailyAccumulator => {
       let day = dailyByDate.get(date);
       if (!day) {
         day = {
@@ -275,6 +312,13 @@ async function fetchMetNorwayForecast(
         };
         dailyByDate.set(date, day);
       }
+      return day;
+    };
+
+    for (const step of timeseries) {
+      if (!step.time || !step.data?.instant?.details) continue;
+      const date = localDateKey(step.time, resolvedTimezone);
+      const day = getDay(date);
 
       const temperature = numberOrNull(step.data.instant.details.air_temperature);
       if (temperature !== null) {
@@ -282,25 +326,55 @@ async function fetchMetNorwayForecast(
         day.max = day.max === null ? temperature : Math.max(day.max, temperature);
       }
 
-      const period =
-        step.data.next_1_hours ??
-        step.data.next_6_hours ??
-        step.data.next_12_hours;
-      const precipitation = numberOrNull(period?.details?.precipitation_amount);
-      if (precipitation !== null) {
-        day.precipitation =
-          day.precipitation === null ? precipitation : day.precipitation + precipitation;
-      }
-      const probability = numberOrNull(period?.details?.probability_of_precipitation);
-      if (probability !== null) {
-        day.precipitationProbability =
-          day.precipitationProbability === null
-            ? probability
-            : Math.max(day.precipitationProbability, probability);
+      // MET Norway may publish multiple overlapping summaries at one timestamp.
+      // Prefer the shortest available interval, which matches the timeseries resolution.
+      const selectedPeriod = step.data.next_1_hours
+        ? { hours: 1, value: step.data.next_1_hours }
+        : step.data.next_6_hours
+          ? { hours: 6, value: step.data.next_6_hours }
+          : step.data.next_12_hours
+            ? { hours: 12, value: step.data.next_12_hours }
+            : null;
+      const period = selectedPeriod?.value;
+      if (selectedPeriod && period) {
+        const precipitation = numberOrNull(period.details?.precipitation_amount);
+        const probability = numberOrNull(period.details?.probability_of_precipitation);
+        const intervalStart = Date.parse(step.time);
+        const intervalDurationMs = selectedPeriod.hours * 60 * 60 * 1000;
+        const intervalEnd = intervalStart + intervalDurationMs;
+        let cursor = intervalStart;
+
+        // Period totals can cross local midnight. Allocate each interval to the
+        // affected local dates by elapsed-time overlap instead of assigning all
+        // rainfall to the date on which the interval starts.
+        while (cursor < intervalEnd) {
+          const intervalDate = localDateKey(new Date(cursor).toISOString(), resolvedTimezone);
+          const nextDate = addLocalCalendarDays(intervalDate, 1);
+          const nextMidnight = localMidnightTimestamp(nextDate, resolvedTimezone);
+          const segmentEnd = Math.min(
+            intervalEnd,
+            nextMidnight > cursor ? nextMidnight : intervalEnd,
+          );
+          const overlapRatio = (segmentEnd - cursor) / intervalDurationMs;
+          const intervalDay = getDay(intervalDate);
+
+          if (precipitation !== null) {
+            intervalDay.precipitation =
+              (intervalDay.precipitation ?? 0) + precipitation * overlapRatio;
+          }
+          if (probability !== null) {
+            intervalDay.precipitationProbability =
+              intervalDay.precipitationProbability === null
+                ? probability
+                : Math.max(intervalDay.precipitationProbability, probability);
+          }
+          cursor = segmentEnd;
+        }
       }
 
-      const symbol = period?.summary?.symbol_code;
-      const code = metNoSymbolToWmoCode(symbol);
+      // The provider's symbol summarizes its forecast interval; cloud_area_fraction
+      // above remains an instantaneous model value and must not override that symbol.
+      const code = metNoSymbolToWmoCode(period?.summary?.symbol_code);
       if (code !== null) {
         const hour = Number(
           new Intl.DateTimeFormat("en-GB", {
@@ -696,5 +770,10 @@ export function formatOpenMeteoFarmContext(
     "Forecast fetched at " +
       forecast.fetchedAt +
       ". Rainfall forecasts are not a guarantee of rain at the farm.",
+    ...(forecast.provider === "MET Norway"
+      ? [
+          "MET Norway daily rainfall is estimated from forecast intervals. When an interval crosses local midnight, its total is allocated across affected dates by elapsed-time overlap; this estimates daily distribution and is not a rain-gauge reading.",
+        ]
+      : []),
   ].join("\n");
 }
