@@ -121,6 +121,12 @@ jobs:
       - name: Test MSAMB and AGMARKNET market-price provenance and safeguards
         run: node --experimental-strip-types --test artifacts/api-server/src/lib/agronomy/msamb-agmarknet-market-reference.test.mjs
 
+      - name: Test MSAMB live daily report parser and fetch safeguards
+        run: node --experimental-strip-types --test artifacts/api-server/src/lib/agronomy/msamb-market-prices.test.mjs
+
+      - name: Test live MSAMB market-price HTML parser and data safeguards
+        run: node --experimental-strip-types --test artifacts/api-server/src/lib/agronomy/msamb-market-prices.test.mjs
+
       - name: Test Farm AI action-plan source provenance
         run: node --experimental-strip-types --test artifacts/api-server/src/lib/farm-ai-source-metadata.test.mjs
 
