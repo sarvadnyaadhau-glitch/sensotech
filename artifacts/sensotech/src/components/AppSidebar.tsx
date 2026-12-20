@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Activity,
   Bot,
@@ -15,6 +15,7 @@ import {
   UserRound,
   X,
 } from "lucide-react";
+import "./navigation.css";
 
 export type SidebarDestination =
   | "home"
@@ -27,6 +28,22 @@ export type SidebarDestination =
   | "market-prices"
   | "weather"
   | "profile";
+
+const SidebarDestinationContext = createContext<SidebarDestination>("home");
+
+export function SidebarDestinationProvider({
+  value,
+  children,
+}: {
+  value: SidebarDestination;
+  children: ReactNode;
+}) {
+  return (
+    <SidebarDestinationContext.Provider value={value}>
+      {children}
+    </SidebarDestinationContext.Provider>
+  );
+}
 
 interface AppSidebarProps {
   currentFarmName?: string;
@@ -52,19 +69,30 @@ export default function AppSidebar({
   onNavigate,
   drawerOnDesktop = false,
 }: AppSidebarProps) {
+  const currentDestination = useContext(SidebarDestinationContext);
   const [isOpen, setIsOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const profileIsActive = currentDestination === "profile";
 
   useEffect(() => {
     if (!isOpen) return;
+    const previousActiveElement = document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
     const previousOverflow = document.body.style.overflow;
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") setIsOpen(false);
     };
     document.body.style.overflow = "hidden";
     window.addEventListener("keydown", closeOnEscape);
+    closeButtonRef.current?.focus();
     return () => {
       document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", closeOnEscape);
+      if (previousActiveElement?.isConnected) {
+        previousActiveElement.focus({ preventScroll: true });
+      }
     };
   }, [isOpen]);
 
@@ -77,9 +105,11 @@ export default function AppSidebar({
     <>
       <button
         type="button"
+        ref={triggerRef}
         aria-label="Open navigation menu"
         aria-haspopup="dialog"
         aria-expanded={isOpen}
+        aria-controls="sens-sidebar-panel"
         onClick={() => setIsOpen(true)}
         className={`sens-sidebar-trigger${drawerOnDesktop ? " sens-sidebar-trigger--drawer" : ""} w-10 h-10 flex-shrink-0 rounded-xl flex items-center justify-center transition-colors hover:bg-green-400/15`}
         style={{
@@ -100,6 +130,9 @@ export default function AppSidebar({
           />
         )}
           <aside
+            id="sens-sidebar-panel"
+            role={isOpen ? "dialog" : undefined}
+            aria-modal={isOpen ? true : undefined}
             aria-label="SENSOTECH navigation"
             className="sens-sidebar-panel relative z-10 flex h-full w-[min(84vw,340px)] flex-col overflow-y-auto shadow-2xl"
             style={{
@@ -130,6 +163,7 @@ export default function AppSidebar({
                 </span>
               </div>
               <button
+                ref={closeButtonRef}
                 type="button"
                 aria-label="Close navigation menu"
                 onClick={() => setIsOpen(false)}
@@ -154,38 +188,43 @@ export default function AppSidebar({
 
             <nav className="flex-1 px-3 pb-3" aria-label="Main navigation">
               <div className="flex flex-col gap-1">
-                {navigationItems.map(({ destination, label, icon: Icon, ...item }) => (
-                  <button
-                    key={destination}
-                    type="button"
-                    onClick={() => navigate(destination)}
-                    className="group flex w-full items-center gap-3 rounded-xl px-3.5 py-3 text-left transition-all hover:bg-green-400/10 active:scale-[0.99]"
-                    style={
-                      destination === "satellite"
-                        ? {
-                            background: "rgba(74, 222, 128, 0.075)",
-                            border: "1px solid rgba(74, 222, 128, 0.15)",
-                          }
-                        : { border: "1px solid transparent" }
-                    }
-                  >
-                    <Icon size={19} color={destination === "satellite" ? "#86efac" : "#9fdaa9"} />
-                    <span className="flex-1 text-sm font-medium text-white/90">{label}</span>
-                    {"isNew" in item && item.isNew && (
-                      <span
-                        className="rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider"
-                        style={{
-                          color: "#bbf7d0",
-                          background: "rgba(34, 197, 94, 0.16)",
-                          border: "1px solid rgba(74, 222, 128, 0.3)",
-                        }}
-                      >
-                        New
-                      </span>
-                    )}
-                    <ChevronRight size={15} className="text-white/25 transition-transform group-hover:translate-x-0.5 group-hover:text-green-300" />
-                  </button>
-                ))}
+                {navigationItems.map(({ destination, label, icon: Icon, ...item }) => {
+                  const isActive = currentDestination === destination;
+                  return (
+                    <button
+                      key={destination}
+                      type="button"
+                      onClick={() => navigate(destination)}
+                      aria-current={isActive ? "page" : undefined}
+                      className="sens-sidebar-nav-item group relative flex w-full items-center gap-3 rounded-xl px-3.5 py-3 text-left"
+                    >
+                      <span className={\`sens-sidebar-active-mark\${isActive ? " is-visible" : ""}\`} aria-hidden="true" />
+                      <Icon
+                        size={19}
+                        className={\`sens-sidebar-item-icon \${isActive ? "is-active" : ""}\`}
+                        aria-hidden="true"
+                      />
+                      <span className={\`flex-1 text-sm font-medium \${isActive ? "text-white" : "text-white/80"}\`}>{label}</span>
+                      {"isNew" in item && item.isNew && (
+                        <span
+                          className="rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider"
+                          style={{
+                            color: "#bbf7d0",
+                            background: "rgba(34, 197, 94, 0.16)",
+                            border: "1px solid rgba(74, 222, 128, 0.3)",
+                          }}
+                        >
+                          New
+                        </span>
+                      )}
+                      <ChevronRight
+                        size={15}
+                        className={\`sens-sidebar-chevron transition-transform group-hover:translate-x-0.5 \${isActive ? "is-active" : ""}\`}
+                        aria-hidden="true"
+                      />
+                    </button>
+                  );
+                })}
               </div>
             </nav>
 
@@ -193,11 +232,13 @@ export default function AppSidebar({
               <button
                 type="button"
                 onClick={() => navigate("profile")}
-                className="flex w-full items-center gap-3 rounded-xl px-3.5 py-3 text-left transition-colors hover:bg-green-400/10"
+                aria-current={profileIsActive ? "page" : undefined}
+                className="sens-sidebar-profile-item group relative flex w-full items-center gap-3 rounded-xl px-3.5 py-3 text-left"
               >
-                <UserRound size={19} color="#9fdaa9" />
-                <span className="flex-1 text-sm font-medium text-white/90">Profile &amp; Settings</span>
-                <ChevronRight size={15} className="text-white/25" />
+                <span className={`sens-sidebar-active-mark${profileIsActive ? " is-visible" : ""}`} aria-hidden="true" />
+                <UserRound size={19} className={`sens-sidebar-item-icon ${profileIsActive ? "is-active" : ""}`} aria-hidden="true" />
+                <span className={`flex-1 text-sm font-medium ${profileIsActive ? "text-white" : "text-white/80"}`}>Profile &amp; Settings</span>
+                <ChevronRight size={15} className={`sens-sidebar-chevron ${profileIsActive ? "is-active" : ""}`} aria-hidden="true" />
               </button>
             </div>
           </aside>
