@@ -70,45 +70,43 @@ const clerkAppearance = {
     logoImageUrl: `${window.location.origin}${basePath}/logo.svg`,
   },
   variables: {
-    colorPrimary: "#49e77b",
-    colorForeground: "#effff8",
-    colorMutedForeground: "#9bb7c6",
-    colorDanger: "#fca5a5",
-    colorBackground: "#061521",
-    colorInput: "#081d2b",
-    colorInputForeground: "#effff8",
-    colorNeutral: "#0c3448",
-    fontFamily: "Inter, sans-serif",
-    borderRadius: "1rem",
+    colorPrimary: "#4cc38a",
+    colorForeground: "#ededed",
+    colorMutedForeground: "#a1a1a6",
+    colorDanger: "#e5484d",
+    colorBackground: "#19191b",
+    colorInput: "#141415",
+    colorInputForeground: "#ededed",
+    colorNeutral: "#a1a1a6",
+    fontFamily: "Inter, 'Noto Sans Devanagari', sans-serif",
+    borderRadius: "0.625rem",
   },
   elements: {
     rootBox: "w-full",
     cardBox: "!w-full !max-w-[420px] !bg-transparent !border-0 !shadow-none !rounded-none",
     card: "!bg-transparent !border-0 !shadow-none !p-0",
     footer: "!bg-transparent !border-0 !shadow-none",
-    header: "text-left",
-    headerTitle: "!text-white !text-2xl !font-bold !tracking-tight",
-    headerSubtitle: "!text-slate-400 !text-sm",
+    header: "hidden",
     logoBox: "hidden",
     socialButtons: "gap-3",
-    socialButtonsBlockButton: "!min-h-12 !rounded-xl !border !border-white/15 !bg-white/[0.06] hover:!bg-white/[0.11] !text-white !shadow-none",
-    socialButtonsBlockButtonText: "!text-white !font-semibold",
-    dividerLine: "!bg-white/10",
-    dividerText: "!text-slate-500",
-    formFieldLabel: "!text-slate-200 !text-sm !font-medium",
-    formFieldInput: "!min-h-12 !rounded-xl !bg-[#081d2b] !border !border-cyan-900/70 !text-white placeholder:!text-slate-500 focus:!border-emerald-400/70 focus:!ring-2 focus:!ring-emerald-400/15",
-    formFieldInputShowPasswordButton: "!text-slate-400 hover:!text-white",
-    formButtonPrimary: "!min-h-12 !rounded-xl !bg-gradient-to-r !from-emerald-400 !to-lime-300 !text-slate-950 !font-bold !shadow-[0_8px_28px_rgba(52,211,153,0.22)] hover:!brightness-110",
+    socialButtonsBlockButton: "!min-h-11 !rounded-[10px] !border !border-[rgba(237,237,237,0.08)] !bg-[#232325] hover:!bg-[#2a2a2d] !text-[#ededed] !shadow-none",
+    socialButtonsBlockButtonText: "!text-[#ededed] !font-medium",
+    dividerLine: "!bg-[rgba(237,237,237,0.08)]",
+    dividerText: "!text-[#85858b]",
+    formFieldLabel: "!text-[#ededed] !text-sm !font-medium",
+    formFieldInput: "!min-h-11 !rounded-[10px] !bg-[#141415] !border !border-[rgba(237,237,237,0.08)] !text-[#ededed] placeholder:!text-[#85858b] focus:!border-[#4cc38a] focus:!ring-0",
+    formFieldInputShowPasswordButton: "!text-[#a1a1a6] hover:!text-[#ededed]",
+    formButtonPrimary: "!min-h-11 !rounded-[10px] !bg-[#4cc38a] !text-[#0f0f10] !font-medium !shadow-none hover:!bg-[#5ccf98]",
     footerAction: "!mt-5",
-    footerActionText: "!text-slate-400",
-    footerActionLink: "!text-emerald-300 hover:!text-emerald-200 !font-semibold",
-    identityPreviewText: "!text-white",
-    identityPreviewEditButton: "!text-emerald-300",
-    formFieldSuccessText: "!text-emerald-300",
-    alertText: "!text-rose-200",
-    otpCodeFieldInput: "!bg-[#081d2b] !border-cyan-900/70 !text-white",
-    backLink: "!text-emerald-300 hover:!text-emerald-200",
-  },
+    footerActionText: "!text-[#a1a1a6]",
+    footerActionLink: "!text-[#4cc38a] hover:!text-[#5ccf98] !font-medium",
+    identityPreviewText: "!text-[#ededed]",
+    identityPreviewEditButton: "!text-[#4cc38a]",
+    formFieldSuccessText: "!text-[#4cc38a]",
+    alertText: "!text-[#e5484d]",
+    otpCodeFieldInput: "!bg-[#141415] !border-[rgba(237,237,237,0.08)] !text-[#ededed]",
+    backLink: "!text-[#4cc38a] hover:!text-[#5ccf98]",
+    },
 };
 
 
@@ -124,94 +122,18 @@ function AuthExperience({
 
   return (
     <main className="sens-auth-page">
-      <div className="sens-auth-grid" aria-hidden="true" />
-      <div className="sens-auth-glow sens-auth-glow--blue" aria-hidden="true" />
-      <div className="sens-auth-glow sens-auth-glow--green" aria-hidden="true" />
-
       <div className="sens-auth-layout">
         <section className="sens-auth-story">
           <a className="sens-auth-brand" href={basePath || "/"} aria-label="SENSOTECH home">
             <img src={`${basePath}/logo.svg`} alt="" />
-            <span>
-              <strong>SENSO<span>TECH</span></strong>
-              <small>Smart Soil Intelligence</small>
-            </span>
+            <strong>SENSOTECH</strong>
           </a>
 
           <div className="sens-auth-copy">
-            <div className="sens-auth-kicker">
-              <span className="sens-auth-live-dot" />
-              AI-POWERED AGRICULTURE PLATFORM
-            </div>
-            <h1>
-              Smarter Farming
-              <br />
-              with <span>AI Power.</span>
-            </h1>
+            <h1>Soil readings, weather and advice for every field you farm</h1>
             <p className="sens-auth-lead">
-              Analyze. Recommend. Grow.
-              <br />
-              Turn soil data into better decisions for every field.
+              Connect soil sensors to monitor moisture, temperature and nutrients. Get crop guidance in your preferred language.
             </p>
-
-            <div className="sens-auth-features">
-              <div><span className="sens-auth-feature-icon">◉</span><span>Soil Intelligence</span></div>
-              <div><span className="sens-auth-feature-icon">⌁</span><span>Live Sensor Insights</span></div>
-              <div><span className="sens-auth-feature-icon">✧</span><span>AI Recommendations</span></div>
-            </div>
-          </div>
-
-          <div className="sens-auth-visual" aria-hidden="true">
-            <div className="sens-auth-globe">
-              <div className="sens-auth-globe-grid" />
-              <span className="sens-auth-globe-shine" />
-            </div>
-            <div className="sens-auth-orbit sens-auth-orbit--one" />
-            <div className="sens-auth-orbit sens-auth-orbit--two" />
-            <div className="sens-auth-orbit sens-auth-orbit--three" />
-            <div className="sens-auth-satellite">
-              <span className="sens-auth-solar sens-auth-solar--left" />
-              <span className="sens-auth-satellite-core" />
-              <span className="sens-auth-solar sens-auth-solar--right" />
-              <i />
-            </div>
-            <div className="sens-auth-soil-core">
-              <span className="sens-auth-core-ring" />
-              <svg viewBox="0 0 220 190" role="presentation">
-                <defs>
-                  <linearGradient id="sens-leaf-gradient" x1="0" x2="1" y1="1" y2="0">
-                    <stop offset="0" stopColor="#16b96b" />
-                    <stop offset="1" stopColor="#b6ff83" />
-                  </linearGradient>
-                  <radialGradient id="sens-soil-gradient">
-                    <stop offset="0" stopColor="#9a8051" />
-                    <stop offset="1" stopColor="#27394a" />
-                  </radialGradient>
-                </defs>
-                <ellipse cx="110" cy="145" rx="82" ry="19" fill="url(#sens-soil-gradient)" stroke="#6ce9c1" strokeOpacity=".55" />
-                <path d="M110 139 C108 108 108 72 110 36" fill="none" stroke="#8af2bd" strokeWidth="5" strokeLinecap="round" />
-                <path d="M108 86 C73 85 55 64 58 37 C91 39 109 56 108 86Z" fill="url(#sens-leaf-gradient)" />
-                <path d="M112 67 C116 35 140 18 168 22 C163 54 143 72 112 67Z" fill="url(#sens-leaf-gradient)" />
-                <path d="M108 86 C89 65 78 51 66 42 M113 65 C129 49 144 36 158 28" stroke="#d5ffe0" strokeOpacity=".65" strokeWidth="2" fill="none" />
-                <path d="M110 140 C96 151 91 159 88 169 M110 140 C124 151 130 159 134 169" stroke="#f4d6a1" strokeWidth="2.5" fill="none" strokeLinecap="round" />
-              </svg>
-            </div>
-            <div className="sens-auth-data-tag sens-auth-data-tag--left">
-              <span>NPK</span><strong>SOIL DATA</strong>
-            </div>
-            <div className="sens-auth-data-tag sens-auth-data-tag--right">
-              <span>✧</span><strong>AI INSIGHTS</strong>
-            </div>
-            <div className="sens-auth-data-tag sens-auth-data-tag--bottom">
-              <span className="sens-auth-pulse" /> CONNECTED INTELLIGENCE
-            </div>
-          </div>
-
-          <div className="sens-auth-story-footer">
-            <span className="sens-auth-shield">✓</span>
-            <span>Built for Indian agriculture</span>
-            <i />
-            <span>Smart Soil. Smarter Decisions.</span>
           </div>
         </section>
 
@@ -219,27 +141,27 @@ function AuthExperience({
           <div className="sens-auth-panel">
             <div className="sens-auth-panel-brand">
               <img src={`${basePath}/logo.svg`} alt="" />
-              <span>SENSO<span>TECH</span></span>
+              <span>SENSOTECH</span>
             </div>
             <div className="sens-auth-panel-intro">
-              <div className="sens-auth-panel-mark">✦</div>
-              <p className="sens-auth-welcome">{isSignUp ? "Join the future of farming" : "Welcome Back!"}</p>
+              <h2 className="sens-auth-welcome">{isSignUp ? "Create your account" : "Sign in"}</h2>
               <p className="sens-auth-panel-subtitle">
-                {isSignUp ? "Create your account and grow smarter." : "Sign in to continue your farming journey."}
+                {isSignUp ? "Set up SENSOTECH for your farm" : "Continue to your farms"}
               </p>
             </div>
             <div className="sens-auth-clerk-form">{children}</div>
             <div className="sens-auth-panel-footer">
-              <span className="sens-auth-lock">⌑</span>
-              <span>Secure authentication</span>
-              <i />
-              <span>Powered by Clerk</span>
+              <span>Secured by Clerk</span>
             </div>
           </div>
         </section>
       </div>
     </main>
   );
+}
+
+
+function DeviceProfileSync  );
 }
 
 
