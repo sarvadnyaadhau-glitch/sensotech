@@ -161,10 +161,6 @@ function AuthExperience({
 }
 
 
-function DeviceProfileSync  );
-}
-
-
 function DeviceProfileSync() {
   useEffect(() => {
     const root = document.documentElement;
