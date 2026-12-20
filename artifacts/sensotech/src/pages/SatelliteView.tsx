@@ -1681,8 +1681,8 @@ export default function SatelliteView({
                 <p className="mt-1 text-[10px] leading-relaxed text-white/55">{satelliteMode === "sentinel-2" ? selectedLayer.note : satelliteMode === "sentinel-1" ? selectedSentinel1Layer.note : selectedNasaOpenLayer.note}</p>
               </div>
 
-              <div className={`mt-4 grid ${satelliteMode === "nasa-gibs" ? "grid-cols-1" : "grid-cols-2"} gap-3`}>
-                {satelliteMode !== "nasa-gibs" && (
+              <div className={`mt-4 grid ${satelliteMode === "nasa-gibs" && nasaOpenLayer !== "landsat-8-9-hls-l30" && nasaOpenLayer !== "hls-s30" ? "grid-cols-1" : "grid-cols-2"} gap-3`}>
+                {(satelliteMode !== "nasa-gibs" || nasaOpenLayer === "landsat-8-9-hls-l30" || nasaOpenLayer === "hls-s30") && (
                   <label className="block text-xs text-white/55">
                     From
                     <input
@@ -1701,11 +1701,11 @@ export default function SatelliteView({
                   </label>
                 )}
                 <label className="block text-xs text-white/55">
-                  {satelliteMode === "nasa-gibs" ? "Latest image up to" : "To"}
+                  {satelliteMode === "nasa-gibs" && nasaOpenLayer !== "landsat-8-9-hls-l30" && nasaOpenLayer !== "hls-s30" ? "Latest image up to" : "To"}
                   <input
                     type="date"
                     value={dateTo}
-                    min={satelliteMode === "nasa-gibs" ? undefined : dateFrom}
+                    min={satelliteMode === "nasa-gibs" && nasaOpenLayer !== "landsat-8-9-hls-l30" && nasaOpenLayer !== "hls-s30" ? undefined : dateFrom}
                     max={localDateValue(today)}
                     onChange={(event) => {
                       setDateTo(event.target.value);
