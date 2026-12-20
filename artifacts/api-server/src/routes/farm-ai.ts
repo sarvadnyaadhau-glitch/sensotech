@@ -784,13 +784,20 @@ router.post("/pest-watch/10-day", async (req, res) => {
     : !cropsap?.crop && cropsap?.available
       ? "CROPSAP returned district-level data but no exact crop filter matched; those records are not treated as crop-specific evidence."
       : cropsap?.notice ?? "No recent crop-matched CROPSAP surveillance record was available.";
+  const completeWeatherHorizon = weatherDays.length === 10;
   const summary = language === "mr"
-    ? "पुढील १० दिवसांचे हवामान उपलब्ध असले तरी या पिकासाठी व प्रदेशासाठी प्रमाणित स्थानिक पीक-कीड अंदाज मॉडेल नोंदणीकृत नाही. त्यामुळे कीड येण्याची शक्यता किंवा तारीख सांगितलेली नाही."
+    ? completeWeatherHorizon
+      ? "पुढील १० दिवसांचे हवामान उपलब्ध आहे; मात्र या पीक व प्रदेशासाठी प्रमाणित स्थानिक पीक-कीड अंदाज मॉडेल नोंदणीकृत नाही. त्यामुळे कीड येण्याची शक्यता किंवा तारीख सांगितलेली नाही."
+      : "सध्या पूर्ण १० दिवसांचा हवामान अंदाज उपलब्ध नाही आणि या पीक-प्रदेशासाठी प्रमाणित कीड-अंदाज मॉडेलही नोंदणीकृत नाही. त्यामुळे कीड येण्याची शक्यता किंवा तारीख सांगितलेली नाही."
     : language === "hi"
-      ? "अगले 10 दिनों का मौसम उपलब्ध है, लेकिन इस फसल और क्षेत्र के लिए स्थानीय रूप से मान्य फसल-कीट पूर्वानुमान मॉडल पंजीकृत नहीं है। इसलिए कीट आने की संभावना या तारीख नहीं बताई जा रही है।"
-      : "The 10-day weather outlook is available, but no locally validated crop–pest forecasting model is registered for this crop and region. SENSOTECH is therefore not issuing a pest probability or outbreak date.";
+      ? completeWeatherHorizon
+        ? "अगले 10 दिनों का मौसम उपलब्ध है, लेकिन इस फसल और क्षेत्र के लिए स्थानीय रूप से मान्य फसल-कीट पूर्वानुमान मॉडल पंजीकृत नहीं है। इसलिए कीट आने की संभावना या तारीख नहीं बताई जा रही है।"
+        : "अभी पूरा 10-दिन का मौसम पूर्वानुमान उपलब्ध नहीं है और इस फसल-क्षेत्र के लिए मान्य कीट-पूर्वानुमान मॉडल भी पंजीकृत नहीं है। इसलिए कीट आने की संभावना या तारीख नहीं बताई जा रही है।"
+      : completeWeatherHorizon
+        ? "The complete 10-day weather outlook is available, but no locally validated crop–pest forecasting model is registered for this crop and region. SENSOTECH is therefore not issuing a pest probability or outbreak date."
+        : "A complete 10-day weather outlook is not currently available, and no locally validated crop–pest forecasting model is registered for this crop and region. SENSOTECH is therefore not issuing a pest probability or outbreak date.";
 
-  res.setHeader("Cache-Control", "private, max-age=60");
+  res.setHeader("Cache-Control", "no-store");
   res.json({
     farmId: context.farmId,
     farmName: context.farmName,
