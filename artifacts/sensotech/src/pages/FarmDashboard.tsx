@@ -707,7 +707,7 @@ export default function FarmDashboard({
           {/* AI Suggestions */}
           <button
             onClick={onAIAdvisor}
-            className="flex flex-col items-center gap-1 py-1 px-3"
+            className="sens-adaptive-nav-item flex flex-col items-center justify-center gap-1 py-1 px-3"
           >
             <div
               className="w-12 h-12 rounded-full flex items-center justify-center"
@@ -726,7 +726,7 @@ export default function FarmDashboard({
           {/* Voice AI Mic */}
           <button
             onClick={onVoiceAI}
-            className="flex flex-col items-center gap-1 py-1"
+            className="sens-adaptive-nav-item flex flex-col items-center justify-center gap-1 py-1"
           >
             <div
               className="w-16 h-16 rounded-full flex items-center justify-center relative"
@@ -744,7 +744,7 @@ export default function FarmDashboard({
           {/* Expert Call */}
           <button
             onClick={handleExpertCall}
-            className="flex flex-col items-center gap-1 py-1 px-3"
+            className="sens-adaptive-nav-item flex flex-col items-center justify-center gap-1 py-1 px-3"
           >
             <div
               className="w-12 h-12 rounded-full flex items-center justify-center transition-all duration-300"
