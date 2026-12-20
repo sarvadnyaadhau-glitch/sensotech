@@ -1162,6 +1162,37 @@ input, textarea, select {
 }
 
 
+/* Mobile-first accessibility: visible focus and comfortable drawer touch targets. */
+:where(button, [role="button"], a, input, select, textarea):focus-visible {
+  outline: 2px solid rgba(74, 222, 128, 0.95);
+  outline-offset: 3px;
+}
+.sens-sidebar-trigger,
+.sens-sidebar-close {
+  min-width: 44px;
+  min-height: 44px;
+}
+.sens-sidebar-panel nav button,
+.sens-sidebar-panel > div button {
+  min-height: 48px;
+}
+@media (pointer: coarse) {
+  .sens-sidebar-trigger,
+  .sens-sidebar-close,
+  .sens-sidebar-panel nav button,
+  .sens-sidebar-panel > div button {
+    min-height: 48px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sens-sidebar-layer,
+  .sens-sidebar-panel {
+    scroll-behavior: auto;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+
 /* SENSOTECH Adaptive Experience Engine.
    Profiles follow usable viewport space and available input capabilities. */
 :root {
