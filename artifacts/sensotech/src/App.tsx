@@ -584,7 +584,7 @@ function AuthenticatedApp() {
         onVoiceAI={() => {
           setActiveSidebarDestination("voice");
           setStep("voiceai");
-        }
+        }}
         lang={lang}
         currentFarmName={currentFarmName}
         allowLegacyMauliFeed={isAdmin}
