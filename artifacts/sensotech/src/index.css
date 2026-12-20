@@ -1637,3 +1637,157 @@ html[data-sens-device="tablet"] .sens-app-bottom-nav {
     transition-duration: .01ms !important;
   }
 }
+
+
+/* Destructive actions: clear danger affordance without turning routine controls into alerts. */
+.sens-destructive-icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(248, 113, 113, .2);
+  border-radius: 999px;
+  background: rgba(3, 9, 7, .72);
+  color: rgba(252, 165, 165, .82);
+  cursor: pointer;
+  transition: color .18s ease, background .18s ease, border-color .18s ease, box-shadow .18s ease, transform .18s ease;
+}
+.sens-destructive-icon:hover {
+  border-color: rgba(248, 113, 113, .58);
+  background: rgba(127, 29, 29, .72);
+  color: #fff1f2;
+  box-shadow: 0 5px 18px rgba(127, 29, 29, .2);
+}
+.sens-destructive-icon:active { transform: scale(.94); }
+.sens-destructive-icon:focus-visible,
+.sens-destructive-text:focus-visible,
+.sens-destructive-confirm:focus-visible,
+.sens-destructive-cancel:focus-visible {
+  outline: 2px solid rgba(252, 165, 165, .86);
+  outline-offset: 3px;
+}
+.sens-destructive-icon:disabled,
+.sens-destructive-text:disabled {
+  cursor: not-allowed;
+  opacity: .42;
+  transform: none;
+  box-shadow: none;
+}
+.sens-destructive-text {
+  display: inline-flex;
+  min-height: 38px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 12px;
+  border: 1px solid rgba(248, 113, 113, .2);
+  border-radius: 11px;
+  background: rgba(127, 29, 29, .1);
+  color: rgba(254, 202, 202, .8);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: color .18s ease, background .18s ease, border-color .18s ease, transform .18s ease;
+}
+.sens-destructive-text:hover:not(:disabled) {
+  border-color: rgba(248, 113, 113, .48);
+  background: rgba(127, 29, 29, .22);
+  color: #fee2e2;
+}
+.sens-destructive-text:active:not(:disabled) { transform: scale(.98); }
+.sens-destructive-dialog {
+  width: calc(100% - 32px);
+  max-width: 430px;
+  gap: 16px;
+  padding: 24px;
+  border: 1px solid rgba(248, 113, 113, .22);
+  border-radius: 22px;
+  background: linear-gradient(155deg, rgba(15, 30, 23, .99), rgba(7, 16, 12, .99));
+  color: #f0fdf4;
+  box-shadow: 0 28px 90px rgba(0, 0, 0, .58), inset 0 1px 0 rgba(255, 255, 255, .055);
+}
+.sens-destructive-dialog-icon {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border: 1px solid rgba(248, 113, 113, .24);
+  border-radius: 14px;
+  background: linear-gradient(145deg, rgba(239, 68, 68, .2), rgba(127, 29, 29, .1));
+  color: #fca5a5;
+}
+.sens-destructive-dialog-header {
+  gap: 7px;
+  text-align: left;
+}
+.sens-destructive-dialog-title {
+  color: #f0fdf4;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.35;
+  letter-spacing: -.02em;
+}
+.sens-destructive-dialog-description {
+  color: rgba(203, 218, 208, .72);
+  font-size: 12px;
+  line-height: 1.7;
+}
+.sens-destructive-dialog-footer {
+  display: flex;
+  flex-direction: row;
+  gap: 9px;
+  margin-top: 2px;
+}
+.sens-destructive-cancel,
+.sens-destructive-confirm {
+  display: inline-flex;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  margin: 0 !important;
+  padding: 0 13px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 750;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: background .18s ease, border-color .18s ease, color .18s ease, transform .18s ease;
+}
+.sens-destructive-cancel {
+  border: 1px solid rgba(203, 213, 225, .16);
+  background: rgba(255, 255, 255, .045);
+  color: rgba(226, 232, 240, .88);
+}
+.sens-destructive-cancel:hover {
+  border-color: rgba(203, 213, 225, .28);
+  background: rgba(255, 255, 255, .085);
+}
+.sens-destructive-confirm {
+  border: 1px solid rgba(248, 113, 113, .58);
+  background: linear-gradient(135deg, #b93843, #991f2b);
+  color: #fff7f7;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12), 0 6px 18px rgba(153, 31, 43, .18);
+}
+.sens-destructive-confirm:hover {
+  border-color: rgba(254, 202, 202, .68);
+  background: linear-gradient(135deg, #c64750, #a92330);
+}
+.sens-destructive-cancel:active,
+.sens-destructive-confirm:active { transform: translateY(1px) scale(.99); }
+@media (max-width: 420px) {
+  .sens-destructive-dialog { padding: 20px; border-radius: 19px; }
+  .sens-destructive-dialog-footer { gap: 7px; }
+  .sens-destructive-cancel, .sens-destructive-confirm { padding-inline: 9px; font-size: 11px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sens-destructive-icon,
+  .sens-destructive-text,
+  .sens-destructive-cancel,
+  .sens-destructive-confirm { transition: none !important; }
+  .sens-destructive-icon:active,
+  .sens-destructive-text:active,
+  .sens-destructive-cancel:active,
+  .sens-destructive-confirm:active { transform: none; }
+}

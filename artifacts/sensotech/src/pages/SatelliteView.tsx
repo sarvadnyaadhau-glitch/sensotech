@@ -27,6 +27,47 @@ import ModisInsights from "@/components/ModisInsights";
 import { apiFetch } from "@/lib/api-url";
 import { formatWeatherNumber, getOpenMeteoForecastForCoordinates, type OpenMeteoForecast } from "@/lib/open-meteo";
 import { type Language } from "@/lib/translations";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+
+const BOUNDARY_CLEAR_COPY: Record<Language, {
+  title: string;
+  description: string;
+  cancel: string;
+  confirm: string;
+  triggerLabel: string;
+}> = {
+  en: {
+    title: "Remove saved farm boundary?",
+    triggerLabel: "Clear saved farm boundary",
+    description: "This removes this farm's saved satellite boundary from your account. You will need to upload or draw and save it again before generating satellite imagery. Your farm and sensor records will not be deleted.",
+    cancel: "Cancel",
+    confirm: "Remove boundary",
+  },
+  hi: {
+    title: "खेत की सेव की गई सीमा हटाएँ?",
+    triggerLabel: "सेव की गई खेत की सीमा हटाएँ",
+    description: "इससे इस खेत की सेव की गई सैटेलाइट सीमा आपके खाते से हट जाएगी। सैटेलाइट इमेजरी बनाने से पहले आपको इसे फिर से अपलोड या बनाकर सेव करना होगा। आपका खेत और सेंसर रिकॉर्ड नहीं हटेंगे।",
+    cancel: "रद्द करें",
+    confirm: "सीमा हटाएँ",
+  },
+  mr: {
+    title: "जतन केलेली शेताची सीमा काढायची?",
+    triggerLabel: "जतन केलेली शेताची सीमा काढा",
+    description: "यामुळे या शेताची जतन केलेली satellite सीमा तुमच्या खात्यातून काढली जाईल. Satellite imagery तयार करण्यापूर्वी ती पुन्हा upload करून किंवा रेखाटून save करावी लागेल. तुमचे शेत आणि sensor records हटवले जाणार नाहीत.",
+    cancel: "रद्द करा",
+    confirm: "सीमा काढा",
+  },
+};
 
 type Position = [number, number];
 type SatelliteGeometry =
@@ -1411,18 +1452,57 @@ export default function SatelliteView({
                   </div>
                   <h2 className="text-lg font-bold text-white">Set the field area</h2>
                 </div>
-                {geometry && (
+                {geometry && (boundarySaved ? (
+                  <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                      <button
+                        type="button"
+                        disabled={isDeletingBoundary || isLoadingBoundary}
+                        aria-busy={isDeletingBoundary || isLoadingBoundary}
+                        className="sens-adaptive-touch-target sens-destructive-text"
+                        aria-label={BOUNDARY_CLEAR_COPY[lang].triggerLabel}
+                      >
+                        {isDeletingBoundary ? <RefreshCw size={14} className="animate-spin" /> : <Trash2 size={14} />}
+                        Clear
+                      </button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent className="sens-destructive-dialog">
+                      <div className="sens-destructive-dialog-icon">
+                        <Trash2 size={20} />
+                      </div>
+                      <AlertDialogHeader className="sens-destructive-dialog-header">
+                        <AlertDialogTitle className="sens-destructive-dialog-title">
+                          {BOUNDARY_CLEAR_COPY[lang].title}
+                        </AlertDialogTitle>
+                        <AlertDialogDescription className="sens-destructive-dialog-description">
+                          {BOUNDARY_CLEAR_COPY[lang].description}
+                        </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter className="sens-destructive-dialog-footer">
+                        <AlertDialogCancel className="sens-destructive-cancel">
+                          {BOUNDARY_CLEAR_COPY[lang].cancel}
+                        </AlertDialogCancel>
+                        <AlertDialogAction
+                          className="sens-destructive-confirm"
+                          onClick={() => void handleRemoveBoundary()}
+                        >
+                          {BOUNDARY_CLEAR_COPY[lang].confirm}
+                        </AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
+                ) : (
                   <button
                     type="button"
                     onClick={() => void handleRemoveBoundary()}
                     disabled={isDeletingBoundary || isLoadingBoundary}
                     aria-busy={isDeletingBoundary || isLoadingBoundary}
-                    className="sens-adaptive-touch-target flex items-center gap-1 rounded-lg px-2 py-2 text-xs text-red-200/70 hover:bg-red-400/10 disabled:opacity-40"
+                    className="sens-adaptive-touch-target sens-destructive-text"
                   >
                     {isDeletingBoundary ? <RefreshCw size={14} className="animate-spin" /> : <Trash2 size={14} />}
                     Clear
                   </button>
-                )}
+                ))}
               </div>
 
               <label
