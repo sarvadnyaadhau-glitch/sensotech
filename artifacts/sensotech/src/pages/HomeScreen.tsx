@@ -260,7 +260,7 @@ export default function HomeScreen({ profile, onFarmClick, onNav, activeNav, lan
                 </div>
               ))}
             </div>
-            <button className="w-full py-3 rounded-xl font-bold text-white/70 text-sm transition-all hover:text-white" style={{ background: "rgba(74, 222, 128, 0.08)", border: "1px solid rgba(74, 222, 128, 0.2)" }}>
+            <button className="sens-secondary-button w-full py-3 rounded-xl font-bold text-sm transition-all" style={{ background: "rgba(74, 222, 128, 0.08)", border: "1px solid rgba(74, 222, 128, 0.2)" }}>
               {t(lang, "editProfile")}
             </button>
             <button
@@ -434,7 +434,7 @@ function FarmingNews({ lang }: { lang: Language }) {
       <button
         type="button"
         onClick={() => setShowBriefing(true)}
-        className="w-full rounded-2xl p-4 mb-4 text-left transition-all hover:border-green-300/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-green-300"
+        className="sens-primary-button w-full rounded-2xl p-4 mb-4 text-left transition-all hover:border-green-300/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-green-300"
         style={{
           background: "linear-gradient(135deg, rgba(12, 74, 35, 0.88), rgba(3, 35, 18, 0.9))",
           border: "1px solid rgba(74, 222, 128, 0.38)",
@@ -471,7 +471,7 @@ function FarmingNews({ lang }: { lang: Language }) {
           type="button"
           onClick={() => void loadNews(true)}
           disabled={loading}
-          className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-green-200 disabled:opacity-50"
+          className="sens-secondary-button sens-secondary-button--compact flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold disabled:opacity-50"
           style={{
             background: "rgba(74, 222, 128, 0.1)",
             border: "1px solid rgba(74, 222, 128, 0.25)",
@@ -512,7 +512,7 @@ function FarmingNews({ lang }: { lang: Language }) {
           <button
             type="button"
             onClick={() => void loadNews(true)}
-            className="mt-2 font-bold text-red-200 underline underline-offset-2"
+            className="sens-secondary-button sens-secondary-button--text mt-2 font-bold underline underline-offset-2"
           >
             {copy.retry}
           </button>
@@ -828,7 +828,7 @@ function TodayNewsBriefing({ lang, onBack }: { lang: Language; onBack: () => voi
           type="button"
           onClick={() => void loadBriefing(true)}
           disabled={loading}
-          className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-green-200 disabled:opacity-50"
+          className="sens-secondary-button sens-secondary-button--compact inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold disabled:opacity-50"
           style={{ background: "rgba(74, 222, 128, 0.1)", border: "1px solid rgba(74, 222, 128, 0.25)" }}
         >
           <RefreshCw size={13} className={loading ? "animate-spin" : ""} /> {copy.refresh}
@@ -862,7 +862,7 @@ function TodayNewsBriefing({ lang, onBack }: { lang: Language; onBack: () => voi
         ) : error && !briefing ? (
           <div className="rounded-xl p-4 text-sm text-red-100" style={{ background: "rgba(127, 29, 29, 0.18)", border: "1px solid rgba(248, 113, 113, 0.24)" }}>
             {error}
-            <button type="button" onClick={() => void loadBriefing(true)} className="block mt-2 font-bold underline underline-offset-2">{copy.refresh}</button>
+            <button type="button" onClick={() => void loadBriefing(true)} className="sens-secondary-button sens-secondary-button--text block mt-2 font-bold underline underline-offset-2">{copy.refresh}</button>
           </div>
         ) : briefing ? (
           <>
