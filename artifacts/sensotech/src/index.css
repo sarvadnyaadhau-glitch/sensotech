@@ -1426,3 +1426,43 @@ html[data-sens-device="tablet"] .sens-app-bottom-nav {
     transform: none;
   }
 }
+
+
+/* Restrained interaction treatment for icon-only action controls. */
+.sens-icon-button {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition:
+    transform 180ms cubic-bezier(.2, .75, .25, 1),
+    filter 180ms ease,
+    background-color 180ms ease,
+    border-color 180ms ease;
+}
+.sens-icon-button:hover:not(:disabled) {
+  background-color: rgba(74, 222, 128, 0.08);
+  border-color: rgba(74, 222, 128, 0.48);
+  filter: brightness(1.06) drop-shadow(0 0 7px rgba(52, 211, 153, 0.18));
+  transform: translateY(-1px);
+}
+.sens-icon-button:active:not(:disabled) {
+  filter: brightness(0.98);
+  transform: scale(0.97);
+}
+.sens-icon-button:focus-visible {
+  outline: 2px solid rgba(74, 222, 128, 0.9);
+  outline-offset: 3px;
+}
+.sens-icon-button:disabled {
+  cursor: not-allowed;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sens-icon-button {
+    transition: none;
+  }
+  .sens-icon-button:hover:not(:disabled),
+  .sens-icon-button:active:not(:disabled) {
+    filter: none;
+    transform: none;
+  }
+}
