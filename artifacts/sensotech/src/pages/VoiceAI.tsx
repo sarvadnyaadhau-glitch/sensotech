@@ -16,6 +16,17 @@ import { type Language } from "@/lib/translations";
 import { useSensorData } from "@/lib/useSensorData";
 import { apiFetch } from "@/lib/api-url";
 import AppSidebar, { type SidebarDestination } from "@/components/AppSidebar";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 
 interface VoiceAIProps {
   farmId: string;
@@ -387,6 +398,32 @@ const LANG_META: {
     locale: "mr-IN",
   },
 ];
+
+const DESTRUCTIVE_ACTION_COPY: Record<Language, {
+  clearChatTitle: string;
+  clearChatDescription: string;
+  cancel: string;
+  confirmClearChat: string;
+}> = {
+  en: {
+    clearChatTitle: "Clear this conversation?",
+    clearChatDescription: "This removes the messages currently shown in this voice assistant chat. This action cannot be undone.",
+    cancel: "Cancel",
+    confirmClearChat: "Clear chat",
+  },
+  hi: {
+    clearChatTitle: "यह बातचीत साफ़ करें?",
+    clearChatDescription: "इससे इस वॉइस असिस्टेंट चैट में दिख रहे सभी संदेश हट जाएंगे। इस कार्रवाई को वापस नहीं किया जा सकता।",
+    cancel: "रद्द करें",
+    confirmClearChat: "चैट साफ़ करें",
+  },
+  mr: {
+    clearChatTitle: "हे संभाषण साफ करायचे?",
+    clearChatDescription: "यामुळे या व्हॉइस सहाय्यकातील सध्या दिसणारे सर्व संदेश हटवले जातील. ही कृती पूर्ववत करता येणार नाही.",
+    cancel: "रद्द करा",
+    confirmClearChat: "संभाषण साफ करा",
+  },
+};
 
 const UI: Record<
   Language,
@@ -1507,22 +1544,47 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
           )}
           {/* Clear chat */}
           {messages.length > 0 && phase === "idle" && !lastAIText && (
-            <button
-              onClick={() => {
-                setMessages([]);
-                setError("");
-                setLastAIText("");
-                setCropFlow("idle");
-              }}
-              className="sens-adaptive-touch-target w-9 h-9 rounded-full flex items-center justify-center"
-              style={{
-                background: "rgba(255,255,255,0.05)",
-                border: "1px solid rgba(255,255,255,0.09)",
-              }}
-              title={ui.clearChat}
-            >
-              <Trash2 size={14} color="rgba(255,255,255,0.4)" />
-            </button>
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <button
+                  type="button"
+                  className="sens-adaptive-touch-target sens-destructive-icon h-9 w-9"
+                  aria-label={ui.clearChat}
+                  title={ui.clearChat}
+                >
+                  <Trash2 size={14} />
+                </button>
+              </AlertDialogTrigger>
+              <AlertDialogContent className="sens-destructive-dialog">
+                <div className="sens-destructive-dialog-icon">
+                  <Trash2 size={20} />
+                </div>
+                <AlertDialogHeader className="sens-destructive-dialog-header">
+                  <AlertDialogTitle className="sens-destructive-dialog-title">
+                    {DESTRUCTIVE_ACTION_COPY[lang].clearChatTitle}
+                  </AlertDialogTitle>
+                  <AlertDialogDescription className="sens-destructive-dialog-description">
+                    {DESTRUCTIVE_ACTION_COPY[lang].clearChatDescription}
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter className="sens-destructive-dialog-footer">
+                  <AlertDialogCancel className="sens-destructive-cancel">
+                    {DESTRUCTIVE_ACTION_COPY[lang].cancel}
+                  </AlertDialogCancel>
+                  <AlertDialogAction
+                    className="sens-destructive-confirm"
+                    onClick={() => {
+                      setMessages([]);
+                      setError("");
+                      setLastAIText("");
+                      setCropFlow("idle");
+                    }}
+                  >
+                    {DESTRUCTIVE_ACTION_COPY[lang].confirmClearChat}
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
           )}
         </div>
 
