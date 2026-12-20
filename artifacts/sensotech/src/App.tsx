@@ -36,12 +36,16 @@ interface Profile {
   name: string;
   mobile: string;
   address: string;
+  marketLocation?: string;
+  crop?: string;
 }
 
 interface StoredProfile {
   name: string;
   mobile: string;
   address: string;
+  marketLocation?: string;
+  crop?: string;
 }
 
 const clerkPubKey = publishableKeyFromHost(
@@ -355,6 +359,8 @@ function AuthenticatedApp() {
       "",
     mobile: storedProfile?.mobile ?? user?.primaryPhoneNumber?.phoneNumber ?? "",
     address: storedProfile?.address ?? "",
+    marketLocation: storedProfile?.marketLocation ?? storedProfile?.address ?? "",
+    crop: storedProfile?.crop ?? "",
   };
   const [step, setStep] = useState<Step>(storedProfile ? "home" : "language");
   const [lang, setLang] = useState<Language>("en");
@@ -391,6 +397,27 @@ function AuthenticatedApp() {
 
   const handleLogout = () => {
     void signOut({ redirectUrl: basePath || "/" });
+  };
+
+  const updateFarmerContext = async (
+    updates: Partial<Pick<Profile, "marketLocation" | "crop">>,
+  ) => {
+    if (!user) throw new Error("Your account is still loading. Please try again.");
+    const rawProfile = user.unsafeMetadata.sensotechProfile;
+    const existingProfile =
+      rawProfile && typeof rawProfile === "object" && !Array.isArray(rawProfile)
+        ? rawProfile as Record<string, unknown>
+        : {};
+
+    await user.updateMetadata({
+      unsafeMetadata: {
+        sensotechProfile: {
+          ...existingProfile,
+          ...updates,
+        },
+      },
+    });
+    setProfile((current) => ({ ...current, ...updates }));
   };
 
   const handleMenuNavigate = (destination: SidebarDestination) => {
@@ -521,6 +548,11 @@ function AuthenticatedApp() {
       <MarketPrices
         lang={lang}
         currentFarmName={currentFarmName}
+        farmId={activeFarm || defaultFarmId}
+        allowLegacyMauliFeed={isAdmin}
+        farmerLocation={profile.marketLocation || profile.address}
+        farmerCrop={profile.crop ?? ""}
+        onFarmerContextChange={updateFarmerContext}
         onBack={() => setStep("home")}
         onMenuNavigate={handleMenuNavigate}
       />
@@ -536,6 +568,8 @@ function AuthenticatedApp() {
         currentFarmName={currentFarmName}
         allowLegacyMauliFeed={isAdmin}
         farmLocation={AKOLA_WEATHER_LOCATION}
+        farmerCrop={profile.crop ?? ""}
+        onCropSelected={(crop) => updateFarmerContext({ crop })}
         onMenuNavigate={handleMenuNavigate}
       />
     );
@@ -570,6 +604,8 @@ function getStoredProfile(value: unknown): StoredProfile | null {
     name: record.name,
     mobile: record.mobile,
     address: record.address,
+    marketLocation: typeof record.marketLocation === "string" ? record.marketLocation : record.address,
+    crop: typeof record.crop === "string" ? record.crop : "",
   };
 }
 
