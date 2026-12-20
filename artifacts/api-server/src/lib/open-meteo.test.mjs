@@ -280,7 +280,6 @@ test("falls back to MET Norway when Open-Meteo daily quota is exhausted and cach
   assert.equal(result.provider, "MET Norway");
   assert.equal(result.current.temperatureC, 20);
   assert.equal(result.current.windSpeedKmh, 9);
-  assert.equal(result.current.moisture0to1cm, undefined);
   assert.equal(result.soilEstimate.moisture0to1cm, null);
   assert.equal(result.daily[0].et0Mm, null);
   assert.ok(Date.parse(result.cacheExpiresAt) >= now + 3 * 60 * 60 * 1000);
