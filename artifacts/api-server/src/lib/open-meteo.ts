@@ -177,19 +177,20 @@ async function fetchMetNorwayForecast(
 ): Promise<OpenMeteoForecast> {
   const roundedLatitude = Number(latitude.toFixed(4));
   const roundedLongitude = Number(longitude.toFixed(4));
+  const resolvedTimezone = timezone && timezone !== "auto" ? timezone : "Asia/Kolkata";
   const cacheKey = roundedLatitude.toFixed(4) + ":" + roundedLongitude.toFixed(4);
   const cached = metNoFallbackCache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) {
     return {
       ...cached.value,
-      location: { ...cached.value.location, name: locationName, timezone },
+      location: { ...cached.value.location, name: locationName, timezone: resolvedTimezone },
     };
   }
 
   const existing = metNoFallbackInFlight.get(cacheKey);
   if (existing) {
     const value = await existing;
-    return { ...value, location: { ...value.location, name: locationName, timezone } };
+    return { ...value, location: { ...value.location, name: locationName, timezone: resolvedTimezone } };
   }
 
   const request = (async (): Promise<OpenMeteoForecast> => {
@@ -224,7 +225,7 @@ async function fetchMetNorwayForecast(
       return {
         ...cached.value,
         cacheExpiresAt: new Date(expiresAt).toISOString(),
-        location: { ...cached.value.location, name: locationName, timezone },
+        location: { ...cached.value.location, name: locationName, timezone: resolvedTimezone },
       };
     }
 
@@ -260,7 +261,7 @@ async function fetchMetNorwayForecast(
 
     for (const step of timeseries) {
       if (!step.time || !step.data?.instant?.details) continue;
-      const date = localDateKey(step.time, timezone);
+      const date = localDateKey(step.time, resolvedTimezone);
       let day = dailyByDate.get(date);
       if (!day) {
         day = {
@@ -303,7 +304,7 @@ async function fetchMetNorwayForecast(
       if (code !== null) {
         const hour = Number(
           new Intl.DateTimeFormat("en-GB", {
-            timeZone: timezone,
+            timeZone: resolvedTimezone,
             hour: "2-digit",
             hourCycle: "h23",
           }).format(new Date(step.time)),
@@ -340,7 +341,7 @@ async function fetchMetNorwayForecast(
         name: locationName,
         latitude,
         longitude,
-        timezone,
+        timezone: resolvedTimezone,
       },
       current: {
         time: currentStep.time ?? null,
