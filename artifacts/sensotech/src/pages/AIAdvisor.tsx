@@ -425,7 +425,24 @@ type TenDayPestWatchResponse = {
     }>;
     notice: string;
   };
-  satellite: { savedAnalysisAvailable: boolean; use: string };
+  satellite: {
+    savedAnalysisAvailable: boolean;
+    imageAnalysisAvailable?: boolean;
+    imageAnalysis?: string | null;
+    imageWindow?: { from: string; to: string } | null;
+    images?: Array<{
+      id: string;
+      label: string;
+      source: string;
+      resolution: string;
+      observation: string;
+      mimeType: string;
+      data: string;
+      bounds: [number, number, number, number] | null;
+    }>;
+    unavailableLayers?: string[];
+    use: string;
+  };
   scouting: { farmerNotesProvided: boolean; note: string };
 };
 
@@ -664,6 +681,51 @@ export default function AIAdvisor({
     setPestWatchError("");
     setPestWatch(null);
     try {
+      // First run a fresh satellite image comparison: earlier baseline vs recent period.
+      const satelliteTo = new Date().toISOString().slice(0, 10);
+      const satelliteFrom = new Date(Date.parse(satelliteTo + "T00:00:00Z") - 29 * 86_400_000)
+        .toISOString()
+        .slice(0, 10);
+      let satellitePayload: {
+        answer?: string;
+        error?: string;
+        from?: string;
+        to?: string;
+        generatedAt?: string;
+        images?: TenDayPestWatchResponse["satellite"]["images"];
+        unavailableLayers?: string[];
+      } | null = null;
+      try {
+        const satelliteResponse = await apiFetch("/api/satellite/ask", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            farmId,
+            farmName: currentFarmName,
+            language: lang,
+            intent: "pest-watch",
+            satelliteMode: "sentinel-2",
+            layer: "ndvi",
+            from: satelliteFrom,
+            to: satelliteTo,
+            question: [
+              "Crop: " + (cropTypeInput.trim() || sensor.data.crop || "not confirmed"),
+              "Growth stage: " + cropStage,
+              "Farmer scouting notes: " + (scoutingNotes || "none supplied"),
+              "Compare the earlier baseline and recent field image composites. Flag only possible canopy or vegetation-structure changes for early pest scouting. Do not diagnose or name a pest.",
+            ].join("\n"),
+          }),
+        });
+        const satelliteResult = await satelliteResponse.json().catch(() => ({}));
+        if (!satelliteResponse.ok || !satelliteResult.answer || !Array.isArray(satelliteResult.images) || !satelliteResult.images.length) {
+          throw new Error(satelliteResult.error || "No usable recent satellite image pair was available.");
+        }
+        satellitePayload = satelliteResult;
+      } catch (satelliteError) {
+        // Keep weather and CROPSAP analysis usable, but mark satellite imagery unavailable.
+        satellitePayload = null;
+      }
+
       const response = await apiFetch("/api/farm-ai/pest-watch/10-day", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -675,6 +737,9 @@ export default function AIAdvisor({
           cropStage,
           farmLocation,
           scoutingNotes,
+          satelliteImageAnalysis: satellitePayload?.answer ?? "",
+          satelliteImageFrom: satellitePayload?.from ?? "",
+          satelliteImageTo: satellitePayload?.to ?? "",
           sensorData: sensor.data,
           sensorStatus: {
             status: sensor.status,
@@ -688,7 +753,23 @@ export default function AIAdvisor({
       if (!response.ok || !payload.assessment || !payload.forecast) {
         throw new Error(payload.error || "The 10-day pest watch is temporarily unavailable.");
       }
-      setPestWatch(payload as TenDayPestWatchResponse);
+      const baseWatch = payload as TenDayPestWatchResponse;
+      setPestWatch({
+        ...baseWatch,
+        satellite: {
+          ...baseWatch.satellite,
+          imageAnalysisAvailable: Boolean(satellitePayload?.images?.length),
+          imageAnalysis: satellitePayload?.answer ?? null,
+          imageWindow: satellitePayload?.from && satellitePayload?.to
+            ? { from: satellitePayload.from, to: satellitePayload.to }
+            : null,
+          images: satellitePayload?.images ?? [],
+          unavailableLayers: satellitePayload?.unavailableLayers ?? [],
+          use: satellitePayload
+            ? "Fresh Sentinel-2 baseline/recent optical composites and Sentinel-1 VH radar were analysed together for possible vegetation anomalies. These signals guide field scouting; they do not identify a pest species. " + baseWatch.satellite.use
+            : "Fresh satellite image comparison was unavailable for this request. No image-based stress hotspot analysis was completed. " + baseWatch.satellite.use,
+        },
+      });
       const cropToSave = cropTypeInput.trim() || (!sensor.isDemoFallback ? sensor.data.crop?.trim() || "" : "");
       if (cropToSave && cropToSave !== farmerCrop.trim()) {
         try { await onCropSelected(cropToSave); } catch { /* Keep the watch result usable if profile sync is unavailable. */ }
@@ -1410,6 +1491,43 @@ export default function AIAdvisor({
                     </div>
                     <p className="mt-2 text-[10px] leading-4 text-amber-100/70">{pestWatch.surveillance.notice}</p>
                   </div>
+                )}
+                {pestWatch.satellite.images && pestWatch.satellite.images.length > 0 && (
+                  <div className="rounded-xl border border-emerald-700/30 bg-emerald-950/15 p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-xs font-semibold text-emerald-100">Satellite image comparison · {pestWatch.satellite.images.length} images</p>
+                      {pestWatch.satellite.imageWindow && <span className="text-[10px] text-white/50">{pestWatch.satellite.imageWindow.from} – {pestWatch.satellite.imageWindow.to}</span>}
+                    </div>
+                    <p className="mt-1 text-[10px] leading-4 text-white/50">Each pair compares an earlier baseline composite with a recent composite. Colours are index visualisations, not measured pest counts.</p>
+                    <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      {pestWatch.satellite.images.map((image) => (
+                        <figure key={image.id} className="overflow-hidden rounded-lg border border-white/10 bg-black/25">
+                          <img
+                            src={"data:" + image.mimeType + ";base64," + image.data}
+                            alt={image.label}
+                            loading="lazy"
+                            className="block aspect-[4/3] w-full bg-black object-contain"
+                          />
+                          <figcaption className="p-2">
+                            <p className="text-[11px] font-semibold text-white">{image.label}</p>
+                            <p className="mt-1 text-[10px] text-white/45">{image.source} · {image.resolution}</p>
+                            <p className="mt-1 text-[10px] leading-4 text-white/55">{image.observation}</p>
+                          </figcaption>
+                        </figure>
+                      ))}
+                    </div>
+                    {pestWatch.satellite.imageAnalysis && (
+                      <div className="mt-3 rounded-lg border border-white/10 bg-black/20 p-3">
+                        <p className="text-[10px] font-semibold uppercase tracking-wide text-emerald-100/80">AI image comparison</p>
+                        <p className="mt-2 whitespace-pre-wrap text-xs leading-5 text-white/75">{pestWatch.satellite.imageAnalysis}</p>
+                      </div>
+                    )}
+                  </div>
+                )}
+                {!pestWatch.satellite.imageAnalysisAvailable && (
+                  <p className="rounded-lg border border-amber-500/20 bg-amber-950/15 p-2 text-[10px] leading-4 text-amber-100/80">
+                    Fresh satellite images could not be retrieved for this run. The watch uses weather and surveillance only; it does not claim image-based hotspot detection.
+                  </p>
                 )}
                 <p className="text-[10px] leading-4 text-white/50">{pestWatch.satellite.use} {pestWatch.scouting.note}</p>
               </div>
