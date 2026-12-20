@@ -4,7 +4,6 @@ import {
   BarChart3,
   Clock3,
   ExternalLink,
-  Filter,
   MapPin,
   RefreshCw,
   Search,
