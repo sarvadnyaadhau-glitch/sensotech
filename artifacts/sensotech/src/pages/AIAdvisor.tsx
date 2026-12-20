@@ -474,7 +474,7 @@ export default function AIAdvisor({
       const payload = (await response.json().catch(() => ({}))) as {
         answer?: string;
         error?: string;
-        dataSources?: { pocraSoilContext?: PocraSoilSource; cropsapContext?: CropsapSource; ipmContext?: IpmSource; dbskkvAgronomy2023Recommendations?: Dbskkv2023Source[]; gkmsContext?: GkmsSource; akolaDsaContext?: AkolaDsaSource; mahabeejContext?: MahabeejSource; hortsapContext?: HortsapSource; gsdaGroundwaterSource?: GsdaGroundwaterSource; icarBhoomiSoilReference?: IcarBhoomiSoilReference };
+        dataSources?: { pocraSoilContext?: PocraSoilSource; cropsapContext?: CropsapSource; ipmContext?: IpmSource; dbskkvAgronomy2023Recommendations?: Dbskkv2023Source[]; gkmsContext?: GkmsSource; akolaDsaContext?: AkolaDsaSource; mahabeejContext?: MahabeejSource; hortsapContext?: HortsapSource; gsdaGroundwaterSource?: GsdaGroundwaterSource; icarBhoomiSoilReference?: IcarBhoomiSoilReference; mahavedhWeatherSource?: MahavedhWeatherSource };
       };
 
       if (!response.ok || !payload.answer) {
