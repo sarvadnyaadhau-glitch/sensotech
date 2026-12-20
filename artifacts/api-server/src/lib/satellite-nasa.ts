@@ -44,6 +44,15 @@ export const NASA_GIBS_LAYERS = [
     format: "image/png",
   },
   {
+    id: "hls-s30",
+    layerId: "HLS_S30_Nadir_BRDF_Adjusted_Reflectance",
+    label: "NASA HLS S30 · Sentinel-2 reflectance",
+    description: "30 m · Harmonized Sentinel-2 surface reflectance",
+    resolution: "30 m",
+    limitation: "HLS S30 is resampled to the common 30 m grid, not native Sentinel-2 10 m. It is useful for harmonized time-series comparison, but the preview is not calibrated farm-pixel analysis.",
+    format: "image/png",
+  },
+  {
     id: "modis-terra-ndvi-8day",
     layerId: "MODIS_Terra_NDVI_8Day",
     label: "MODIS Terra · NDVI (8-day)",
@@ -543,63 +552,78 @@ function getImageDimensions(geometry: SatelliteGeometry) {
  * If the newest global layer date is empty over the farm, step back through
  * recent dates published for that same layer and return the first usable PNG.
  */
+/**
+ * Render one exact NASA GIBS acquisition date around the saved farm boundary.
+ * The returned image is a farm-area WMS preview; it is not a raw calibrated raster.
+ */
+export async function requestNasaGibsImageForDate(
+  geometry: SatelliteGeometry,
+  layer: NasaGibsLayer,
+  imageDate: string,
+): Promise<Response> {
+  const definition = getNasaGibsLayer(layer);
+  const bounds = getNasaGibsBounds(geometry);
+  const { width, height } = getImageDimensions(geometry);
+  const query = new URLSearchParams({
+    SERVICE: "WMS",
+    REQUEST: "GetMap",
+    VERSION: "1.1.1",
+    LAYERS: definition.layerId,
+    STYLES: "",
+    SRS: "EPSG:4326",
+    BBOX: [
+      bounds.minLongitude,
+      bounds.minLatitude,
+      bounds.maxLongitude,
+      bounds.maxLatitude,
+    ].join(","),
+    WIDTH: String(width),
+    HEIGHT: String(height),
+    FORMAT: "image/png",
+    TRANSPARENT: "TRUE",
+    TIME: imageDate,
+  });
+
+  const providerResponse = await fetch(GIBS_WMS_URL + "?" + query.toString(), {
+    headers: { Accept: "image/png" },
+    signal: AbortSignal.timeout(45_000),
+  });
+  if (providerResponse.status === 429) throw new Error("NASA_GIBS_RATE_LIMIT");
+  if (!providerResponse.ok) throw new Error("NASA_GIBS_NO_LOCAL_IMAGE");
+  const contentType = providerResponse.headers.get("content-type") || "";
+  if (!contentType.toLowerCase().includes("image/png")) {
+    await providerResponse.body?.cancel().catch(() => undefined);
+    throw new Error("NASA_GIBS_NO_LOCAL_IMAGE");
+  }
+  const imageBytes = Buffer.from(await providerResponse.arrayBuffer());
+  if (!imageBytes.length || imageBytes.length > 8 * 1024 * 1024 || !isUsableNasaGibsPng(imageBytes)) {
+    throw new Error("NASA_GIBS_NO_LOCAL_IMAGE");
+  }
+  return new Response(imageBytes, {
+    status: 200,
+    headers: { "Content-Type": "image/png" },
+  });
+}
+
+/**
+ * Request the newest published NASA GIBS image with usable local pixels.
+ * If the newest global layer date is empty over the farm, step back through
+ * recent dates published for that same layer and return the first usable PNG.
+ */
 export async function requestNasaGibsImage(
   geometry: SatelliteGeometry,
   layer: NasaGibsLayer,
   notAfter: string,
 ): Promise<{ response: Response; imageDate: string }> {
-  const definition = getNasaGibsLayer(layer);
   const imageDates = await findRecentNasaGibsDates(layer, notAfter, 12);
-  const bounds = getNasaGibsBounds(geometry);
-  const { width, height } = getImageDimensions(geometry);
-
   for (const imageDate of imageDates) {
-    const query = new URLSearchParams({
-      SERVICE: "WMS",
-      REQUEST: "GetMap",
-      VERSION: "1.1.1",
-      LAYERS: definition.layerId,
-      STYLES: "",
-      SRS: "EPSG:4326",
-      BBOX: [
-        bounds.minLongitude,
-        bounds.minLatitude,
-        bounds.maxLongitude,
-        bounds.maxLatitude,
-      ].join(","),
-      WIDTH: String(width),
-      HEIGHT: String(height),
-      FORMAT: "image/png",
-      TRANSPARENT: "TRUE",
-      TIME: imageDate,
-    });
-
-    const providerResponse = await fetch(GIBS_WMS_URL + "?" + query.toString(), {
-      headers: { Accept: "image/png" },
-      signal: AbortSignal.timeout(45_000),
-    });
-
-    if (providerResponse.status === 429) {
-      throw new Error("NASA_GIBS_RATE_LIMIT");
+    try {
+      const response = await requestNasaGibsImageForDate(geometry, layer, imageDate);
+      return { response, imageDate };
+    } catch (error) {
+      if (error instanceof Error && error.message === "NASA_GIBS_RATE_LIMIT") throw error;
+      if (!(error instanceof Error) || error.message !== "NASA_GIBS_NO_LOCAL_IMAGE") throw error;
     }
-    if (!providerResponse.ok) continue;
-
-    const contentType = providerResponse.headers.get("content-type") || "";
-    if (!contentType.toLowerCase().includes("image/png")) continue;
-
-    const imageBytes = Buffer.from(await providerResponse.arrayBuffer());
-    if (!imageBytes.length || imageBytes.length > 8 * 1024 * 1024) continue;
-    if (!isUsableNasaGibsPng(imageBytes)) continue;
-
-    return {
-      response: new Response(imageBytes, {
-        status: 200,
-        headers: { "Content-Type": "image/png" },
-      }),
-      imageDate,
-    };
   }
-
   throw new Error("NASA_GIBS_NO_LOCAL_IMAGE");
 }
-
