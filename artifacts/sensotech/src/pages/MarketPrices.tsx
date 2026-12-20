@@ -689,7 +689,7 @@ export default function MarketPrices({
         </section>
 
         <section className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <div className="market-stat">
+          <div className="market-stat market-stat--records">
             <div className="flex items-center justify-between gap-3">
               <p className="market-panel-label">{copy.records}</p>
               <BarChart3 size={18} className="text-emerald-300" />
@@ -697,7 +697,7 @@ export default function MarketPrices({
             <p className="mt-3 text-3xl font-extrabold tracking-tight text-emerald-50 tabular-nums">{loading ? "—" : filteredRecords.length.toLocaleString("en-IN")}</p>
             <p className="mt-1 text-[10px] text-emerald-100/40">MSAMB</p>
           </div>
-          <div className="market-stat">
+          <div className="market-stat market-stat--markets">
             <div className="flex items-center justify-between gap-3">
               <p className="market-panel-label">{copy.markets}</p>
               <MapPin size={18} className="text-emerald-300" />
@@ -705,7 +705,7 @@ export default function MarketPrices({
             <p className="mt-3 text-3xl font-extrabold tracking-tight text-emerald-50 tabular-nums">{loading ? "—" : marketCount.toLocaleString("en-IN")}</p>
             <p className="mt-1 text-[10px] text-emerald-100/40">{copy.market}</p>
           </div>
-          <div className="market-stat">
+          <div className="market-stat market-stat--updated">
             <div className="flex items-center justify-between gap-3">
               <p className="market-panel-label">{copy.fetchedAt}</p>
               <Clock3 size={18} className="text-emerald-300" />
@@ -846,12 +846,13 @@ export default function MarketPrices({
             </a>
           </div>
           <p className="mt-5 border-t border-white/[0.07] pt-4 text-[10px] text-emerald-100/35">
-            Background photo: <a href="https://unsplash.com/photos/aerial-view-of-a-farm-field-with-rows-of-crops-u-epjX1aCd8" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 transition hover:text-emerald-100/70">Bernd Dittrich / Unsplash</a>
+            Commodity photo: <a href="https://unsplash.com/photos/a-bunch-of-bags-filled-with-different-types-of-food-KlEQHVJ6yYY" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 transition hover:text-emerald-100/70">Bernd Dittrich / Unsplash</a>
             <span className="mx-1.5">·</span>
             <a href="https://unsplash.com/license" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 transition hover:text-emerald-100/70">Unsplash License</a>
           </p>
         </section>
       </div>
-    </main>
+      </main>
+    </>
   );
 }
