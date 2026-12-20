@@ -21,6 +21,7 @@ const base = {
   hortsapContext: { available: false, crop: null, district: null, reportYear: 2025 },
   gsdaGroundwaterSource: { registered: true, ingested: false, liveTelemetryValidated: false },
   icarBhoomiSoilReference: { registered: true, dataIngested: false, recommendationReady: false },
+  mahavedhWeatherSource: { registered: true, dataIngested: false, stationLevelFeedVerified: false, recommendationReady: false },
 };
 
 test("includes VNMKV variety references in action-plan source metadata", () => {
@@ -132,4 +133,20 @@ test("includes ICAR-NBSS&LUP BHOOMI map provenance without claiming farm-specifi
   };
   const sources = buildFarmAiActionPlanSourceMetadata({ ...base, icarBhoomiSoilReference: bhoomi });
   assert.deepEqual(sources.icarBhoomiSoilReference, bhoomi);
+});
+
+
+test("includes MAHAvedh weather provenance without claiming live observations", () => {
+  const mahavedh = {
+    registered: true,
+    dataIngested: false,
+    stationLevelFeedVerified: false,
+    apiContractVerified: false,
+    farmSpecificWeatherAvailable: false,
+    recommendationReady: false,
+    stationCountDiscrepancy: { unresolved: true },
+    publicRainfallSummary: { available: true, correctionWindowDays: 3 },
+  };
+  const sources = buildFarmAiActionPlanSourceMetadata({ ...base, mahavedhWeatherSource: mahavedh });
+  assert.deepEqual(sources.mahavedhWeatherSource, mahavedh);
 });
