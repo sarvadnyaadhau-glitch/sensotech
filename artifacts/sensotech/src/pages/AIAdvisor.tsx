@@ -839,7 +839,7 @@ export default function AIAdvisor({
             <button
               type="submit"
               disabled={asking || !question.trim()}
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-green-600 text-white disabled:opacity-40"
+              className="sens-icon-button flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-green-600 text-white disabled:opacity-40"
               aria-label="Ask SENSOTECH AI"
             >
               <Send size={17} />
