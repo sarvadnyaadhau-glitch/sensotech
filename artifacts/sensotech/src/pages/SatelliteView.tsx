@@ -1416,6 +1416,7 @@ export default function SatelliteView({
                     type="button"
                     onClick={() => void handleRemoveBoundary()}
                     disabled={isDeletingBoundary || isLoadingBoundary}
+                    aria-busy={isDeletingBoundary || isLoadingBoundary}
                     className="sens-adaptive-touch-target flex items-center gap-1 rounded-lg px-2 py-2 text-xs text-red-200/70 hover:bg-red-400/10 disabled:opacity-40"
                   >
                     {isDeletingBoundary ? <RefreshCw size={14} className="animate-spin" /> : <Trash2 size={14} />}
@@ -1531,6 +1532,7 @@ export default function SatelliteView({
                       type="button"
                       onClick={() => void handleSaveBoundary()}
                       disabled={isSavingBoundary || isLoadingBoundary}
+                      aria-busy={isSavingBoundary || isLoadingBoundary}
                       className="rounded-lg px-3 py-2 text-xs font-bold text-[#041208] disabled:opacity-50"
                       style={{ background: "linear-gradient(135deg,#4ade80,#86efac)" }}
                     >
@@ -1719,6 +1721,7 @@ export default function SatelliteView({
                 type="button"
                 onClick={() => void (satelliteMode === "sentinel-2" ? handleGenerateImagery() : satelliteMode === "sentinel-1" ? handleGenerateSentinel1Imagery() : handleGenerateNasaGibsImagery())}
                 disabled={!imageryCanBeGenerated}
+                aria-busy={isLoadingImage}
                 className="sens-primary-button mt-4 flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-black transition disabled:cursor-not-allowed disabled:opacity-35"
                 style={{ background: "linear-gradient(135deg,#16a34a,#4ade80)", color: "#031207" }}
               >
@@ -2056,6 +2059,7 @@ export default function SatelliteView({
                 type="button"
                 onClick={() => void handleSatelliteAI(SATELLITE_AI_COPY[lang].reportPrompt, "report")}
                 disabled={!geometry || !boundarySaved || isAskingSatelliteAI || isCreatingSatelliteReport}
+                aria-busy={isCreatingSatelliteReport}
                 className="sens-primary-button flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold transition hover:bg-green-400/10 disabled:cursor-not-allowed disabled:opacity-40"
                 style={{ borderColor: "rgba(74,222,128,0.32)", background: "rgba(74,222,128,0.08)" }}
               >
@@ -2139,6 +2143,7 @@ export default function SatelliteView({
               <button
                 type="submit"
                 disabled={!satelliteAIQuestion.trim() || !geometry || !boundarySaved || isAskingSatelliteAI || isCreatingSatelliteReport}
+                aria-busy={isAskingSatelliteAI || isCreatingSatelliteReport}
                 className="sens-primary-button flex h-[54px] shrink-0 items-center gap-2 rounded-xl px-4 text-xs font-black transition disabled:cursor-not-allowed disabled:opacity-35"
                 style={{ background: "linear-gradient(135deg,#16a34a,#4ade80)", color: "#031207" }}
               >
