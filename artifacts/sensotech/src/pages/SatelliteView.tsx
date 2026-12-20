@@ -1470,7 +1470,7 @@ export default function SatelliteView({
               <button
                 type="button"
                 onClick={handleCoordinateApply}
-                className="mt-2 rounded-lg border px-3 py-2 text-xs font-semibold text-green-200 hover:bg-green-400/10"
+                className="sens-secondary-button sens-secondary-button--compact mt-2 rounded-lg px-3 py-2 text-xs font-semibold"
                 style={{ borderColor: "rgba(74,222,128,0.25)" }}
               >
                 Apply GPS coordinates
@@ -1719,7 +1719,7 @@ export default function SatelliteView({
                 type="button"
                 onClick={() => void (satelliteMode === "sentinel-2" ? handleGenerateImagery() : satelliteMode === "sentinel-1" ? handleGenerateSentinel1Imagery() : handleGenerateNasaGibsImagery())}
                 disabled={!imageryCanBeGenerated}
-                className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-black transition disabled:cursor-not-allowed disabled:opacity-35"
+                className="sens-primary-button mt-4 flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-black transition disabled:cursor-not-allowed disabled:opacity-35"
                 style={{ background: "linear-gradient(135deg,#16a34a,#4ade80)", color: "#031207" }}
               >
                 {isLoadingImage ? <RefreshCw size={16} className="animate-spin" /> : <Satellite size={16} />}
@@ -2056,7 +2056,7 @@ export default function SatelliteView({
                 type="button"
                 onClick={() => void handleSatelliteAI(SATELLITE_AI_COPY[lang].reportPrompt, "report")}
                 disabled={!geometry || !boundarySaved || isAskingSatelliteAI || isCreatingSatelliteReport}
-                className="flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold text-green-100 transition hover:bg-green-400/10 disabled:cursor-not-allowed disabled:opacity-40"
+                className="sens-primary-button flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold transition hover:bg-green-400/10 disabled:cursor-not-allowed disabled:opacity-40"
                 style={{ borderColor: "rgba(74,222,128,0.32)", background: "rgba(74,222,128,0.08)" }}
               >
                 {isCreatingSatelliteReport ? (
@@ -2104,7 +2104,7 @@ export default function SatelliteView({
                   type="button"
                   onClick={() => void handleSatelliteAI(prompt, "chat")}
                   disabled={!geometry || !boundarySaved || isAskingSatelliteAI || isCreatingSatelliteReport}
-                  className="rounded-full border px-3 py-2 text-left text-[11px] text-green-100/80 transition hover:bg-green-400/10 disabled:opacity-40"
+                  className="sens-secondary-button sens-secondary-button--pill rounded-full border px-3 py-2 text-left text-[11px] transition disabled:opacity-40"
                   style={{ borderColor: "rgba(74,222,128,0.18)", background: "rgba(74,222,128,0.04)" }}
                 >
                   {prompt}
@@ -2139,7 +2139,7 @@ export default function SatelliteView({
               <button
                 type="submit"
                 disabled={!satelliteAIQuestion.trim() || !geometry || !boundarySaved || isAskingSatelliteAI || isCreatingSatelliteReport}
-                className="flex h-[54px] shrink-0 items-center gap-2 rounded-xl px-4 text-xs font-black transition disabled:cursor-not-allowed disabled:opacity-35"
+                className="sens-primary-button flex h-[54px] shrink-0 items-center gap-2 rounded-xl px-4 text-xs font-black transition disabled:cursor-not-allowed disabled:opacity-35"
                 style={{ background: "linear-gradient(135deg,#16a34a,#4ade80)", color: "#031207" }}
               >
                 {isAskingSatelliteAI ? <RefreshCw size={15} className="animate-spin" /> : <Send size={15} />}
@@ -2164,7 +2164,7 @@ export default function SatelliteView({
                   <button
                     type="button"
                     onClick={handleDownloadSatelliteReport}
-                    className="flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold text-green-100 hover:bg-green-400/10"
+                    className="sens-secondary-button sens-secondary-button--compact flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold"
                     style={{ borderColor: "rgba(74,222,128,0.25)" }}
                   >
                     <Download size={13} />
