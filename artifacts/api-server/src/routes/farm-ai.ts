@@ -18,10 +18,12 @@ import { buildMahabeejContext } from "../lib/agronomy/mahabeej-seed-portfolio";
 import { buildHortsapHistoricalContext } from "../lib/agronomy/hortsap-historical-2025";
 import { buildGsdaGroundwaterReference } from "../lib/agronomy/gsda-groundwater-reference";
 import { buildIcarBhoomiSoilReference } from "../lib/agronomy/icar-nbsslup-bhoomi-soil-reference";
+import { buildMahavedhWeatherSourceReference } from "../lib/agronomy/mahavedh-weather-source";
 
 const router = Router();
 const gsdaGroundwaterSource = buildGsdaGroundwaterReference();
 const icarBhoomiSoilReference = buildIcarBhoomiSoilReference();
+const mahavedhWeatherSource = buildMahavedhWeatherSourceReference();
 
 router.get("/cropsap/filters", async (req, res) => {
   if (!getAuth(req).userId) {
@@ -835,6 +837,7 @@ router.post("/ask", async (req, res) => {
         hortsapContext: hortsapContext.source,
         gsdaGroundwaterSource,
         icarBhoomiSoilReference,
+        mahavedhWeatherSource,
       },
     });
   } catch (error: unknown) {
@@ -894,6 +897,7 @@ router.post("/action-plan", async (req, res) => {
         hortsapContext: result.hortsapContext,
         gsdaGroundwaterSource,
         icarBhoomiSoilReference,
+        mahavedhWeatherSource,
       }),
       generatedAt: new Date().toISOString(),
     });
@@ -941,6 +945,7 @@ router.post("/action-plan", async (req, res) => {
           hortsapContext: buildHortsapHistoricalContext({ crop: "", location: "" }).source,
           gsdaGroundwaterSource,
           icarBhoomiSoilReference,
+        mahavedhWeatherSource,
           fallback: true,
         }),
         generatedAt: new Date().toISOString(),
