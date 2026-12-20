@@ -1466,3 +1466,51 @@ html[data-sens-device="tablet"] .sens-app-bottom-nav {
     transform: none;
   }
 }
+
+
+
+/* SENSOTECH shared button interaction states */
+.sens-app-screen button {
+  -webkit-tap-highlight-color: transparent;
+  transition-property: color, background-color, border-color, box-shadow, filter, opacity, transform;
+  transition-duration: 160ms;
+  transition-timing-function: cubic-bezier(.2, .75, .25, 1);
+}
+
+.sens-app-screen button:focus-visible {
+  outline: 2px solid rgba(110, 231, 183, .92);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 4px rgba(16, 185, 129, .18);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .sens-app-screen button:not(:disabled):not([aria-disabled="true"]):hover {
+    filter: brightness(1.045);
+  }
+}
+
+.sens-app-screen button:not(:disabled):not([aria-disabled="true"]):active {
+  filter: brightness(.96);
+}
+
+.sens-app-screen button:disabled,
+.sens-app-screen button[aria-disabled="true"] {
+  opacity: .52 !important;
+  cursor: not-allowed !important;
+  pointer-events: auto;
+  filter: saturate(.72);
+  box-shadow: none;
+  transform: none;
+}
+
+.sens-app-screen button[aria-busy="true"] {
+  opacity: .78 !important;
+  cursor: progress !important;
+  filter: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sens-app-screen button {
+    transition-duration: .01ms !important;
+  }
+}
