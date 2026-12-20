@@ -120,7 +120,7 @@ export default function HomeScreen({ profile, onFarmClick, onNav, activeNav, lan
                 onClick={onOpenCamera}
                 aria-label="Open SENSOTECH Camera AI"
                 title="Camera AI"
-                className="relative flex h-10 w-10 items-center justify-center rounded-full border border-emerald-300/50 bg-emerald-400/15 text-emerald-200 shadow-[0_0_18px_rgba(52,211,153,0.16)] transition hover:bg-emerald-400/25 active:scale-95"
+                className="sens-icon-button relative flex h-10 w-10 items-center justify-center rounded-full border border-emerald-300/50 bg-emerald-400/15 text-emerald-200 shadow-[0_0_18px_rgba(52,211,153,0.16)] transition hover:bg-emerald-400/25 active:scale-95"
               >
                 <Camera size={20} />
                 <span className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-lime-300 ring-2 ring-[#061a0b]" />
@@ -239,7 +239,7 @@ export default function HomeScreen({ profile, onFarmClick, onNav, activeNav, lan
         <div className="fixed inset-0 z-50 flex items-center justify-center px-4">
           <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setShowProfile(false)} />
           <div className="relative w-full max-w-sm rounded-2xl p-6" style={{ background: "rgba(5, 20, 5, 0.95)", border: "1px solid rgba(74, 222, 128, 0.3)" }}>
-            <button onClick={() => setShowProfile(false)} className="absolute top-4 right-4 w-8 h-8 rounded-full flex items-center justify-center text-white/60 hover:text-white" style={{ background: "rgba(255,255,255,0.05)" }}>✕</button>
+            <button type="button" onClick={() => setShowProfile(false)} aria-label="Close profile" title="Close profile" className="sens-icon-button absolute top-4 right-4 w-8 h-8 rounded-full flex items-center justify-center text-white/60 hover:text-white" style={{ background: "rgba(255,255,255,0.05)" }}>✕</button>
             <div className="flex flex-col items-center mb-6">
               <div className="w-20 h-20 rounded-full flex items-center justify-center text-3xl font-black text-white mb-3" style={{ background: "linear-gradient(135deg, #16a34a, #4ade80)" }}>
                 {profile.name.charAt(0).toUpperCase()}
@@ -920,7 +920,7 @@ function TodayNewsBriefing({ lang, onBack }: { lang: Language; onBack: () => voi
             className="flex-1 resize-none rounded-xl px-3 py-3 text-sm text-white placeholder:text-white/35 outline-none focus:ring-2 focus:ring-green-500/60"
             style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(74, 222, 128, 0.18)" }}
           />
-          <button type="submit" disabled={asking || !question.trim()} aria-label={copy.send} className="w-11 h-11 rounded-xl flex items-center justify-center text-black disabled:opacity-40" style={{ background: "linear-gradient(135deg, #4ade80, #86efac)" }}>
+          <button type="submit" disabled={asking || !question.trim()} aria-label={copy.send} className="sens-icon-button w-11 h-11 rounded-xl flex items-center justify-center text-black disabled:opacity-40" style={{ background: "linear-gradient(135deg, #4ade80, #86efac)" }}>
             <Send size={17} />
           </button>
         </form>
