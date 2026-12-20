@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { ArrowLeft, Bot, Camera, ExternalLink, Leaf, RefreshCw, Send, Sparkles } from "lucide-react";
+import { ArrowLeft, Bot, Camera, ExternalLink, Home as HomeIcon, Leaf, MessageCircle, Newspaper, RefreshCw, Send, Sparkles } from "lucide-react";
 import { t, type Language } from "@/lib/translations";
 import { apiFetch } from "@/lib/api-url";
 import AppSidebar, { type SidebarDestination } from "@/components/AppSidebar";
@@ -210,28 +210,38 @@ export default function HomeScreen({ profile, onFarmClick, onNav, activeNav, lan
         </div>
 
         {/* Bottom Navigation */}
-        <div
-          className="sens-app-bottom-nav bottom-nav fixed bottom-0 left-0 right-0 flex items-center justify-around px-6 py-3"
-          style={{ background: "rgba(0, 10, 0, 0.88)", border: "1px solid rgba(74, 222, 128, 0.15)", borderBottom: "none" }}
+        <nav
+          aria-label="Home sections"
+          className="sens-app-bottom-nav sens-home-bottom-nav fixed bottom-0 left-0 right-0"
         >
-          <button onClick={() => onNav("chat")} className="flex flex-col items-center gap-1 py-2 px-4">
-            <span className="text-2xl" style={{ opacity: activeNav === "chat" ? 1 : 0.4, transform: activeNav === "chat" ? "scale(1.15)" : "scale(1)", transition: "all 0.2s" }}>💬</span>
-            <span className="text-xs font-medium" style={{ color: activeNav === "chat" ? "#4ade80" : "rgba(255,255,255,0.4)" }}>{t(lang, "community")}</span>
+          <button
+            type="button"
+            onClick={() => onNav("chat")}
+            aria-pressed={activeNav === "chat"}
+            className={\`sens-bottom-nav-item\${activeNav === "chat" ? " is-active" : ""}\`}
+          >
+            <span className="sens-bottom-nav-icon"><MessageCircle size={19} strokeWidth={1.9} aria-hidden="true" /></span>
+            <span className="sens-bottom-nav-label">{t(lang, "community")}</span>
           </button>
-          <button onClick={() => onNav("home")} className="flex flex-col items-center gap-1 py-2 px-4">
-            <div
-              className="w-12 h-12 rounded-full flex items-center justify-center"
-              style={{ background: activeNav === "home" ? "linear-gradient(135deg, #16a34a, #4ade80)" : "rgba(74, 222, 128, 0.1)", border: "2px solid rgba(74, 222, 128, 0.4)", transition: "all 0.2s" }}
-            >
-              <span className="text-xl">🏠</span>
-            </div>
-            <span className="text-xs font-medium" style={{ color: activeNav === "home" ? "#4ade80" : "rgba(255,255,255,0.4)" }}>{t(lang, "home")}</span>
+          <button
+            type="button"
+            onClick={() => onNav("home")}
+            aria-pressed={activeNav === "home"}
+            className={\`sens-bottom-nav-item\${activeNav === "home" ? " is-active" : ""}\`}
+          >
+            <span className="sens-bottom-nav-icon"><HomeIcon size={19} strokeWidth={1.9} aria-hidden="true" /></span>
+            <span className="sens-bottom-nav-label">{t(lang, "home")}</span>
           </button>
-          <button onClick={() => onNav("news")} className="flex flex-col items-center gap-1 py-2 px-4">
-            <span className="text-2xl" style={{ opacity: activeNav === "news" ? 1 : 0.4, transform: activeNav === "news" ? "scale(1.15)" : "scale(1)", transition: "all 0.2s" }}>📰</span>
-            <span className="text-xs font-medium" style={{ color: activeNav === "news" ? "#4ade80" : "rgba(255,255,255,0.4)" }}>{t(lang, "news")}</span>
+          <button
+            type="button"
+            onClick={() => onNav("news")}
+            aria-pressed={activeNav === "news"}
+            className={\`sens-bottom-nav-item\${activeNav === "news" ? " is-active" : ""}\`}
+          >
+            <span className="sens-bottom-nav-icon"><Newspaper size={19} strokeWidth={1.9} aria-hidden="true" /></span>
+            <span className="sens-bottom-nav-label">{t(lang, "news")}</span>
           </button>
-        </div>
+        </nav>
       </div>
 
       {/* Profile Popup */}
