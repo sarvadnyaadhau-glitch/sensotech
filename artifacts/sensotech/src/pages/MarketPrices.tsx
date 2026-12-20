@@ -507,6 +507,7 @@ export default function MarketPrices({
           transition: border-color .2s ease, box-shadow .2s ease, background .2s ease;
         }
         .market-input::placeholder { color: #668071; }
+        .market-input.pl-10 { padding-left: 40px; }
         .market-input:focus, .market-select:focus { border-color: rgba(52,211,153,.65); box-shadow: 0 0 0 3px rgba(16,185,129,.1); background: rgba(2,10,7,.68); }
         .market-select option { background: #102017; color: #e8f7ed; }
         .market-stat {
