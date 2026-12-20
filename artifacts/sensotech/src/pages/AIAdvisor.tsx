@@ -838,6 +838,7 @@ export default function AIAdvisor({
             <button
               type="submit"
               disabled={asking || !question.trim()}
+              aria-busy={asking}
               className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-green-600 text-white disabled:opacity-40"
               aria-label="Ask SENSOTECH AI"
             >
@@ -1233,7 +1234,7 @@ export default function AIAdvisor({
             </label>
           </div>
 
-          <button type="button" onClick={() => void createActionPlan()} disabled={planning} className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-green-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-50">
+          <button type="button" onClick={() => void createActionPlan()} disabled={planning} aria-busy={planning} className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-green-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-50">
             {planning ? (lang === "hi" ? "प्लान बन रहा है…" : lang === "mr" ? "आराखडा तयार होत आहे…" : "Creating action plan…") : (lang === "hi" ? "सुझाव अपडेट करें" : lang === "mr" ? "सूचना अपडेट करा" : "Refresh recommendations")}
           </button>
           {planError && <p role="alert" className="mt-3 rounded-xl border border-red-500/30 bg-red-950/30 p-3 text-sm text-red-200">{planError}</p>}
