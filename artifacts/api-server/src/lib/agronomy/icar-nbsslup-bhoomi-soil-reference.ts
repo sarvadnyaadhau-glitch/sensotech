@@ -19,8 +19,8 @@ export const ICAR_NBSSLUP_RSA_URL =
   "https://icar-nbsslup.org.in/remote-sensing-application-rsa/";
 
 export const BHOOMI_SOIL_RESOURCE_SCALES = [
-  { scale: "1:1M", catalogueCoverage: "India-scale soil resource database" },
-  { scale: "1:250K", catalogueCoverage: "State-scale soil resource database" },
+  { scale: "1:1M", catalogueCoverage: "Portal-listed scale; geographic coverage is not enumerated in the catalogue" },
+  { scale: "1:250K", catalogueCoverage: "Portal-listed scale; geographic coverage is not enumerated in the catalogue" },
   { scale: "1:50K", catalogueCoverage: "50 districts listed by the portal; state coverage is not enumerated in the catalogue" },
   { scale: "1:10K", catalogueCoverage: "146 blocks listed by the portal; state coverage is not enumerated in the catalogue" },
 ] as const;
