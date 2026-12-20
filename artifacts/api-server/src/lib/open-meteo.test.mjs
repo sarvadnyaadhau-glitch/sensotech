@@ -80,6 +80,29 @@ test("requests weather, reference ET0 and shallow soil estimates and normalizes 
   assert.equal(result.daily[1].et0Mm, 3.2);
 });
 
+
+test("records the upstream HTTP status and bounded response body for forecast failures", async (t) => {
+  delete process.env.OPEN_METEO_API_KEY;
+  globalThis.fetch = async () => ({
+    ok: false,
+    status: 400,
+    text: async () => JSON.stringify({
+      error: true,
+      reason: "Invalid daily parameter",
+    }),
+  });
+  t.after(() => {
+    globalThis.fetch = originalFetch;
+    if (originalApiKey === undefined) delete process.env.OPEN_METEO_API_KEY;
+    else process.env.OPEN_METEO_API_KEY = originalApiKey;
+  });
+
+  await assert.rejects(
+    () => fetchOpenMeteoForecast(20.7, 77.0, 5),
+    /OPEN_METEO_FORECAST_FAILED: HTTP 400;.*Invalid daily parameter/,
+  );
+});
+
 test("uses the commercial customer endpoints when an API key is configured", async (t) => {
   process.env.OPEN_METEO_API_KEY = "test-secret";
   const urls = [];
