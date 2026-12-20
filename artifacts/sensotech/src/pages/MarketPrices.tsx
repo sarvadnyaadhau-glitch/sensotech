@@ -441,241 +441,362 @@ export default function MarketPrices({
     : "—";
 
   return (
-    <main className="min-h-screen pb-12" style={{ background: "var(--surface-page)", color: "var(--text-1)" }}>
-      <div className="mx-auto flex min-h-screen w-full max-w-6xl flex-col px-4 pb-10 sm:px-6">
-        <header className="sticky top-0 z-20 -mx-4 flex items-center justify-between border-b px-4 py-3 backdrop-blur-xl sm:-mx-6 sm:px-6"
-          style={{ background: "color-mix(in srgb, var(--surface-page) 92%, transparent)", borderColor: "var(--hairline)" }}>
-          <div className="flex min-w-0 items-center gap-2.5">
+    <main className="market-prices-page min-h-screen pb-16">
+      <style>{`
+        .market-prices-page {
+          position: relative; isolation: isolate; min-height: 100dvh; overflow: hidden;
+          color: var(--text-1, #effcf3);
+          background:
+            radial-gradient(900px 520px at 82% -8%, rgba(16,185,129,.17), transparent 62%),
+            radial-gradient(680px 420px at -10% 30%, rgba(34,197,94,.09), transparent 62%),
+            linear-gradient(160deg, #07110d 0%, #091710 48%, #07100d 100%);
+        }
+        .market-prices-page::before {
+          content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: .2;
+          background-image: linear-gradient(rgba(148,163,184,.055) 1px, transparent 1px), linear-gradient(90deg, rgba(148,163,184,.055) 1px, transparent 1px);
+          background-size: 54px 54px; mask-image: linear-gradient(to bottom, black, transparent 72%);
+        }
+        .market-shell { position: relative; width: min(100%, 1480px); margin: 0 auto; padding: 0 clamp(16px, 3.2vw, 48px) 56px; }
+        .market-glass {
+          border: 1px solid rgba(148,163,184,.14);
+          background: linear-gradient(145deg, rgba(18,34,27,.88), rgba(9,20,15,.88));
+          box-shadow: 0 20px 70px rgba(0,0,0,.18), inset 0 1px 0 rgba(255,255,255,.045);
+          backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+        }
+        .market-topbar {
+          position: sticky; top: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between;
+          gap: 14px; margin: 0 calc(clamp(16px, 3.2vw, 48px) * -1); padding: 13px clamp(16px, 3.2vw, 48px);
+          border-bottom: 1px solid rgba(148,163,184,.12); background: rgba(6,16,11,.82);
+          backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
+        }
+        .market-brand-mark {
+          display: grid; width: 40px; height: 40px; flex: 0 0 auto; place-items: center; border-radius: 13px;
+          color: #a7f3d0; border: 1px solid rgba(52,211,153,.26);
+          background: linear-gradient(145deg, rgba(16,185,129,.2), rgba(16,185,129,.055));
+          box-shadow: 0 0 26px rgba(16,185,129,.12), inset 0 1px 0 rgba(255,255,255,.1);
+        }
+        .market-eyebrow { color: #6ee7b7; font-size: 10px; font-weight: 800; letter-spacing: .19em; text-transform: uppercase; }
+        .market-hero { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 28px; align-items: end; padding: clamp(28px,4.5vw,58px) 0 28px; }
+        .market-hero h1 { margin: 9px 0 0; font-size: clamp(34px,5vw,58px); line-height: 1.02; font-weight: 800; letter-spacing: -.055em; color: #f3fff7; }
+        .market-hero-copy { max-width: 640px; margin-top: 13px; color: #9eb4a6; font-size: 14px; line-height: 1.7; }
+        .market-latest { min-width: 205px; padding: 16px 18px; border-radius: 18px; text-align: right; }
+        .market-live-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #34d399; box-shadow: 0 0 0 4px rgba(52,211,153,.11), 0 0 14px rgba(52,211,153,.6); }
+        .market-panel-title { color: #e9f8ee; font-size: 13px; font-weight: 750; }
+        .market-panel-label { color: #7f9888; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; }
+        .market-context { padding: 18px; border-radius: 22px; position: relative; overflow: hidden; }
+        .market-context::after { content: ""; position: absolute; width: 240px; height: 240px; right: -110px; top: -150px; border-radius: 50%; background: rgba(16,185,129,.11); filter: blur(14px); pointer-events: none; }
+        .market-context-cell { min-width: 0; border: 1px solid rgba(148,163,184,.12); background: rgba(255,255,255,.025); border-radius: 16px; padding: 14px 15px; }
+        .market-context-value { display: flex; align-items: center; gap: 9px; min-width: 0; margin-top: 8px; color: #f0fff5; font-size: 15px; font-weight: 700; }
+        .market-subtle { color: #91a99a; }
+        .market-button {
+          display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px;
+          padding: 0 14px; border-radius: 12px; border: 1px solid rgba(110,231,183,.2);
+          color: #b9f6d7; font-size: 12px; font-weight: 750;
+          background: linear-gradient(135deg, rgba(16,185,129,.18), rgba(16,185,129,.07));
+          transition: transform .22s cubic-bezier(.2,.75,.25,1), box-shadow .22s ease, border-color .22s ease, background .22s ease;
+        }
+        .market-button:hover { transform: translateY(-2px); border-color: rgba(110,231,183,.48); box-shadow: 0 10px 28px rgba(16,185,129,.15), 0 0 22px rgba(16,185,129,.08); }
+        .market-button:active { transform: translateY(1px) scale(.98); }
+        .market-button:disabled { opacity: .48; cursor: not-allowed; transform: none; box-shadow: none; }
+        .market-input, .market-select {
+          width: 100%; min-width: 0; height: 46px; border-radius: 13px; border: 1px solid rgba(148,163,184,.17);
+          background: rgba(2,10,7,.44); color: #e8f7ed; padding: 0 13px; outline: none;
+          transition: border-color .2s ease, box-shadow .2s ease, background .2s ease;
+        }
+        .market-input::placeholder { color: #668071; }
+        .market-input:focus, .market-select:focus { border-color: rgba(52,211,153,.65); box-shadow: 0 0 0 3px rgba(16,185,129,.1); background: rgba(2,10,7,.68); }
+        .market-select option { background: #102017; color: #e8f7ed; }
+        .market-stat {
+          min-width: 0; position: relative; overflow: hidden; border-radius: 18px; padding: 18px;
+          border: 1px solid rgba(148,163,184,.13); background: linear-gradient(145deg, rgba(18,34,27,.82), rgba(9,20,15,.86));
+          box-shadow: inset 0 1px 0 rgba(255,255,255,.04); transition: transform .24s ease, border-color .24s ease, box-shadow .24s ease;
+        }
+        .market-stat::after, .market-price-card::after {
+          content: ""; position: absolute; inset: -1px; pointer-events: none; opacity: 0; transform: translateX(-110%);
+          background: linear-gradient(110deg, transparent 25%, rgba(167,243,208,.09) 48%, transparent 68%);
+          transition: transform .65s ease, opacity .2s ease;
+        }
+        .market-stat:hover, .market-price-card:hover { transform: translateY(-4px); border-color: rgba(52,211,153,.3); box-shadow: 0 18px 40px rgba(0,0,0,.22), 0 0 28px rgba(16,185,129,.07); }
+        .market-stat:hover::after, .market-price-card:hover::after { opacity: 1; transform: translateX(110%); }
+        .market-price-card {
+          position: relative; overflow: hidden; border: 1px solid rgba(148,163,184,.14); border-radius: 20px; padding: 18px;
+          background: linear-gradient(145deg, rgba(18,34,27,.88), rgba(8,19,14,.9));
+          box-shadow: 0 15px 42px rgba(0,0,0,.13), inset 0 1px 0 rgba(255,255,255,.045);
+          transition: transform .24s ease, border-color .24s ease, box-shadow .24s ease;
+        }
+        .market-price-main { border: 1px solid rgba(52,211,153,.16); border-radius: 15px; padding: 15px; background: linear-gradient(110deg, rgba(16,185,129,.13), rgba(16,185,129,.035)); }
+        .market-metric { border-left: 1px solid rgba(148,163,184,.13); padding-left: 12px; min-width: 0; }
+        .market-section-kicker { color: #6ee7b7; font-size: 10px; font-weight: 800; letter-spacing: .15em; text-transform: uppercase; }
+        .market-input-label { display: block; margin-bottom: 8px; color: #8da797; font-size: 11px; font-weight: 700; }
+        .market-alert { border-radius: 15px; padding: 13px 15px; border: 1px solid rgba(245,158,11,.22); background: rgba(245,158,11,.07); color: #fcd9a0; font-size: 12px; }
+        .market-footer-link { color: #8bf0bf; font-weight: 750; font-size: 12px; transition: color .2s ease; }
+        .market-footer-link:hover { color: #d1fae5; }
+        @media (max-width: 760px) {
+          .market-hero { grid-template-columns: 1fr; gap: 18px; align-items: start; }
+          .market-latest { width: 100%; text-align: left; }
+          .market-context { padding: 14px; }
+          .market-topbar { padding-top: 10px; padding-bottom: 10px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .market-button, .market-stat, .market-price-card, .market-stat::after, .market-price-card::after { transition: none !important; }
+        }
+      `}</style>
+
+      <div className="market-shell">
+        <header className="market-topbar">
+          <div className="flex min-w-0 items-center gap-3">
             <AppSidebar currentFarmName={currentFarmName} onNavigate={onMenuNavigate} drawerOnDesktop />
-            <button type="button" onClick={onBack} aria-label="Back to home" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition-colors hover:bg-white/5" style={{ borderColor: "var(--hairline)", color: "var(--text-2)" }}>
-              <ArrowLeft size={19} />
+            <button type="button" onClick={onBack} aria-label="Back to home" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border transition hover:-translate-x-0.5"
+              style={{ borderColor: "rgba(148,163,184,.16)", color: "#a7bdb0", background: "rgba(255,255,255,.025)" }}>
+              <ArrowLeft size={18} />
             </button>
+            <div className="market-brand-mark"><TrendingUp size={19} /></div>
             <div className="min-w-0">
-              <p className="truncate text-sm font-semibold">{copy.title}</p>
-              <p className="truncate text-[10px]" style={{ color: "var(--text-3)" }}>SENSOTECH · Economics & Market</p>
+              <p className="truncate text-sm font-extrabold tracking-[.12em] text-emerald-50">SENSOTECH</p>
+              <p className="truncate text-[10px] tracking-wide text-emerald-100/45">ECONOMICS & MARKET INTELLIGENCE</p>
             </div>
           </div>
-          <button type="button" onClick={() => void loadReport(true)} disabled={loading || refreshing}
-            className="flex h-10 shrink-0 items-center gap-2 rounded-xl border px-3 text-xs font-semibold transition-colors hover:bg-white/5 disabled:opacity-50"
-            style={{ borderColor: "var(--hairline)", color: "var(--text-2)" }}>
-            <RefreshCw size={15} className={refreshing ? "animate-spin" : ""} />
+          <button type="button" onClick={() => void loadReport(true)} disabled={loading || refreshing} className="market-button shrink-0">
+            <RefreshCw size={14} className={refreshing ? "animate-spin" : ""} />
             <span className="hidden sm:inline">{copy.refresh}</span>
           </button>
         </header>
 
-        <section className="pb-5 pt-6 sm:pt-8">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide"
-              style={{ borderColor: "rgba(74,222,128,0.28)", background: "rgba(74,222,128,0.08)", color: "#86efac" }}>
-              <span className="h-1.5 w-1.5 rounded-full bg-green-400" />
-              {copy.report}
-            </span>
-            <span className="text-[10px]" style={{ color: "var(--text-3)" }}>{copy.source}: MSAMB</span>
-          </div>
-          <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{copy.title}</h1>
-              <p className="mt-1 max-w-2xl text-sm" style={{ color: "var(--text-2)" }}>{copy.subtitle}</p>
+        <section className="market-hero">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="market-eyebrow">FIELD-TO-MARKET INTELLIGENCE</span>
+              <span className="inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[10px] font-bold text-emerald-200"
+                style={{ borderColor: "rgba(52,211,153,.24)", background: "rgba(16,185,129,.09)" }}>
+                <span className="market-live-dot" /> {copy.report}
+              </span>
             </div>
-            {snapshot && (
-              <div className="rounded-xl border px-3 py-2 text-right" style={{ borderColor: "var(--hairline)", background: "var(--surface-card)" }}>
-                <p className="text-[9px] uppercase tracking-wider" style={{ color: "var(--text-3)" }}>{copy.latestRecord}</p>
-                <p className="mt-0.5 text-sm font-semibold tabular-nums">{formatDate(snapshot.latestRecordDate, locale)}</p>
-              </div>
-            )}
+            <h1>{copy.title}</h1>
+            <p className="market-hero-copy">{copy.subtitle}</p>
           </div>
+          {snapshot && (
+            <div className="market-glass market-latest">
+              <p className="market-panel-label">{copy.latestRecord}</p>
+              <p className="mt-2 text-2xl font-extrabold tracking-tight text-emerald-50 tabular-nums">{formatDate(snapshot.latestRecordDate, locale)}</p>
+              <p className="mt-2 flex items-center justify-end gap-2 text-[10px] text-emerald-100/45">
+                <span className="market-live-dot" /> MSAMB · {snapshot.cacheStatus === "stale" ? copy.stale : snapshot.cacheStatus === "cached" ? copy.cached : "Report"}
+              </p>
+            </div>
+          )}
         </section>
 
-        {snapshot?.warning && (
-          <div role="status" className="mb-4 rounded-xl border px-3 py-2.5 text-xs"
-            style={{ borderColor: "rgba(245,158,11,0.35)", background: "rgba(245,158,11,0.08)", color: "#fcd34d" }}>
-            {snapshot.warning}
-          </div>
-        )}
-        {snapshot?.cacheStatus === "stale" && !snapshot.warning && (
-          <div role="status" className="mb-4 rounded-xl border px-3 py-2.5 text-xs"
-            style={{ borderColor: "rgba(245,158,11,0.35)", background: "rgba(245,158,11,0.08)", color: "#fcd34d" }}>
-            {copy.stale}
-          </div>
-        )}
+        {snapshot?.warning && <div role="status" className="market-alert mb-4">{snapshot.warning}</div>}
+        {snapshot?.cacheStatus === "stale" && !snapshot.warning && <div role="status" className="market-alert mb-4">{copy.stale}</div>}
         {error && (
-          <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4"
-            style={{ borderColor: "rgba(248,113,113,0.28)", background: "rgba(127,29,29,0.12)" }}>
+          <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4"
+            style={{ borderColor: "rgba(248,113,113,.24)", background: "rgba(127,29,29,.14)" }}>
             <div>
-              <p className="text-sm font-semibold text-red-200">{copy.errorTitle}</p>
-              <p className="mt-1 text-xs text-red-100/75">{error}</p>
+              <p className="text-sm font-bold text-red-200">{copy.errorTitle}</p>
+              <p className="mt-1 text-xs text-red-100/70">{error}</p>
             </div>
-            <button type="button" onClick={() => void loadReport(true)} className="rounded-lg border border-red-200/20 px-3 py-2 text-xs font-semibold text-red-100 hover:bg-red-200/10">{copy.retry}</button>
+            <button type="button" onClick={() => void loadReport(true)} className="market-button">{copy.retry}</button>
           </div>
         )}
 
-        <section className="mt-2 rounded-2xl border p-4 sm:p-5" style={{ borderColor: "var(--hairline)", background: "var(--surface-card)" }}>
-          <div className="mb-3 flex items-center gap-2">
-            <MapPin size={16} style={{ color: "#86efac" }} />
-            <h2 className="text-sm font-semibold">{copy.farmerContext}</h2>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="rounded-xl border p-3" style={{ borderColor: "var(--hairline)" }}>
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-xs" style={{ color: "var(--text-3)" }}>{copy.locationLabel}</p>
-                {!editingLocation && <button type="button" onClick={() => { setLocationDraft(marketLocation); setEditingLocation(true); setContextSaveError(""); }} className="text-xs font-semibold text-emerald-300">{copy.change}</button>}
+        <section className="market-glass market-context mb-6">
+          <div className="relative z-[1]">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="market-section-kicker">PERSONALIZED FOR YOUR FARM</p>
+                <h2 className="mt-1 text-base font-bold text-emerald-50">{copy.farmerContext}</h2>
               </div>
-              {editingLocation ? (
-                <div className="mt-2">
-                  <input value={locationDraft} onChange={(event) => setLocationDraft(event.target.value)} placeholder={copy.locationPlaceholder} maxLength={180} className="h-10 w-full rounded-lg border bg-transparent px-3 text-sm outline-none focus:border-emerald-400/60" style={{ borderColor: "var(--hairline)", color: "var(--text-1)" }} />
-                  <div className="mt-2 flex gap-2">
-                    <button type="button" onClick={() => void saveLocation()} disabled={savingContext || !locationDraft.trim()} className="rounded-lg bg-emerald-400/15 px-3 py-1.5 text-xs font-semibold text-emerald-200 disabled:opacity-50">{copy.save}</button>
-                    <button type="button" onClick={() => { setEditingLocation(false); setLocationDraft(marketLocation); }} className="rounded-lg px-3 py-1.5 text-xs" style={{ color: "var(--text-3)" }}>{copy.cancel}</button>
-                  </div>
-                </div>
-              ) : <p className="mt-1 text-sm font-semibold">{marketLocation || copy.notSet}</p>}
+              <span className="rounded-full border px-3 py-1.5 text-[10px] font-semibold text-emerald-100/70"
+                style={{ borderColor: "rgba(148,163,184,.14)", background: "rgba(255,255,255,.025)" }}>
+                {currentFarmName}
+              </span>
             </div>
-            <div className="rounded-xl border p-3" style={{ borderColor: "var(--hairline)" }}>
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-xs" style={{ color: "var(--text-3)" }}>{copy.cropLabel}</p>
-                {!editingCrop && <button type="button" onClick={() => { setCropDraft(crop); setEditingCrop(true); setContextSaveError(""); }} className="text-xs font-semibold text-emerald-300">{copy.change}</button>}
-              </div>
-              {editingCrop ? (
-                <div className="mt-2">
-                  <input value={cropDraft} onChange={(event) => setCropDraft(event.target.value)} placeholder={copy.cropPlaceholder} maxLength={80} className="h-10 w-full rounded-lg border bg-transparent px-3 text-sm outline-none focus:border-emerald-400/60" style={{ borderColor: "var(--hairline)", color: "var(--text-1)" }} />
-                  <div className="mt-2 flex gap-2">
-                    <button type="button" onClick={() => void saveCrop()} disabled={savingContext} className="rounded-lg bg-emerald-400/15 px-3 py-1.5 text-xs font-semibold text-emerald-200 disabled:opacity-50">{copy.save}</button>
-                    <button type="button" onClick={() => { setEditingCrop(false); setCropDraft(crop); }} className="rounded-lg px-3 py-1.5 text-xs" style={{ color: "var(--text-3)" }}>{copy.cancel}</button>
-                  </div>
-                </div>
-              ) : <p className="mt-1 text-sm font-semibold">{crop || copy.notSet}</p>}
-            </div>
-          </div>
-          {contextSaveError && <p role="alert" className="mt-3 text-xs text-red-300">{contextSaveError}</p>}
-          <p className="mt-3 text-[11px] leading-5" style={{ color: "var(--text-3)" }}>
-            {hasLocationMatch ? copy.locationMatchedHint : copy.locationFallbackHint}
-          </p>
-        </section>
 
-        <section className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <div className="rounded-2xl border p-4" style={{ borderColor: "var(--hairline)", background: "var(--surface-card)" }}>
-            <div className="flex items-center justify-between">
-              <p className="text-xs" style={{ color: "var(--text-3)" }}>{copy.records}</p>
-              <BarChart3 size={17} style={{ color: "#86efac" }} />
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="market-context-cell">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="market-panel-label">{copy.locationLabel}</p>
+                  {!editingLocation && (
+                    <button type="button" onClick={() => { setLocationDraft(marketLocation); setEditingLocation(true); setContextSaveError(""); }}
+                      className="text-[11px] font-bold text-emerald-300 transition hover:text-emerald-100">{copy.change}</button>
+                  )}
+                </div>
+                {editingLocation ? (
+                  <div className="mt-3">
+                    <input value={locationDraft} onChange={(event) => setLocationDraft(event.target.value)} placeholder={copy.locationPlaceholder}
+                      maxLength={180} className="market-input" />
+                    <div className="mt-3 flex gap-2">
+                      <button type="button" onClick={() => void saveLocation()} disabled={savingContext || !locationDraft.trim()} className="market-button">{copy.save}</button>
+                      <button type="button" onClick={() => { setEditingLocation(false); setLocationDraft(marketLocation); }} className="rounded-xl px-3 text-xs font-semibold text-slate-400 transition hover:text-white">{copy.cancel}</button>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="market-context-value"><MapPin size={16} className="shrink-0 text-emerald-300" /><span className="truncate">{marketLocation || copy.notSet}</span></p>
+                )}
+              </div>
+
+              <div className="market-context-cell">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="market-panel-label">{copy.cropLabel}</p>
+                  {!editingCrop && (
+                    <button type="button" onClick={() => { setCropDraft(crop); setEditingCrop(true); setContextSaveError(""); }}
+                      className="text-[11px] font-bold text-emerald-300 transition hover:text-emerald-100">{copy.change}</button>
+                  )}
+                </div>
+                {editingCrop ? (
+                  <div className="mt-3">
+                    <input value={cropDraft} onChange={(event) => setCropDraft(event.target.value)} placeholder={copy.cropPlaceholder}
+                      maxLength={80} className="market-input" />
+                    <div className="mt-3 flex gap-2">
+                      <button type="button" onClick={() => void saveCrop()} disabled={savingContext} className="market-button">{copy.save}</button>
+                      <button type="button" onClick={() => { setEditingCrop(false); setCropDraft(crop); }} className="rounded-xl px-3 text-xs font-semibold text-slate-400 transition hover:text-white">{copy.cancel}</button>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="market-context-value"><BarChart3 size={16} className="shrink-0 text-emerald-300" /><span className="truncate">{crop || copy.notSet}</span></p>
+                )}
+              </div>
             </div>
-            <p className="mt-2 text-2xl font-bold tabular-nums">{loading ? "—" : filteredRecords.length.toLocaleString("en-IN")}</p>
-          </div>
-          <div className="rounded-2xl border p-4" style={{ borderColor: "var(--hairline)", background: "var(--surface-card)" }}>
-            <div className="flex items-center justify-between">
-              <p className="text-xs" style={{ color: "var(--text-3)" }}>{copy.markets}</p>
-              <MapPin size={17} style={{ color: "#86efac" }} />
-            </div>
-            <p className="mt-2 text-2xl font-bold tabular-nums">{loading ? "—" : marketCount.toLocaleString("en-IN")}</p>
-          </div>
-          <div className="rounded-2xl border p-4" style={{ borderColor: "var(--hairline)", background: "var(--surface-card)" }}>
-            <div className="flex items-center justify-between">
-              <p className="text-xs" style={{ color: "var(--text-3)" }}>{copy.fetchedAt}</p>
-              <Clock3 size={17} style={{ color: "#86efac" }} />
-            </div>
-            <p className="mt-2 text-base font-semibold tabular-nums">{loading ? "—" : retrievedAt}</p>
-            <p className="mt-1 text-[10px]" style={{ color: "var(--text-3)" }}>
-              {snapshot?.cacheStatus === "stale" ? copy.stale : snapshot?.cacheStatus === "cached" ? copy.cached : "MSAMB"}
+            {contextSaveError && <p role="alert" className="mt-3 text-xs text-red-300">{contextSaveError}</p>}
+            <p className="mt-3 text-[10px] leading-5 text-emerald-100/40">
+              {hasLocationMatch ? copy.locationMatchedHint : copy.locationFallbackHint}
             </p>
           </div>
         </section>
 
-        <section className="mt-5 rounded-2xl border p-4 sm:p-5" style={{ borderColor: "var(--hairline)", background: "var(--surface-card)" }}>
-          <div className="mb-3 flex items-center gap-2">
-            <Filter size={16} style={{ color: "#86efac" }} />
-            <h2 className="text-sm font-semibold">{copy.search}</h2>
+        <section className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="market-stat">
+            <div className="flex items-center justify-between gap-3">
+              <p className="market-panel-label">{copy.records}</p>
+              <BarChart3 size={18} className="text-emerald-300" />
+            </div>
+            <p className="mt-3 text-3xl font-extrabold tracking-tight text-emerald-50 tabular-nums">{loading ? "—" : filteredRecords.length.toLocaleString("en-IN")}</p>
+            <p className="mt-1 text-[10px] text-emerald-100/40">MSAMB observations</p>
           </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(180px,0.7fr)_minmax(180px,0.7fr)]">
-            <label className="relative block">
-              <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: "var(--text-3)" }} />
-              <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={copy.searchPlaceholder}
-                className="h-11 w-full rounded-xl border bg-transparent pl-9 pr-3 text-sm outline-none transition-colors focus:border-emerald-400/60"
-                style={{ borderColor: "var(--hairline)", color: "var(--text-1)" }} />
-            </label>
-            <select value={marketFilter} onChange={(event) => setMarketFilter(event.target.value)}
-              aria-label={copy.market}
-              className="h-11 rounded-xl border bg-transparent px-3 text-sm outline-none focus:border-emerald-400/60"
-              style={{ borderColor: "var(--hairline)", color: "var(--text-1)" }}>
-              <option value="all">{copy.allMarkets}</option>
-              {marketOptions.map((market) => <option key={market} value={market}>{market}</option>)}
-            </select>
-            <select value={sortOrder} onChange={(event) => setSortOrder(event.target.value as "source" | "high" | "low")}
-              aria-label={copy.sort}
-              className="h-11 rounded-xl border bg-transparent px-3 text-sm outline-none focus:border-emerald-400/60"
-              style={{ borderColor: "var(--hairline)", color: "var(--text-1)" }}>
-              <option value="source">{copy.sourceOrder}</option>
-              <option value="high">{copy.highToLow}</option>
-              <option value="low">{copy.lowToHigh}</option>
-            </select>
+          <div className="market-stat">
+            <div className="flex items-center justify-between gap-3">
+              <p className="market-panel-label">{copy.markets}</p>
+              <MapPin size={18} className="text-emerald-300" />
+            </div>
+            <p className="mt-3 text-3xl font-extrabold tracking-tight text-emerald-50 tabular-nums">{loading ? "—" : marketCount.toLocaleString("en-IN")}</p>
+            <p className="mt-1 text-[10px] text-emerald-100/40">Within current filters</p>
+          </div>
+          <div className="market-stat">
+            <div className="flex items-center justify-between gap-3">
+              <p className="market-panel-label">{copy.fetchedAt}</p>
+              <Clock3 size={18} className="text-emerald-300" />
+            </div>
+            <p className="mt-3 text-xl font-extrabold tracking-tight text-emerald-50 tabular-nums">{loading ? "—" : retrievedAt}</p>
+            <p className="mt-1 text-[10px] text-emerald-100/40">{snapshot?.cacheStatus === "stale" ? copy.stale : snapshot?.cacheStatus === "cached" ? copy.cached : "MSAMB · India time"}</p>
           </div>
         </section>
 
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-base font-semibold">{copy.report}</h2>
+        <section className="market-glass rounded-[22px] p-4 sm:p-5">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="market-section-kicker">FIND YOUR BEST MARKET</p>
+              <h2 className="mt-1 text-base font-bold text-emerald-50">{copy.search}</h2>
+            </div>
+            <span className="rounded-full border px-3 py-1.5 text-[10px] font-semibold text-emerald-100/55"
+              style={{ borderColor: "rgba(148,163,184,.13)", background: "rgba(255,255,255,.025)" }}>
+              {crop ? `Crop · ${crop}` : copy.allCommodities}
+            </span>
+          </div>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1.25fr)_minmax(180px,.8fr)_minmax(180px,.8fr)]">
+            <label>
+              <span className="market-input-label">{copy.search}</span>
+              <span className="relative block">
+                <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-emerald-100/35" />
+                <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={copy.searchPlaceholder}
+                  className="market-input pl-10" />
+              </span>
+            </label>
+            <label>
+              <span className="market-input-label">{copy.market}</span>
+              <select value={marketFilter} onChange={(event) => setMarketFilter(event.target.value)} aria-label={copy.market} className="market-select">
+                <option value="all">{copy.allMarkets}</option>
+                {marketOptions.map((market) => <option key={market} value={market}>{market}</option>)}
+              </select>
+            </label>
+            <label>
+              <span className="market-input-label">{copy.sort}</span>
+              <select value={sortOrder} onChange={(event) => setSortOrder(event.target.value as "source" | "high" | "low")} aria-label={copy.sort} className="market-select">
+                <option value="source">{copy.sourceOrder}</option>
+                <option value="high">{copy.highToLow}</option>
+                <option value="low">{copy.lowToHigh}</option>
+              </select>
+            </label>
+          </div>
+        </section>
+
+        <div className="mt-8 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="market-section-kicker">OFFICIAL MARKET FEED</p>
+            <h2 className="mt-1 text-xl font-extrabold tracking-tight text-emerald-50">{copy.report}</h2>
+          </div>
           {snapshot && (
-            <p className="text-[10px] tabular-nums" style={{ color: "var(--text-3)" }}>
+            <p className="text-[10px] text-emerald-100/45 tabular-nums">
               {copy.reportFrom}: {formatDate(snapshot.reportDateFrom, locale)} {copy.to} {formatDate(snapshot.reportDateTo, locale)}
             </p>
           )}
         </div>
 
         {loading && (
-          <div className="mt-3 rounded-2xl border p-8 text-center" style={{ borderColor: "var(--hairline)", background: "var(--surface-card)" }}>
-            <RefreshCw size={20} className="mx-auto animate-spin" style={{ color: "#86efac" }} />
-            <p className="mt-3 text-sm" style={{ color: "var(--text-2)" }}>{copy.loading}</p>
+          <div className="market-glass mt-4 rounded-[22px] p-10 text-center">
+            <RefreshCw size={22} className="mx-auto animate-spin text-emerald-300" />
+            <p className="mt-3 text-sm text-emerald-50/70">{copy.loading}</p>
           </div>
         )}
-
         {!loading && !error && filteredRecords.length === 0 && (
-          <div className="mt-3 rounded-2xl border p-8 text-center" style={{ borderColor: "var(--hairline)", background: "var(--surface-card)" }}>
-            <Search size={22} className="mx-auto" style={{ color: "var(--text-3)" }} />
-            <p className="mt-3 text-sm" style={{ color: "var(--text-2)" }}>{snapshot?.recordCount ? copy.noResults : copy.noData}</p>
+          <div className="market-glass mt-4 rounded-[22px] p-10 text-center">
+            <Search size={24} className="mx-auto text-emerald-100/35" />
+            <p className="mt-3 text-sm text-emerald-50/65">{snapshot?.recordCount ? copy.noResults : copy.noData}</p>
           </div>
         )}
-
         {!loading && filteredRecords.length > 0 && (
-          <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
+          <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-3">
             {filteredRecords.map((record, index) => (
-              <article key={`${record.reportDate}-${record.commodity}-${record.market}-${record.variety ?? "na"}-${index}`}
-                className="rounded-2xl border p-4 transition-colors hover:border-emerald-400/30 sm:p-5"
-                style={{ borderColor: "var(--hairline)", background: "var(--surface-card)" }}>
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <h3 className="truncate text-base font-semibold">{record.commodity}</h3>
-                    <p className="mt-1 flex items-center gap-1.5 text-xs" style={{ color: "var(--text-2)" }}>
-                      <MapPin size={12} />
-                      <span className="truncate">{record.market}</span>
-                      <span className="text-white/25">·</span>
-                      <span className="truncate">{record.variety ?? copy.gradeNotListed}</span>
-                    </p>
+              <article key={`${record.reportDate}-${record.commodity}-${record.market}-${record.variety ?? "na"}-${index}`} className="market-price-card">
+                <div className="relative z-[1]">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="market-section-kicker">{record.variety ?? copy.gradeNotListed}</p>
+                      <h3 className="mt-1 truncate text-lg font-extrabold tracking-tight text-emerald-50">{record.commodity}</h3>
+                      <p className="mt-2 flex items-center gap-1.5 text-xs text-emerald-100/55">
+                        <MapPin size={13} className="shrink-0 text-emerald-300" />
+                        <span className="truncate">{record.market}</span>
+                      </p>
+                    </div>
+                    <span className="shrink-0 rounded-lg border px-2.5 py-1.5 text-[10px] font-semibold text-emerald-100/55 tabular-nums"
+                      style={{ borderColor: "rgba(148,163,184,.14)", background: "rgba(255,255,255,.025)" }}>
+                      {formatDate(record.reportDate, locale)}
+                    </span>
                   </div>
-                  <span className="shrink-0 rounded-lg border px-2 py-1 text-[10px] tabular-nums"
-                    style={{ borderColor: "var(--hairline)", color: "var(--text-3)" }}>
-                    {formatDate(record.reportDate, locale)}
-                  </span>
-                </div>
 
-                <div className="mt-4 flex flex-wrap items-end justify-between gap-2 rounded-xl px-3 py-3"
-                  style={{ background: "rgba(74,222,128,0.07)", border: "1px solid rgba(74,222,128,0.14)" }}>
-                  <div>
-                    <p className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: "#86efac" }}>{copy.average}</p>
-                    <p className="mt-1 text-2xl font-bold tracking-tight tabular-nums">{formatPrice(record.averagePrice)}</p>
+                  <div className="market-price-main mt-5 flex flex-wrap items-end justify-between gap-3">
+                    <div>
+                      <p className="market-section-kicker">{copy.average}</p>
+                      <p className="mt-1 text-3xl font-extrabold tracking-[-.04em] text-emerald-50 tabular-nums">{formatPrice(record.averagePrice)}</p>
+                    </div>
+                    <span className="rounded-lg border px-2.5 py-1.5 text-[10px] font-bold text-emerald-200/80"
+                      style={{ borderColor: "rgba(52,211,153,.16)", background: "rgba(16,185,129,.06)" }}>
+                      / {record.unit || copy.unitNotReported}
+                    </span>
                   </div>
-                  <p className="text-xs" style={{ color: "var(--text-2)" }}>/ {record.unit || copy.unitNotReported}</p>
-                </div>
 
-                <div className="mt-3 grid grid-cols-3 gap-2">
-                  <div>
-                    <p className="text-[10px]" style={{ color: "var(--text-3)" }}>{copy.minimum}</p>
-                    <p className="mt-1 text-sm font-semibold tabular-nums">{formatPrice(record.minimumPrice)}</p>
-                  </div>
-                  <div>
-                    <p className="text-[10px]" style={{ color: "var(--text-3)" }}>{copy.maximum}</p>
-                    <p className="mt-1 text-sm font-semibold tabular-nums">{formatPrice(record.maximumPrice)}</p>
-                  </div>
-                  <div>
-                    <p className="text-[10px]" style={{ color: "var(--text-3)" }}>{copy.arrivals}</p>
-                    <p className="mt-1 text-sm font-semibold tabular-nums">{formatInteger(record.arrivals)}</p>
-                    <p className="text-[9px]" style={{ color: "var(--text-3)" }}> {record.unit}</p>
+                  <div className="mt-5 grid grid-cols-3 gap-2">
+                    <div className="market-metric">
+                      <p className="text-[10px] text-emerald-100/45">{copy.minimum}</p>
+                      <p className="mt-1 text-sm font-bold text-emerald-50 tabular-nums">{formatPrice(record.minimumPrice)}</p>
+                    </div>
+                    <div className="market-metric">
+                      <p className="text-[10px] text-emerald-100/45">{copy.maximum}</p>
+                      <p className="mt-1 text-sm font-bold text-emerald-50 tabular-nums">{formatPrice(record.maximumPrice)}</p>
+                    </div>
+                    <div className="market-metric">
+                      <p className="text-[10px] text-emerald-100/45">{copy.arrivals}</p>
+                      <p className="mt-1 text-sm font-bold text-emerald-50 tabular-nums">{formatInteger(record.arrivals)}</p>
+                      <p className="mt-0.5 text-[9px] text-emerald-100/35">{record.unit}</p>
+                    </div>
                   </div>
                 </div>
               </article>
@@ -683,19 +804,19 @@ export default function MarketPrices({
           </div>
         )}
 
-        <section className="mt-6 rounded-2xl border p-4 sm:p-5" style={{ borderColor: "var(--hairline)", background: "var(--surface-card)" }}>
+        <section className="market-glass mt-8 rounded-[22px] p-5 sm:p-6">
           <div className="flex items-center gap-2">
-            <TrendingUp size={17} style={{ color: "#86efac" }} />
-            <h2 className="text-sm font-semibold">Price source & notes</h2>
+            <TrendingUp size={18} className="text-emerald-300" />
+            <h2 className="text-sm font-bold text-emerald-50">Price source & notes</h2>
           </div>
-          <p className="mt-2 text-xs leading-5" style={{ color: "var(--text-2)" }}>{copy.sourceNote}</p>
-          <p className="mt-2 text-xs leading-5" style={{ color: "var(--text-2)" }}>{copy.averageNote}</p>
-          <p className="mt-2 text-xs leading-5" style={{ color: "var(--text-2)" }}>{copy.saleNote}</p>
-          <div className="mt-4 flex flex-wrap gap-3 text-xs font-semibold">
-            <a href="https://www.msamb.com/Sakal.aspx" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-emerald-300 underline underline-offset-4">
+          <p className="mt-3 text-xs leading-6 text-emerald-100/60">{copy.sourceNote}</p>
+          <p className="mt-2 text-xs leading-6 text-emerald-100/60">{copy.averageNote}</p>
+          <p className="mt-2 text-xs leading-6 text-emerald-100/60">{copy.saleNote}</p>
+          <div className="mt-4 flex flex-wrap gap-x-5 gap-y-3">
+            <a href="https://www.msamb.com/Sakal.aspx" target="_blank" rel="noopener noreferrer" className="market-footer-link inline-flex items-center gap-2">
               {copy.msambLink} <ExternalLink size={12} />
             </a>
-            <a href="https://agmarknet.gov.in/" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-emerald-300 underline underline-offset-4">
+            <a href="https://agmarknet.gov.in/" target="_blank" rel="noopener noreferrer" className="market-footer-link inline-flex items-center gap-2">
               {copy.agmarknetLink} <ExternalLink size={12} />
             </a>
           </div>
