@@ -424,7 +424,7 @@ export default function AIAdvisor({
   } | null>(null);
   const [planning, setPlanning] = useState(false);
   const [planError, setPlanError] = useState("");
-  const [planSources, setPlanSources] = useState<{ sensorFresh: boolean; weatherAvailable: boolean; satelliteAvailable: boolean; pdkvAdvisories?: PdkvAdvisorySource[]; pdkv2026Recommendations?: PdkvAgresco2026Source[]; mpkv2026Recommendations?: Mpkv2026Source[]; vnmkv2026VarietyReferences?: Vnmkv2026Source[]; dbskkvAgronomy2023Recommendations?: Dbskkv2023Source[]; pocraSoilContext?: PocraSoilSource; cropsapContext?: CropsapSource; ipmContext?: IpmSource; gkmsContext?: GkmsSource; akolaDsaContext?: AkolaDsaSource; mahabeejContext?: MahabeejSource; hortsapContext?: HortsapSource } | null>(null);
+  const [planSources, setPlanSources] = useState<{ sensorFresh: boolean; weatherAvailable: boolean; weatherSource?: { provider: string; fetchedAt: string; location: string } | null; satelliteAvailable: boolean; pdkvAdvisories?: PdkvAdvisorySource[]; pdkv2026Recommendations?: PdkvAgresco2026Source[]; mpkv2026Recommendations?: Mpkv2026Source[]; vnmkv2026VarietyReferences?: Vnmkv2026Source[]; dbskkvAgronomy2023Recommendations?: Dbskkv2023Source[]; pocraSoilContext?: PocraSoilSource; cropsapContext?: CropsapSource; ipmContext?: IpmSource; gkmsContext?: GkmsSource; akolaDsaContext?: AkolaDsaSource; mahabeejContext?: MahabeejSource; hortsapContext?: HortsapSource } | null>(null);
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState("");
   const [answerPocraSource, setAnswerPocraSource] = useState<PocraSoilSource | null>(null);
@@ -1242,7 +1242,8 @@ export default function AIAdvisor({
               <p className="text-sm font-semibold leading-6 text-green-100">{actionPlan.summary}</p>
               {planSources && <div className="flex flex-wrap gap-2 text-[10px] text-white/55">
                 <span className="rounded-full border border-white/10 px-2.5 py-1">Sensor: {planSources.sensorFresh ? "recent" : "not verified"}</span>
-                <span className="rounded-full border border-white/10 px-2.5 py-1">Weather: {planSources.weatherAvailable ? "available" : "unavailable"}</span>
+                <span className="rounded-full border border-white/10 px-2.5 py-1">Weather: {planSources.weatherAvailable ? (planSources.weatherSource?.provider ?? "available") : "unavailable"}</span>
+                {planSources.weatherSource && <span className="rounded-full border border-white/10 px-2.5 py-1">Forecast updated: {new Date(planSources.weatherSource.fetchedAt).toLocaleString(lang === "mr" ? "mr-IN" : lang === "hi" ? "hi-IN" : "en-IN")}</span>}
                 <span className="rounded-full border border-white/10 px-2.5 py-1">Satellite: {planSources.satelliteAvailable ? "saved analysis used" : "not available"}</span>
               </div>}
               {planSources?.cropsapContext?.available && (
