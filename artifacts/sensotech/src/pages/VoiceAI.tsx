@@ -2222,6 +2222,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
             <button
               onClick={startListening}
               disabled={phase === "processing" || isSending}
+              aria-busy={phase === "processing" || isSending}
               className="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0"
               style={{
                 background: "rgba(74,222,128,0.1)",
@@ -2251,6 +2252,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
             <button
               onClick={handleTextSend}
               disabled={!textInput.trim() || isbusy}
+              aria-busy={isbusy}
               className="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 transition-all duration-200"
               style={{
                 background:
