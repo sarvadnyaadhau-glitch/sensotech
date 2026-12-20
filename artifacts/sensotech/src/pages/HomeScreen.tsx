@@ -471,6 +471,7 @@ function FarmingNews({ lang }: { lang: Language }) {
           type="button"
           onClick={() => void loadNews(true)}
           disabled={loading}
+          aria-busy={loading}
           className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-green-200 disabled:opacity-50"
           style={{
             background: "rgba(74, 222, 128, 0.1)",
@@ -828,6 +829,7 @@ function TodayNewsBriefing({ lang, onBack }: { lang: Language; onBack: () => voi
           type="button"
           onClick={() => void loadBriefing(true)}
           disabled={loading}
+          aria-busy={loading}
           className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-green-200 disabled:opacity-50"
           style={{ background: "rgba(74, 222, 128, 0.1)", border: "1px solid rgba(74, 222, 128, 0.25)" }}
         >
@@ -920,7 +922,7 @@ function TodayNewsBriefing({ lang, onBack }: { lang: Language; onBack: () => voi
             className="flex-1 resize-none rounded-xl px-3 py-3 text-sm text-white placeholder:text-white/35 outline-none focus:ring-2 focus:ring-green-500/60"
             style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(74, 222, 128, 0.18)" }}
           />
-          <button type="submit" disabled={asking || !question.trim()} aria-label={copy.send} className="w-11 h-11 rounded-xl flex items-center justify-center text-black disabled:opacity-40" style={{ background: "linear-gradient(135deg, #4ade80, #86efac)" }}>
+          <button type="submit" disabled={asking || !question.trim()} aria-busy={asking} aria-label={copy.send} className="w-11 h-11 rounded-xl flex items-center justify-center text-black disabled:opacity-40" style={{ background: "linear-gradient(135deg, #4ade80, #86efac)" }}>
             <Send size={17} />
           </button>
         </form>
