@@ -1111,7 +1111,7 @@ router.post("/ask", async (req, res) => {
       const baselineWindowEnd = pestWindows[0]?.to ?? to;
       const recentWindowStart = pestWindows[1]?.from ?? from;
       const reportJobs = pestWatchMode
-        ? pestWindows.flatMap((window) => pestLayerIds.map((layerId) => {
+        ? pestLayerIds.flatMap((layerId) => pestWindows.map((window) => {
             const sourceLayer = catalog.find((item) => item.id === layerId);
             if (!sourceLayer) throw new Error("Pest-watch image layer is missing from the satellite catalogue: " + layerId);
             return {
