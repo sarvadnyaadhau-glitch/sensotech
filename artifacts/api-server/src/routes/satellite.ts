@@ -930,7 +930,7 @@ router.post("/ask", async (req, res) => {
   const from = req.body?.from;
   const to = req.body?.to;
   const language = req.body?.language;
-  const intent = req.body?.intent === "report" ? "report" : "chat";
+  const intent = req.body?.intent === "report" ? "report" : req.body?.intent === "pest-watch" ? "pest-watch" : "chat";
   const farmName =
     typeof req.body?.farmName === "string"
       ? req.body.farmName.trim().slice(0, 120)
@@ -979,6 +979,10 @@ router.post("/ask", async (req, res) => {
     86_400_000;
   if (rangeDays > MAX_DATE_RANGE_DAYS) {
     res.status(400).json({ error: "Choose a date range of 60 days or less." });
+    return;
+  }
+  if (intent === "pest-watch" && rangeDays < 13) {
+    res.status(400).json({ error: "Image-based pest scouting needs at least 14 days so recent imagery can be compared with an earlier baseline." });
     return;
   }
   if (!isAIConfigured()) {
@@ -1087,7 +1091,8 @@ router.post("/ask", async (req, res) => {
       }
     }
 
-    if (intent === "report") {
+    if (intent === "report" || intent === "pest-watch") {
+      const pestWatchMode = intent === "pest-watch";
       const catalog = getSatelliteReportLayerCatalog();
       let totalImageBytes = 0;
       // Fetch at least one representative from every provider before the remaining
@@ -1100,7 +1105,37 @@ router.post("/ask", async (req, res) => {
         ...catalog.filter((item) => item.mode === "ecostress"),
         ...catalog.filter((item) => item.mode === "sentinel-2").slice(4),
       ];
-      const collected = await mapWithConcurrency(firstByMode, 5, async (item) => {
+      const rangeStartMs = Date.parse(from + "T00:00:00Z");
+      const totalRangeDays = Math.floor(rangeDays) + 1;
+      const baselineDayCount = Math.floor(totalRangeDays / 2);
+      const recentWindowStart = new Date(rangeStartMs + baselineDayCount * 86_400_000).toISOString().slice(0, 10);
+      const baselineWindowEnd = new Date(Date.parse(recentWindowStart + "T00:00:00Z") - 86_400_000).toISOString().slice(0, 10);
+      const pestWindows = [
+        { id: "baseline", label: "Earlier baseline composite", from, to: baselineWindowEnd },
+        { id: "recent", label: "Recent composite", from: recentWindowStart, to },
+      ];
+      const pestLayerIds = ["true-color", "ndvi", "ndre", "ndmi", "vh-backscatter"] as const;
+      const reportJobs = pestWatchMode
+        ? pestWindows.flatMap((window) => pestLayerIds.map((layerId) => {
+            const sourceLayer = catalog.find((item) => item.id === layerId);
+            if (!sourceLayer) throw new Error("Pest-watch image layer is missing from the satellite catalogue: " + layerId);
+            return {
+              ...sourceLayer,
+              id: window.id + "-" + sourceLayer.id,
+              layerId: sourceLayer.id,
+              windowLabel: window.label,
+              windowFrom: window.from,
+              windowTo: window.to,
+            };
+          }))
+        : firstByMode.map((item) => ({
+            ...item,
+            layerId: item.id,
+            windowLabel: "",
+            windowFrom: from,
+            windowTo: to,
+          }));
+      const collected = await mapWithConcurrency(reportJobs, 5, async (item) => {
         try {
           let imageResponse: Response;
           let observation: string;
@@ -1111,28 +1146,28 @@ router.post("/ask", async (req, res) => {
             bounds = imageBounds;
             imageResponse = await requestSatelliteImage(
               savedBoundary.geometry,
-              item.id as SatelliteLayer,
-              from,
-              to,
+              item.layerId as SatelliteLayer,
+              item.windowFrom,
+              item.windowTo,
               REPORT_IMAGE_DIMENSION,
             );
-            observation = "Sentinel-2 date window: " + from + " to " + to;
+            observation = (item.windowLabel ? item.windowLabel + " · " : "") + "Sentinel-2 best-cloud composite window: " + item.windowFrom + " to " + item.windowTo;
           } else if (item.mode === "sentinel-1") {
             const imageBounds = getExpandedImageBounds(savedBoundary.geometry);
             bounds = imageBounds;
             imageResponse = await requestSentinel1Image(
               savedBoundary.geometry,
-              item.id as Sentinel1Layer,
-              from,
-              to,
+              item.layerId as Sentinel1Layer,
+              item.windowFrom,
+              item.windowTo,
               REPORT_IMAGE_DIMENSION,
             );
-            observation = "Sentinel-1 date window: " + from + " to " + to;
+            observation = (item.windowLabel ? item.windowLabel + " · " : "") + "Sentinel-1 radar composite window: " + item.windowFrom + " to " + item.windowTo;
           } else if (item.mode === "nasa-gibs") {
             const nasaResult = await requestNasaGibsImage(
               savedBoundary.geometry,
-              item.id as NasaGibsLayer,
-              to,
+              item.layerId as NasaGibsLayer,
+              item.windowTo,
             );
             imageResponse = nasaResult.response;
             const nasaBounds = getNasaGibsBounds(savedBoundary.geometry);
@@ -1142,10 +1177,10 @@ router.post("/ask", async (req, res) => {
               nasaBounds.maxLongitude,
               nasaBounds.maxLatitude,
             ];
-            observation = "Latest NASA GIBS catalogue date on or before " + to + ": " + nasaResult.imageDate;
+            observation = "Latest NASA GIBS catalogue date on or before " + item.windowTo + ": " + nasaResult.imageDate;
           } else if (item.mode === "bhoonidhi" && item.collection) {
             const bhoonidhiResult = await requestBhoonidhiCollectionPreview(
-              savedBoundary.geometry, from, to, item.collection,
+              savedBoundary.geometry, item.windowFrom, item.windowTo, item.collection,
             );
             imageResponse = bhoonidhiResult.response;
             // Draw the farm boundary only when the provider supplied a verified scene bbox.
@@ -1156,7 +1191,7 @@ router.post("/ask", async (req, res) => {
               "; acquired " + bhoonidhiResult.scene.acquiredAt +
               (bhoonidhiResult.scene.cloudCover === null ? "" : "; cloud cover " + bhoonidhiResult.scene.cloudCover + "%");
           } else {
-            const ecostressResult = await requestEcostressPreview(savedBoundary.geometry, to);
+            const ecostressResult = await requestEcostressPreview(savedBoundary.geometry, item.windowTo);
             imageResponse = ecostressResult.response;
             observation = "ECOSTRESS acquisition date: " + ecostressResult.granule.acquisitionDate;
           }
@@ -1210,10 +1245,10 @@ router.post("/ask", async (req, res) => {
         .filter((image): image is NonNullable<typeof image> => image !== null)
         .sort(
           (left, right) =>
-            catalog.findIndex((item) => item.id === left.id) -
-            catalog.findIndex((item) => item.id === right.id),
+            reportJobs.findIndex((item) => item.id === left.id) -
+            reportJobs.findIndex((item) => item.id === right.id),
         );
-      const unavailableLayers = catalog
+      const unavailableLayers = reportJobs
         .filter((item) => !reportImages.some((image) => image.id === item.id))
         .map((item) => item.label);
       if (!reportImages.length) {
@@ -1262,7 +1297,14 @@ router.post("/ask", async (req, res) => {
         "English: Overall recommendation; Signals across satellite images; What the farmer should check; Practical next steps; Confidence and limitations.",
         "Hindi: कुल सलाह; satellite तस्वीरों से संकेत; किसान को क्या जांचना चाहिए; अगले व्यावहारिक कदम; भरोसा और सीमाएं.",
         "Marathi: एकूण सल्ला; satellite प्रतिमांमधील संकेत; शेतकऱ्याने काय तपासावे; पुढील व्यावहारिक पावले; विश्वास आणि मर्यादा.",
-        "Write a useful but focused report (about 250–450 words). Include only strong, decision-relevant signals; do not list all 45 layers one by one.",
+        "Write a useful but focused report (about 250–450 words). Include only strong, decision-relevant signals; do not list all layers one by one.",
+        ...(pestWatchMode ? [
+          "IMAGE-BASED EARLY PEST SCOUTING MODE: compare each recent composite with the matching earlier baseline composite for exactly the same layer. A broad anomaly must be spatially coherent and supported by more than one suitable optical/radar signal before it becomes a scouting priority.",
+          "Flag only possible early canopy-stress or vegetation-structure anomalies for field scouting. NDVI/NDRE/NDMI and VH changes are not pest-specific and can also reflect crop growth stage, drought, waterlogging, nutrient stress, weeds, harvest, tillage, cloud/shadow or acquisition geometry.",
+          "Never say that a pest has been detected from satellite indices. Do not name a pest species from these satellite images. Explain the likely abiotic confounders and ask for a close-up Camera AI photo, leaf inspection or trap observation to identify the cause.",
+          "A recent-vs-baseline visual change is not a future 10-day outbreak prediction. The weather and surveillance model must separately validate any forward-looking risk.",
+          "Use these report headings: Image comparison; Possible early stress hotspots for scouting; Alternative explanations; What to inspect in the next 48 hours; Confidence and limitations."
+        ] : []),
         "Recommend low-risk field verification first. Never say to apply a product or treatment without adequate evidence.",
         "Always spell the brand name SENSOTECH in uppercase.",
       ].join("\n");
@@ -1270,12 +1312,20 @@ router.post("/ask", async (req, res) => {
         "Create a combined multi-layer field report for " + farmName + ".",
         "Farmer request: " + question,
         "Farm boundary: the saved farm polygon is shown as a red dashed outline on applicable report images in the document. Use only patterns that the image and resolution support.",
-        "Sentinel-2 and Sentinel-1 date window: " + from + " to " + to + ". NASA GIBS uses the latest published image on or before " + to + ". ECOSTRESS may use its latest matching observation within its supported lookback window.",
-        "Images actually included: " + reportImages.length + " of " + catalog.length + ".",
+        pestWatchMode
+          ? "Pest-watch image comparison: baseline window " + from + " to " + baselineWindowEnd + "; recent window " + recentWindowStart + " to " + to + ". Sentinel imagery is a best-cloud composite within each window, not a guaranteed single acquisition date."
+          : "Sentinel-2 and Sentinel-1 date window: " + from + " to " + to + ". NASA GIBS uses the latest published image on or before " + to + ". ECOSTRESS may use its latest matching observation within its supported lookback window.",
+        "Images actually included: " + reportImages.length + " of " + reportJobs.length + ".",
         unavailableContext,
         "Separate Open-Meteo farm weather context (not satellite evidence): " + farmWeatherContext,
         "IMAGE INVENTORY — each numbered item is followed by that exact image in the request:",
         layerInventory,
+        ...(pestWatchMode ? [
+          "This is a targeted pest-scouting time-series, not the full satellite catalogue.",
+          "The two image windows are explicitly labelled baseline (older) and recent. Compare like-for-like layers only and state when a pair is missing.",
+          "Crop, growth stage and farmer scouting context: " + question,
+          "The images are rendered preview composites. Do not infer exact index values, pixel-level pest counts or disease identity."
+        ] : []),
         "Analyse all supplied images together and provide one coherent recommendation. Do not invent image details. The app will place every included image after your written analysis in the report.",
       ].join("\n");
       const imageParts = reportImages.flatMap((image, index) => [
@@ -1309,8 +1359,9 @@ router.post("/ask", async (req, res) => {
       const sanitized = answer.replace(/Sensotech/gi, "SENSOTECH");
       const generatedAt = new Date().toISOString();
       const sourceName = [...new Set(reportImages.map((image) => image.source))].join(" + ");
-      const layerName =
-        reportImages.length + " of " + catalog.length + " available satellite image layers";
+      const layerName = pestWatchMode
+        ? reportImages.length + " of " + reportJobs.length + " paired pest-scouting image composites"
+        : reportImages.length + " of " + catalog.length + " available satellite image layers";
       const advisorContextSaved = await saveSatelliteReportContext(userId, farmId, {
         farmName,
         source: sourceName,
@@ -1325,8 +1376,8 @@ router.post("/ask", async (req, res) => {
       req.log.info(
         {
           farmId,
-          intent: "report",
-          requestedImageCount: catalog.length,
+          intent,
+          requestedImageCount: reportJobs.length,
           generatedImageCount: reportImages.length,
           unavailableImageCount: unavailableLayers.length,
           imageBytes: totalImageBytes,
@@ -1343,8 +1394,8 @@ router.post("/ask", async (req, res) => {
         from,
         to,
         generatedAt,
-        intent: "report",
-        requestedImageCount: catalog.length,
+        intent,
+        requestedImageCount: reportJobs.length,
         availableImageCount: reportImages.length,
         unavailableLayers,
         images: reportImages,
