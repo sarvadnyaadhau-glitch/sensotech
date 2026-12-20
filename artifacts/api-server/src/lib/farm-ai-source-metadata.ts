@@ -1,6 +1,7 @@
 export type FarmAiActionPlanSourceMetadataInput = {
   sensorFresh: boolean;
   weatherAvailable: boolean;
+  weatherSource?: { provider: string; fetchedAt: string; location: string } | null;
   satelliteAvailable: boolean;
   cameraScanAvailable?: boolean;
   pdkvAdvisories: unknown[];
@@ -33,6 +34,7 @@ export function buildFarmAiActionPlanSourceMetadata(
   return {
     sensorFresh: input.sensorFresh,
     weatherAvailable: input.weatherAvailable,
+    ...(input.weatherSource ? { weatherSource: input.weatherSource } : {}),
     satelliteAvailable: input.satelliteAvailable,
     cameraScanAvailable: input.cameraScanAvailable ?? false,
     pdkvAdvisories: input.pdkvAdvisories,
