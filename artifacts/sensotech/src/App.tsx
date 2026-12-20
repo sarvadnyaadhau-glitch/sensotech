@@ -62,6 +62,16 @@ const OWNER_EMAILS = new Set([
 ]);
 const AKOLA_WEATHER_LOCATION = "Akola, Maharashtra, India";
 const WEATHER_LOCATION_STORAGE_KEY = "sensotech-weather-location-v1";
+const APP_LANGUAGE_STORAGE_KEY = "sensotech-app-language-v1";
+
+function getSavedAppLanguage(): Language {
+  try {
+    const saved = window.localStorage.getItem(APP_LANGUAGE_STORAGE_KEY);
+    return saved === "hi" || saved === "mr" || saved === "en" ? saved : "en";
+  } catch {
+    return "en";
+  }
+}
 
 function getSavedWeatherLocation(): string {
   try {
@@ -372,8 +382,16 @@ function AuthenticatedApp() {
     crop: storedProfile?.crop ?? "",
   };
   const [step, setStep] = useState<Step>(storedProfile ? "home" : "language");
-  const [lang, setLang] = useState<Language>("en");
+  const [lang, setLang] = useState<Language>(getSavedAppLanguage);
   const [profile, setProfile] = useState<Profile>(initialProfile);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(APP_LANGUAGE_STORAGE_KEY, lang);
+    } catch {
+      // The selected language still applies for the current session.
+    }
+  }, [lang]);
   const isAdmin =
     user?.emailAddresses.some((address) => {
       const email = address.emailAddress.trim().toLowerCase();
