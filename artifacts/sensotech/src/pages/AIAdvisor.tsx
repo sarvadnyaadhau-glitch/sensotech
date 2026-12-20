@@ -12,6 +12,8 @@ interface AIAdvisorProps {
   currentFarmName: string;
   farmLocation: string;
   allowLegacyMauliFeed: boolean;
+  farmerCrop: string;
+  onCropSelected: (crop: string) => Promise<void>;
   onMenuNavigate: (destination: SidebarDestination) => void;
 }
 
@@ -389,10 +391,12 @@ export default function AIAdvisor({
   currentFarmName,
   farmLocation,
   allowLegacyMauliFeed,
+  farmerCrop,
+  onCropSelected,
   onMenuNavigate,
 }: AIAdvisorProps) {
   const sensor = useSensorData(farmId, allowLegacyMauliFeed);
-  const [cropTypeInput, setCropTypeInput] = useState("");
+  const [cropTypeInput, setCropTypeInput] = useState(farmerCrop);
   const [cropStage, setCropStage] = useState("not-sure");
   const [soilType, setSoilType] = useState("");
   const [irrigationMethod, setIrrigationMethod] = useState("not-sure");
@@ -525,6 +529,10 @@ export default function AIAdvisor({
       if (!response.ok || !payload.answer) {
         throw new Error(payload.error || "SENSOTECH AI could not answer right now.");
       }
+      const cropToSave = cropTypeInput.trim() || (!sensor.isDemoFallback ? sensor.data.crop?.trim() || "" : "");
+      if (cropToSave && cropToSave !== farmerCrop.trim()) {
+        try { await onCropSelected(cropToSave); } catch { /* Keep the AI answer usable if profile sync is unavailable. */ }
+      }
       setAnswer(payload.answer);
       setAnswerPocraSource(payload.dataSources?.pocraSoilContext?.available ? payload.dataSources.pocraSoilContext : null);
       setAnswerCropsapSource(payload.dataSources?.cropsapContext?.available ? payload.dataSources.cropsapContext : null);
@@ -584,6 +592,10 @@ export default function AIAdvisor({
       if (!response.ok || !payload.plan) {
         throw new Error(payload.error || "Could not create the farm action plan.");
       }
+      const cropToSave = cropTypeInput.trim() || (!sensor.isDemoFallback ? sensor.data.crop?.trim() || "" : "");
+      if (cropToSave && cropToSave !== farmerCrop.trim()) {
+        try { await onCropSelected(cropToSave); } catch { /* Keep the plan usable if profile sync is unavailable. */ }
+      }
       setActionPlan(payload.plan);
       setPlanSources(payload.sources ?? null);
     } catch (cause) {
@@ -591,7 +603,7 @@ export default function AIAdvisor({
     } finally {
       setPlanning(false);
     }
-  }, [planning, farmId, currentFarmName, lang, cropTypeInput, cropStage, soilType, irrigationMethod, cropSequence, cropSeason, productionSystem, cropPurpose, farmLocation, pocraDistrictCode, pocraTalukaCode, pocraVillageCode, sensor.data, sensor.status, sensor.isFresh, sensor.isDemoFallback, sensor.lastUpdatedAt]);
+  }, [planning, farmId, currentFarmName, lang, cropTypeInput, cropStage, soilType, irrigationMethod, cropSequence, cropSeason, productionSystem, cropPurpose, farmLocation, farmerCrop, onCropSelected, pocraDistrictCode, pocraTalukaCode, pocraVillageCode, sensor.data, sensor.status, sensor.isFresh, sensor.isDemoFallback, sensor.lastUpdatedAt]);
 
   useEffect(() => {
     if (sensor.loading) return;
