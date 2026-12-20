@@ -1417,10 +1417,10 @@ export default function AIAdvisor({
                 </h3>
                 <p className="mt-1 text-xs leading-5 text-white/55">
                   {lang === "hi"
-                    ? "मौसम, CROPSAP निगरानी और उपलब्ध सैटेलाइट संदर्भ एक साथ देखें। मॉडल प्रमाणित न हो तो जोखिम की संभावना नहीं दिखाई जाएगी।"
+                    ? "अगले 10 दिनों का मौसम, CROPSAP निगरानी और उपग्रह की पुरानी बनाम हाल की तस्वीरों की तुलना करें। प्रमाणित मॉडल के बिना कीट की संभावना नहीं दिखाई जाएगी।"
                     : lang === "mr"
-                      ? "हवामान, CROPSAP निरीक्षण आणि उपलब्ध उपग्रह संदर्भ एकत्र पाहा. मॉडेल प्रमाणित नसेल तर जोखमीची शक्यता दाखवली जाणार नाही."
-                      : "Combine the 10-day weather outlook, recent CROPSAP surveillance and saved satellite context. No pest probability is shown until a local model is validated."}
+                      ? "पुढील १० दिवसांचे हवामान, CROPSAP निरीक्षण आणि उपग्रह प्रतिमांची जुनी-विरुद्ध-नवीन तुलना एकत्र पाहा. प्रमाणित मॉडेलशिवाय कीड-जोखीम दाखवली जाणार नाही."
+                      : "Compare fresh baseline-vs-recent satellite images with the 10-day weather outlook and crop-matched CROPSAP surveillance. No pest probability is shown until a local model is validated."}
                 </p>
               </div>
               <span className="rounded-full border border-amber-500/30 px-2.5 py-1 text-[10px] font-semibold text-amber-200">Early warning · evidence-gated</span>
@@ -1443,7 +1443,7 @@ export default function AIAdvisor({
               className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-3 text-sm font-bold text-amber-100 disabled:opacity-50"
             >
               {pestWatchLoading
-                ? (lang === "hi" ? "10-दिन का डेटा देख रहे हैं…" : lang === "mr" ? "१० दिवसांचा डेटा तपासत आहोत…" : "Checking 10-day evidence…")
+                ? (lang === "hi" ? "उपग्रह तस्वीरें और 10-दिन का डेटा देख रहे हैं…" : lang === "mr" ? "उपग्रह प्रतिमा आणि १० दिवसांचा डेटा तपासत आहोत…" : "Comparing satellite images + 10-day evidence…")
                 : (lang === "hi" ? "10-दिन का कीट-वॉच बनाएं" : lang === "mr" ? "१० दिवसांची कीड-वॉच तयार करा" : "Generate 10-day pest watch")}
             </button>
             {pestWatchError && <p role="alert" className="mt-3 rounded-lg border border-red-500/30 bg-red-950/30 p-2.5 text-xs text-red-200">{pestWatchError}</p>}
