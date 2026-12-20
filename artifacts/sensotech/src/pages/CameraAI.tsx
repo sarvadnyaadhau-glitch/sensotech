@@ -710,7 +710,7 @@ export default function CameraAI({ farmId, farmName, lang, onBack }: CameraAIPro
         {mode !== "history" && (
           <button
             onClick={() => void openHistory()}
-            className="inline-flex h-10 items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.04] px-3 text-xs font-semibold text-white/80 transition hover:bg-white/10"
+            className="sens-secondary-button sens-secondary-button--compact inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition"
             aria-label={copy.history}
             title={copy.history}
           >
@@ -739,7 +739,7 @@ export default function CameraAI({ farmId, farmName, lang, onBack }: CameraAIPro
                 <div className="absolute inset-0 flex flex-col items-center justify-center px-7 text-center">
                   <CameraOff size={42} className="mb-4 text-white/35" />
                   <p className="max-w-sm text-sm leading-6 text-white/70">{cameraError}</p>
-                  <button onClick={() => fileInputRef.current?.click()} className="mt-5 inline-flex items-center gap-2 rounded-full bg-emerald-400 px-5 py-3 text-sm font-bold text-slate-950">
+                  <button onClick={() => fileInputRef.current?.click()} className="sens-secondary-button inline-flex items-center gap-2 rounded-full px-5 py-3 text-sm font-bold">
                     <Images size={18} /> {copy.openGallery}
                   </button>
                 </div>
@@ -808,7 +808,7 @@ export default function CameraAI({ farmId, farmName, lang, onBack }: CameraAIPro
             {photos.length > 0 && (
               <div className="mt-4 flex items-center justify-between rounded-2xl border border-emerald-300/15 bg-emerald-300/5 px-4 py-3">
                 <p className="text-sm text-emerald-100">{photos.length} {copy.selected}</p>
-                <button onClick={() => setMode("review")} className="rounded-full bg-emerald-300 px-4 py-2 text-xs font-bold text-slate-950">
+                <button onClick={() => setMode("review")} className="sens-secondary-button sens-secondary-button--compact rounded-full px-4 py-2 text-xs font-bold">
                   {copy.reviewTitle}
                 </button>
               </div>
@@ -920,10 +920,10 @@ export default function CameraAI({ farmId, farmName, lang, onBack }: CameraAIPro
             </div>
 
             <div className="mt-auto grid gap-3 sm:grid-cols-2">
-              <button onClick={() => setMode("camera")} className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 text-sm font-semibold text-white">
+              <button onClick={() => setMode("camera")} className="sens-secondary-button flex min-h-12 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold">
                 <Camera size={18} /> {copy.useCamera}
               </button>
-              <button onClick={() => void runAnalysis()} disabled={!photos.length || analyzing} className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-400 to-lime-300 px-4 text-sm font-black text-slate-950 shadow-lg shadow-emerald-900/30 disabled:opacity-50">
+              <button onClick={() => void runAnalysis()} disabled={!photos.length || analyzing} className="sens-primary-button flex min-h-12 items-center justify-center gap-2 rounded-xl px-4 text-sm font-black disabled:opacity-50">
                 {analyzing ? <Loader2 size={18} className="animate-spin" /> : <Sparkles size={18} />}
                 {analyzing ? copy.analyzing : copy.analyze}
               </button>
@@ -938,7 +938,7 @@ export default function CameraAI({ farmId, farmName, lang, onBack }: CameraAIPro
                 <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-300">SENSOTECH AI</p>
                 <h2 className="text-xl font-black">{copy.resultTitle}</h2>
               </div>
-              <button onClick={() => { setDiagnosis(null); setMode("review"); }} className="rounded-full border border-white/15 px-3 py-2 text-xs font-semibold text-white/80">
+              <button onClick={() => { setDiagnosis(null); setMode("review"); }} className="sens-secondary-button sens-secondary-button--compact rounded-full px-3 py-2 text-xs font-semibold">
                 {copy.newScan}
               </button>
             </div>
