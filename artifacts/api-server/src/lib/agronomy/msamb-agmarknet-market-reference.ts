@@ -114,7 +114,7 @@ export function buildMaharashtraMarketPriceSourceReference() {
       sourceRecordFields: [...MAHARASHTRA_MARKET_PRICE_SOURCE_FIELDS.agmarknet],
       priceStatistic: "modalPrice",
       granularity: "Daily",
-      ogdCatalogLastUpdatedObserved: "2026-11-20",
+      ogdCatalogLastUpdatedObserved: "2026-12-20",
       varietyWiseResourceLastUpdatedObserved: "2026-12-02",
       currentDailyResourceLastUpdatedObserved: "2026-12-06",
       catalogApiListed: true,
