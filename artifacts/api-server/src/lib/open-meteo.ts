@@ -9,8 +9,9 @@ export interface OpenMeteoDailyForecast {
 }
 
 export interface OpenMeteoForecast {
-  provider: "Open-Meteo";
+  provider: "Open-Meteo" | "MET Norway";
   fetchedAt: string;
+  cacheExpiresAt?: string;
   location: {
     name: string;
     latitude: number;
@@ -80,7 +81,8 @@ interface OpenMeteoRawResponse {
   };
 }
 
-const FORECAST_CACHE_TTL_MS = 15 * 60 * 1000;
+const FORECAST_CACHE_TTL_MS = 3 * 60 * 60 * 1000;
+const MET_NORWAY_MIN_CACHE_MS = 3 * 60 * 60 * 1000;
 const GEOCODE_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 const forecastCache = new Map<string, { expiresAt: number; value: OpenMeteoForecast }>();
 const geocodeCache = new Map<string, {
@@ -90,6 +92,296 @@ const geocodeCache = new Map<string, {
 
 function numberOrNull(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+
+interface MetNoTimePeriod {
+  summary?: { symbol_code?: string };
+  details?: {
+    precipitation_amount?: number;
+    probability_of_precipitation?: number;
+    ultraviolet_index_clear_sky_max?: number;
+  };
+}
+
+interface MetNoTimeStep {
+  time?: string;
+  data?: {
+    instant?: {
+      details?: {
+        air_temperature?: number;
+        apparent_air_temperature?: number;
+        relative_humidity?: number;
+        wind_speed?: number;
+        wind_from_direction?: number;
+        wind_speed_of_gust?: number;
+        cloud_area_fraction?: number;
+        air_pressure_at_sea_level?: number;
+      };
+    };
+    next_1_hours?: MetNoTimePeriod;
+    next_6_hours?: MetNoTimePeriod;
+    next_12_hours?: MetNoTimePeriod;
+  };
+}
+
+interface MetNoResponse {
+  properties?: {
+    meta?: { updated_at?: string };
+    timeseries?: MetNoTimeStep[];
+  };
+}
+
+const metNoFallbackCache = new Map<string, {
+  expiresAt: number;
+  lastModified: string | null;
+  value: OpenMeteoForecast;
+}>();
+const metNoFallbackInFlight = new Map<string, Promise<OpenMeteoForecast>>();
+
+function metNoSymbolToWmoCode(symbol?: string): number | null {
+  if (!symbol) return null;
+  const value = symbol.toLowerCase();
+  if (value.startsWith("clearsky")) return 0;
+  if (value.startsWith("fair")) return 1;
+  if (value.startsWith("partlycloudy")) return 2;
+  if (value === "cloudy") return 3;
+  if (value === "fog") return 45;
+  if (value.includes("thunder")) return 95;
+  if (value.includes("snow")) return value.includes("heavy") ? 75 : 71;
+  if (value.includes("sleet")) return 66;
+  if (value.includes("heavyrain")) return 65;
+  if (value.includes("rainshowers")) return 80;
+  if (value.includes("lightrain")) return 51;
+  if (value.includes("rain")) return 61;
+  return null;
+}
+
+function localDateKey(timestamp: string, timezone: string): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: timezone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date(timestamp));
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return values.year + "-" + values.month + "-" + values.day;
+}
+
+async function fetchMetNorwayForecast(
+  latitude: number,
+  longitude: number,
+  forecastDays: number,
+  locationName: string,
+  timezone: string,
+): Promise<OpenMeteoForecast> {
+  const roundedLatitude = Number(latitude.toFixed(4));
+  const roundedLongitude = Number(longitude.toFixed(4));
+  const cacheKey = roundedLatitude.toFixed(4) + ":" + roundedLongitude.toFixed(4);
+  const cached = metNoFallbackCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) {
+    return {
+      ...cached.value,
+      location: { ...cached.value.location, name: locationName, timezone },
+    };
+  }
+
+  const existing = metNoFallbackInFlight.get(cacheKey);
+  if (existing) {
+    const value = await existing;
+    return { ...value, location: { ...value.location, name: locationName, timezone } };
+  }
+
+  const request = (async (): Promise<OpenMeteoForecast> => {
+    const url = new URL("https://api.met.no/weatherapi/locationforecast/2.0/compact");
+    url.searchParams.set("lat", String(roundedLatitude));
+    url.searchParams.set("lon", String(roundedLongitude));
+
+    const headers: Record<string, string> = {
+      "User-Agent": "SENSOTECH/1.0 (https://github.com/sarvadnyaadhau-glitch/sensotech)",
+      Accept: "application/json",
+    };
+    if (cached?.lastModified) headers["If-Modified-Since"] = cached.lastModified;
+
+    const response = await fetch(url, {
+      headers,
+      signal: AbortSignal.timeout(10_000),
+    });
+    const now = Date.now();
+    const header = (name: string) => response.headers?.get?.(name) ?? null;
+    const upstreamExpiry = Date.parse(header("expires") ?? "");
+    const expiresAt = Math.max(
+      now + MET_NORWAY_MIN_CACHE_MS,
+      Number.isFinite(upstreamExpiry) ? upstreamExpiry : 0,
+    );
+
+    if (response.status === 304 && cached) {
+      const refreshed = {
+        ...cached,
+        expiresAt,
+      };
+      metNoFallbackCache.set(cacheKey, refreshed);
+      return {
+        ...cached.value,
+        cacheExpiresAt: new Date(expiresAt).toISOString(),
+        location: { ...cached.value.location, name: locationName, timezone },
+      };
+    }
+
+    if (!response.ok) {
+      const body = (await response.text().catch(() => ""))
+        .replace(/\s+/g, " ")
+        .slice(0, 400);
+      throw new Error("MET_NORWAY_FAILED: HTTP " + response.status + "; " + (body || "empty response body"));
+    }
+
+    const payload = (await response.json()) as MetNoResponse;
+    const timeseries = payload.properties?.timeseries ?? [];
+    if (!timeseries.length) throw new Error("MET_NORWAY_EMPTY_FORECAST");
+
+    const currentStep = timeseries[0];
+    const currentDetails = currentStep.data?.instant?.details ?? {};
+    const currentPeriod =
+      currentStep.data?.next_1_hours ??
+      currentStep.data?.next_6_hours ??
+      currentStep.data?.next_12_hours;
+    const currentSymbol = currentPeriod?.summary?.symbol_code;
+
+    type DailyAccumulator = {
+      date: string;
+      min: number | null;
+      max: number | null;
+      precipitation: number | null;
+      precipitationProbability: number | null;
+      weatherCode: number | null;
+      weatherCodeDistance: number;
+    };
+    const dailyByDate = new Map<string, DailyAccumulator>();
+
+    for (const step of timeseries) {
+      if (!step.time || !step.data?.instant?.details) continue;
+      const date = localDateKey(step.time, timezone);
+      let day = dailyByDate.get(date);
+      if (!day) {
+        day = {
+          date,
+          min: null,
+          max: null,
+          precipitation: null,
+          precipitationProbability: null,
+          weatherCode: null,
+          weatherCodeDistance: Number.POSITIVE_INFINITY,
+        };
+        dailyByDate.set(date, day);
+      }
+
+      const temperature = numberOrNull(step.data.instant.details.air_temperature);
+      if (temperature !== null) {
+        day.min = day.min === null ? temperature : Math.min(day.min, temperature);
+        day.max = day.max === null ? temperature : Math.max(day.max, temperature);
+      }
+
+      const period =
+        step.data.next_1_hours ??
+        step.data.next_6_hours ??
+        step.data.next_12_hours;
+      const precipitation = numberOrNull(period?.details?.precipitation_amount);
+      if (precipitation !== null) {
+        day.precipitation =
+          day.precipitation === null ? precipitation : day.precipitation + precipitation;
+      }
+      const probability = numberOrNull(period?.details?.probability_of_precipitation);
+      if (probability !== null) {
+        day.precipitationProbability =
+          day.precipitationProbability === null
+            ? probability
+            : Math.max(day.precipitationProbability, probability);
+      }
+
+      const symbol = period?.summary?.symbol_code;
+      const code = metNoSymbolToWmoCode(symbol);
+      if (code !== null) {
+        const hour = Number(
+          new Intl.DateTimeFormat("en-GB", {
+            timeZone: timezone,
+            hour: "2-digit",
+            hourCycle: "h23",
+          }).format(new Date(step.time)),
+        );
+        const distance = Math.abs(hour - 12);
+        if (distance < day.weatherCodeDistance) {
+          day.weatherCode = code;
+          day.weatherCodeDistance = distance;
+        }
+      }
+    }
+
+    const daily: OpenMeteoDailyForecast[] = [...dailyByDate.values()]
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .slice(0, forecastDays)
+      .map((day) => ({
+        date: day.date,
+        weatherCode: day.weatherCode,
+        temperatureMaxC: day.max,
+        temperatureMinC: day.min,
+        precipitationMm: day.precipitation,
+        precipitationProbabilityMax: day.precipitationProbability,
+        et0Mm: null,
+      }));
+
+    if (!daily.length) throw new Error("MET_NORWAY_EMPTY_DAILY_FORECAST");
+
+    const fetchedAt = new Date(now).toISOString();
+    const result: OpenMeteoForecast = {
+      provider: "MET Norway",
+      fetchedAt,
+      cacheExpiresAt: new Date(expiresAt).toISOString(),
+      location: {
+        name: locationName,
+        latitude,
+        longitude,
+        timezone,
+      },
+      current: {
+        time: currentStep.time ?? null,
+        temperatureC: numberOrNull(currentDetails.air_temperature),
+        apparentTemperatureC: numberOrNull(currentDetails.apparent_air_temperature),
+        relativeHumidityPercent: numberOrNull(currentDetails.relative_humidity),
+        precipitationMm: null,
+        windSpeedKmh: numberOrNull(currentDetails.wind_speed) === null
+          ? null
+          : (numberOrNull(currentDetails.wind_speed) as number) * 3.6,
+        windDirectionDeg: numberOrNull(currentDetails.wind_from_direction),
+        windGustsKmh: numberOrNull(currentDetails.wind_speed_of_gust) === null
+          ? null
+          : (numberOrNull(currentDetails.wind_speed_of_gust) as number) * 3.6,
+        cloudCoverPercent: numberOrNull(currentDetails.cloud_area_fraction),
+        pressureHpa: numberOrNull(currentDetails.air_pressure_at_sea_level),
+        uvIndex: numberOrNull(currentPeriod?.details?.ultraviolet_index_clear_sky_max),
+        weatherCode: metNoSymbolToWmoCode(currentSymbol),
+      },
+      soilEstimate: {
+        time: null,
+        temperature0cmC: null,
+        moisture0to1cm: null,
+      },
+      daily,
+    };
+
+    metNoFallbackCache.set(cacheKey, {
+      expiresAt,
+      lastModified: header("last-modified"),
+      value: result,
+    });
+    return result;
+  })();
+
+  metNoFallbackInFlight.set(cacheKey, request);
+  try {
+    return await request;
+  } finally {
+    metNoFallbackInFlight.delete(cacheKey);
+  }
 }
 
 function getOpenMeteoHosts() {
@@ -178,6 +470,7 @@ export async function fetchOpenMeteoForecast(
   longitude: number,
   forecastDays = 5,
   locationName = "Farm boundary centre",
+  locationTimezone = "Asia/Kolkata",
 ): Promise<OpenMeteoForecast> {
   validateCoordinates(latitude, longitude);
   if (!Number.isInteger(forecastDays) || forecastDays < 3 || forecastDays > 7) {
@@ -243,6 +536,31 @@ export async function fetchOpenMeteoForecast(
     const upstreamBody = (await response.text().catch(() => ""))
       .replace(/\s+/g, " ")
       .slice(0, 500);
+    if (response.status === 429) {
+      try {
+        const fallback = await fetchMetNorwayForecast(
+          latitude,
+          longitude,
+          forecastDays,
+          locationName,
+          locationTimezone || "Asia/Kolkata",
+        );
+        const fallbackExpiry = Date.parse(fallback.cacheExpiresAt ?? "");
+        forecastCache.set(cacheKey, {
+          expiresAt: Number.isFinite(fallbackExpiry)
+            ? fallbackExpiry
+            : Date.now() + MET_NORWAY_MIN_CACHE_MS,
+          value: fallback,
+        });
+        return fallback;
+      } catch (fallbackError) {
+        const fallbackMessage =
+          fallbackError instanceof Error ? fallbackError.message : String(fallbackError);
+        throw new Error(
+          `OPEN_METEO_FORECAST_FAILED: HTTP 429; MET_NO_FALLBACK_FAILED: ${fallbackMessage}`,
+        );
+      }
+    }
     throw new Error(
       `OPEN_METEO_FORECAST_FAILED: HTTP ${response.status}; ${upstreamBody || "empty response body"}`,
     );
@@ -263,6 +581,7 @@ export async function fetchOpenMeteoForecast(
   const result: OpenMeteoForecast = {
     provider: "Open-Meteo",
     fetchedAt: new Date().toISOString(),
+    cacheExpiresAt: new Date(Date.now() + FORECAST_CACHE_TTL_MS).toISOString(),
     location: {
       name: locationName,
       latitude,
@@ -309,7 +628,7 @@ export async function fetchOpenMeteoForecast(
   };
 
   forecastCache.set(cacheKey, {
-    expiresAt: Date.now() + FORECAST_CACHE_TTL_MS,
+    expiresAt: Date.parse(result.cacheExpiresAt ?? "") || Date.now() + FORECAST_CACHE_TTL_MS,
     value: result,
   });
   return result;
@@ -325,6 +644,7 @@ export async function fetchOpenMeteoForecastForLocation(
     place.longitude,
     forecastDays,
     place.name,
+    place.timezone,
   );
 }
 
@@ -350,7 +670,7 @@ export function formatOpenMeteoFarmContext(
   );
 
   return [
-    "Open-Meteo model forecast for " + forecast.location.name + ":",
+    forecast.provider + " model forecast for " + forecast.location.name + ":",
     "Current model snapshot: air temperature " +
       numberText(current.temperatureC, "°C") +
       ", apparent temperature " +
