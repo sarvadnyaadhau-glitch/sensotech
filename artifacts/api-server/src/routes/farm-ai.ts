@@ -735,6 +735,9 @@ router.post("/pest-watch/10-day", async (req, res) => {
   }
 
   const scoutingNotes = cleanText(input.scoutingNotes, 1200);
+  const satelliteImageAnalysis = cleanText(input.satelliteImageAnalysis, 4200);
+  const satelliteImageFrom = cleanText(input.satelliteImageFrom, 20);
+  const satelliteImageTo = cleanText(input.satelliteImageTo, 20);
   const [weatherResult, cropsapResult, satelliteResult] = await Promise.allSettled([
     fetchOpenMeteoForecastForLocation(context.location, 10),
     buildCropsapContext({
@@ -771,7 +774,7 @@ router.post("/pest-watch/10-day", async (req, res) => {
     availableForecastDays: weatherDays.length,
     recentCropsapRecords: cropMatchedAdvisories.length,
     hasFarmerScoutingNotes: Boolean(scoutingNotes),
-    hasSavedSatelliteContext: satelliteText.startsWith("Latest saved satellite"),
+    hasSavedSatelliteContext: satelliteText.startsWith("Latest saved satellite") || Boolean(satelliteImageAnalysis),
   });
 
   const language = input.language;
@@ -826,8 +829,11 @@ router.post("/pest-watch/10-day", async (req, res) => {
       notice: cropSurveillanceSummary,
     },
     satellite: {
-      savedAnalysisAvailable: assessment.savedSatelliteContextAvailable,
-      use: "Earlier satellite report is a scouting clue only. NISAR L4 soil moisture is a provisional 100 m surface-moisture product and is not a pest predictor or pest diagnosis.",
+      savedAnalysisAvailable: satelliteText.startsWith("Latest saved satellite"),
+      imageAnalysisAvailable: Boolean(satelliteImageAnalysis),
+      imageAnalysis: satelliteImageAnalysis || null,
+      imageWindow: satelliteImageAnalysis ? { from: satelliteImageFrom, to: satelliteImageTo } : null,
+      use: "Fresh Sentinel-2 baseline-vs-recent composites and Sentinel-1 radar are used only to flag possible canopy/structure anomalies for field scouting. They cannot identify a pest species or prove a future outbreak. NISAR L4 is a provisional 100 m surface-moisture context layer, not a pest predictor.",
     },
     scouting: {
       farmerNotesProvided: Boolean(scoutingNotes),
