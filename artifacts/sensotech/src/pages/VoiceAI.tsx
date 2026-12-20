@@ -235,6 +235,27 @@ type GsdaGroundwaterVoiceSource = {
   notice: string;
 };
 
+type IcarBhoomiVoiceSource = {
+  registered: boolean;
+  dataIngested: boolean;
+  directApiVerified: boolean;
+  farmSpecificValuesAvailable: boolean;
+  recommendationReady: boolean;
+  agency: string;
+  portalUrl: string;
+  servicesCatalogueUrl: string;
+  researchMethodologyUrl: string;
+  soilResourceScales: Array<{ scale: string; catalogueCoverage: string }>;
+  fertilityLayers: Array<{ id: string; label: string; portalLabel: string; year: number }>;
+  catalogueGaps: {
+    noListed2025NpkLayer: boolean;
+    noListed2025EcLayer: boolean;
+    layerSpecificMaharashtraCoverageUnverified: boolean;
+    directFeatureOrRasterDownloadEndpointUnverified: boolean;
+  };
+  notice: string;
+};
+
 type Phase = "idle" | "listening" | "processing" | "speaking";
 
 type CropFlowState =
@@ -683,6 +704,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
   const [mahabeejSource, setMahabeejSource] = useState<MahabeejVoiceSource | null>(null);
   const [hortsapSource, setHortsapSource] = useState<HortsapVoiceSource | null>(null);
   const [gsdaGroundwaterSource, setGsdaGroundwaterSource] = useState<GsdaGroundwaterVoiceSource | null>(null);
+  const [icarBhoomiSoilReference, setIcarBhoomiSoilReference] = useState<IcarBhoomiVoiceSource | null>(null);
   const [selectedCrop, setSelectedCrop] = useState<string>("");
 
   const recognitionRef = useRef<SpeechRecognition | null>(null);
@@ -942,7 +964,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
 
     const json = await resp.json() as {
       answer?: string;
-      dataSources?: { cropsapContext?: CropsapVoiceSource; ipmContext?: IpmVoiceSource; dbskkvAgronomy2023Recommendations?: DbskkvVoiceReference[]; gkmsContext?: GkmsVoiceSource; akolaDsaContext?: AkolaDsaVoiceSource; mahabeejContext?: MahabeejVoiceSource; hortsapContext?: HortsapVoiceSource; gsdaGroundwaterSource?: GsdaGroundwaterVoiceSource };
+      dataSources?: { cropsapContext?: CropsapVoiceSource; ipmContext?: IpmVoiceSource; dbskkvAgronomy2023Recommendations?: DbskkvVoiceReference[]; gkmsContext?: GkmsVoiceSource; akolaDsaContext?: AkolaDsaVoiceSource; mahabeejContext?: MahabeejVoiceSource; hortsapContext?: HortsapVoiceSource; gsdaGroundwaterSource?: GsdaGroundwaterVoiceSource; icarBhoomiSoilReference?: IcarBhoomiVoiceSource };
     };
     setCropsapSource(json.dataSources?.cropsapContext?.available ? json.dataSources.cropsapContext : null);
     setIpmSource(json.dataSources?.ipmContext?.available ? json.dataSources.ipmContext : null);
@@ -952,6 +974,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
     setMahabeejSource(json.dataSources?.mahabeejContext?.available ? json.dataSources.mahabeejContext : null);
     setHortsapSource(json.dataSources?.hortsapContext?.available ? json.dataSources.hortsapContext : null);
     setGsdaGroundwaterSource(json.dataSources?.gsdaGroundwaterSource?.registered ? json.dataSources.gsdaGroundwaterSource : null);
+    setIcarBhoomiSoilReference(json.dataSources?.icarBhoomiSoilReference?.registered ? json.dataSources.icarBhoomiSoilReference : null);
     return json.answer || ui.errAI;
   };
 
@@ -969,6 +992,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
     setMahabeejSource(null);
     setHortsapSource(null);
     setGsdaGroundwaterSource(null);
+    setIcarBhoomiSoilReference(null);
     addMessage("user", question);
     setPhase("processing");
     setError("");
@@ -1894,6 +1918,36 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
                   </div>
                   <p className="mt-2 text-cyan-100/70 text-[10px] leading-relaxed">{gsdaGroundwaterSource.notice}</p>
                   <p className="mt-1 text-amber-100/70 text-[10px] leading-relaxed">{gsdaGroundwaterSource.telemetry.notice}</p>
+                </div>
+              )}
+
+              {icarBhoomiSoilReference?.registered && (
+                <div
+                  className="ml-9 rounded-2xl px-4 py-3"
+                  style={{
+                    background: "rgba(139,92,246,0.10)",
+                    border: "1px solid rgba(167,139,250,0.22)",
+                  }}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-violet-200 text-xs font-bold">ICAR-NBSS&LUP · BHOOMI soil-map catalogue</p>
+                    <span className="text-violet-200 text-[10px]">Mapped reference · not a farm test</span>
+                  </div>
+                  <p className="mt-1 text-white/65 text-[10px]">2025 thematic layers listed by the official portal:</p>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {icarBhoomiSoilReference.fertilityLayers.map((layer) => (
+                      <span key={layer.id} className="rounded-md border border-violet-400/20 bg-black/20 px-2 py-1 text-[10px] text-violet-100">
+                        {layer.label}
+                      </span>
+                    ))}
+                  </div>
+                  <p className="mt-2 text-white/60 text-[10px]">Soil resource scales: {icarBhoomiSoilReference.soilResourceScales.map((item) => item.scale).join(" · ")}</p>
+                  <div className="mt-2 flex flex-wrap gap-3 text-xs">
+                    <a href={icarBhoomiSoilReference.portalUrl} target="_blank" rel="noopener noreferrer" className="text-violet-200 underline">Open BHOOMI portal ↗</a>
+                    <a href={icarBhoomiSoilReference.servicesCatalogueUrl} target="_blank" rel="noopener noreferrer" className="text-violet-200 underline">Layer catalogue ↗</a>
+                    <a href={icarBhoomiSoilReference.researchMethodologyUrl} target="_blank" rel="noopener noreferrer" className="text-violet-200 underline">Research & services ↗</a>
+                  </div>
+                  <p className="mt-2 text-violet-100/70 text-[10px] leading-relaxed">{icarBhoomiSoilReference.notice}</p>
                 </div>
               )}
 
