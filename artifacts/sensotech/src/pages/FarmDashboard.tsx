@@ -434,6 +434,7 @@ export default function FarmDashboard({
               <button
                 type="submit"
                 disabled={weatherLoading || !weatherLocationInput.trim()}
+                aria-busy={weatherLoading}
                 className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-emerald-400/30 bg-emerald-400/10 px-4 text-sm font-semibold text-emerald-100 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Search size={15} />
