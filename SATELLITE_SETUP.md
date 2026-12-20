@@ -31,6 +31,28 @@ This provider requires no API key or Render secret. SENSOTECH reads each layer's
 
 NASA GIBS documentation: https://nasa-gibs.github.io/gibs-api-docs/access-basics/ (WMS GetCapabilities publishes each layer's time dimension, including default and time extent.)
 
+## NASA HLS v2.0 — L30 and S30 acquisition-aware imagery
+
+SENSOTECH provides two harmonized optical products through NASA's public CMR-STAC catalogue and NASA GIBS farm-area WMS rendering:
+
+| Product | CMR-STAC collection | Sensor | Harmonized grid |
+|---|---|---|---|
+| HLS L30 | `HLSL30_2.0` | Landsat 8/9 OLI | 30 m |
+| HLS S30 | `HLSS30_2.0` | Sentinel-2 MSI | 30 m |
+
+Workflow:
+1. Search NASA CMR-STAC for the selected product, saved farm geometry and requested date range.
+2. Keep actual intersecting granule IDs, acquisition timestamps and cloud-cover metadata.
+3. Try the newest acquisitions first.
+4. Render a farm-area image through the corresponding NASA GIBS layer at the granule's actual acquisition date. The app does not stretch a full 110 km tile browse thumbnail over a small farm.
+5. If CMR has no intersecting granule or GIBS has no usable local pixels for the matching date, return an explicit no-image state instead of a placeholder.
+
+The L30 and S30 products share a 30 m harmonized grid; HLS S30 is **not native 10 m Sentinel-2 imagery**. A 30 m pixel covers 900 m², so small farms contain only a few nominal pixels. Use HLS for broad crop/vegetation trends and consistent cross-sensor time-series context, not plant-level pest diagnosis or exact field prescriptions.
+
+This integration uses CMR granule metadata plus public GIBS browse rendering. It does **not** download or numerically process HLS COG reflectance bands or the Fmask quality layer. Calibrated vegetation-index calculations, farm-polygon zonal statistics and cloud/QA masking require a separate Earthdata-authenticated COG pipeline; browse PNG colours must never be treated as raw reflectance values.
+
+NASA HLS v2.0 data documentation: https://hls.gsfc.nasa.gov/data-products/ and https://hls.gsfc.nasa.gov/data-tools/. CMR-STAC search: https://cmr.earthdata.nasa.gov/stac/LPCLOUD/search. HLS L30/S30 browse layers: https://nasa-gibs.github.io/gibs-api-docs/.
+
 ## MODIS Terra + Aqua numerical intelligence (NASA AppEEARS)
 
 SENSOTECH adds an optional numerical MODIS workflow alongside the existing NASA GIBS browse-image layers. It uses NASA LP DAAC AppEEARS point extraction (not the GIBS PNG) to retrieve quality-flagged values for a reproducible interior sample point in the saved farm boundary.
