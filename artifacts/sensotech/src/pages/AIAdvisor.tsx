@@ -258,6 +258,27 @@ type GsdaGroundwaterSource = {
   notice: string;
 };
 
+type IcarBhoomiSoilReference = {
+  registered: boolean;
+  dataIngested: boolean;
+  directApiVerified: boolean;
+  farmSpecificValuesAvailable: boolean;
+  recommendationReady: boolean;
+  agency: string;
+  portalUrl: string;
+  servicesCatalogueUrl: string;
+  researchMethodologyUrl: string;
+  soilResourceScales: Array<{ scale: string; catalogueCoverage: string }>;
+  fertilityLayers: Array<{ id: string; label: string; portalLabel: string; year: number }>;
+  catalogueGaps: {
+    noListed2025NpkLayer: boolean;
+    noListed2025EcLayer: boolean;
+    layerSpecificMaharashtraCoverageUnverified: boolean;
+    directFeatureOrRasterDownloadEndpointUnverified: boolean;
+  };
+  notice: string;
+};
+
 type RecommendationCard = {
   status: "ready" | "check" | "hold";
   title: string;
@@ -320,6 +341,7 @@ export default function AIAdvisor({
   const [answerMahabeejSource, setAnswerMahabeejSource] = useState<MahabeejSource | null>(null);
   const [answerHortsapSource, setAnswerHortsapSource] = useState<HortsapSource | null>(null);
   const [answerGsdaGroundwaterSource, setAnswerGsdaGroundwaterSource] = useState<GsdaGroundwaterSource | null>(null);
+  const [answerIcarBhoomiSoilReference, setAnswerIcarBhoomiSoilReference] = useState<IcarBhoomiSoilReference | null>(null);
   const [error, setError] = useState("");
   const [asking, setAsking] = useState(false);
   const autoPlanKey = useRef("");
@@ -367,6 +389,7 @@ export default function AIAdvisor({
     setAnswerMahabeejSource(null);
     setAnswerHortsapSource(null);
     setAnswerGsdaGroundwaterSource(null);
+    setAnswerIcarBhoomiSoilReference(null);
     setQuestion(cleanQuestion);
 
     try {
@@ -403,7 +426,7 @@ export default function AIAdvisor({
       const payload = (await response.json().catch(() => ({}))) as {
         answer?: string;
         error?: string;
-        dataSources?: { pocraSoilContext?: PocraSoilSource; cropsapContext?: CropsapSource; ipmContext?: IpmSource; dbskkvAgronomy2023Recommendations?: Dbskkv2023Source[]; gkmsContext?: GkmsSource; akolaDsaContext?: AkolaDsaSource; mahabeejContext?: MahabeejSource; hortsapContext?: HortsapSource; gsdaGroundwaterSource?: GsdaGroundwaterSource };
+        dataSources?: { pocraSoilContext?: PocraSoilSource; cropsapContext?: CropsapSource; ipmContext?: IpmSource; dbskkvAgronomy2023Recommendations?: Dbskkv2023Source[]; gkmsContext?: GkmsSource; akolaDsaContext?: AkolaDsaSource; mahabeejContext?: MahabeejSource; hortsapContext?: HortsapSource; gsdaGroundwaterSource?: GsdaGroundwaterSource; icarBhoomiSoilReference?: IcarBhoomiSoilReference };
       };
 
       if (!response.ok || !payload.answer) {
@@ -419,6 +442,7 @@ export default function AIAdvisor({
       setAnswerMahabeejSource(payload.dataSources?.mahabeejContext?.available ? payload.dataSources.mahabeejContext : null);
       setAnswerHortsapSource(payload.dataSources?.hortsapContext?.available ? payload.dataSources.hortsapContext : null);
       setAnswerGsdaGroundwaterSource(payload.dataSources?.gsdaGroundwaterSource?.registered ? payload.dataSources.gsdaGroundwaterSource : null);
+      setAnswerIcarBhoomiSoilReference(payload.dataSources?.icarBhoomiSoilReference?.registered ? payload.dataSources.icarBhoomiSoilReference : null);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "AI service is temporarily unavailable.");
     } finally {
@@ -872,6 +896,30 @@ export default function AIAdvisor({
               </div>
               <p className="mt-2 text-[10px] leading-4 text-cyan-100/75">{answerGsdaGroundwaterSource.notice}</p>
               <p className="mt-1 text-[10px] leading-4 text-amber-100/75">{answerGsdaGroundwaterSource.telemetry.notice}</p>
+            </div>
+          )}
+
+          {answerIcarBhoomiSoilReference?.registered && (
+            <div className="mt-2 rounded-xl border border-violet-700/30 bg-violet-950/15 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[10px] font-bold uppercase tracking-wide text-violet-100">ICAR-NBSS&LUP · BHOOMI soil-map catalogue</p>
+                <span className="text-[10px] text-violet-200">Mapped reference · not a farm test</span>
+              </div>
+              <p className="mt-1 text-[10px] text-white/70">2025 thematic layers listed by the official portal:</p>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {answerIcarBhoomiSoilReference.fertilityLayers.map((layer) => (
+                  <span key={layer.id} className="rounded-md border border-violet-400/20 bg-black/20 px-2 py-1 text-[10px] text-violet-100">
+                    {layer.label}
+                  </span>
+                ))}
+              </div>
+              <p className="mt-2 text-[10px] text-white/65">Soil resource scales: {answerIcarBhoomiSoilReference.soilResourceScales.map((item) => item.scale).join(" · ")}</p>
+              <div className="mt-2 flex flex-wrap gap-3 text-[10px]">
+                <a href={answerIcarBhoomiSoilReference.portalUrl} target="_blank" rel="noreferrer" className="text-violet-200 underline">Open BHOOMI portal</a>
+                <a href={answerIcarBhoomiSoilReference.servicesCatalogueUrl} target="_blank" rel="noreferrer" className="text-violet-200 underline">Layer catalogue</a>
+                <a href={answerIcarBhoomiSoilReference.researchMethodologyUrl} target="_blank" rel="noreferrer" className="text-violet-200 underline">Research & services</a>
+              </div>
+              <p className="mt-2 text-[10px] leading-4 text-violet-100/75">{answerIcarBhoomiSoilReference.notice}</p>
             </div>
           )}
 
