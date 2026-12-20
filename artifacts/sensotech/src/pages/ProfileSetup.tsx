@@ -176,5 +176,4 @@ export default function ProfileSetup({ onComplete, lang, initialProfile }: Profi
       </div>
     </div>
   );
-}  );
 }
