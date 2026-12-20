@@ -2235,6 +2235,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
             <input
               ref={inputRef}
               type="text"
+              aria-label={ui.typeHere}
               value={textInput}
               onChange={(e) => setTextInput(e.target.value)}
               onKeyDown={handleKeyDown}
