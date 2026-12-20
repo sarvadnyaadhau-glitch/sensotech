@@ -21,6 +21,7 @@ import { buildIcarBhoomiSoilReference } from "../lib/agronomy/icar-nbsslup-bhoom
 import { buildMahavedhWeatherSourceReference } from "../lib/agronomy/mahavedh-weather-source";
 import { buildMaharashtraMarketPriceSourceReference } from "../lib/agronomy/msamb-agmarknet-market-reference";
 import { fetchMsambDailyMarketPriceSnapshot } from "../lib/agronomy/msamb-market-prices";
+import { buildFarmRecommendationEvidenceContext } from "../lib/agronomy/farm-recommendation-evidence";
 
 const router = Router();
 const gsdaGroundwaterSource = buildGsdaGroundwaterReference();
@@ -542,8 +543,31 @@ async function createActionPlan(context: ReturnType<typeof buildFarmContext>, la
     "CROPSAP records are dated village-level pest-surveillance observations, not confirmed diagnosis of this farm. Use them only to explain which pest/crop/location was reported and when. Raw treatment text and pesticide/dose instructions are excluded; never invent, repeat or calculate pesticide, fungicide, biological-control products, concentrations, rates, tank mixes or spray intervals.",
     "HORTSAP source rule: the supplied ICAR-NRIIPM report is a 2025 historical reference. It is not a live 2026-27 advisory or current pest forecast. ETL-crossed village counts are historical district-level aggregates, not farm diagnoses, risk probabilities or proof of current pest presence/absence. Do not derive chemical treatments, products or doses from it.",
     "IMD GKMS attached-document rule: inspect the printed bulletin issue date and forecast-validity window. Use it as current evidence only when the issue date is not in the future and the validity window includes today. Retrieval time is not the issue date. If the date or validity is unreadable, missing or expired, do not use it as current. Only apply advisories to crops explicitly listed and compatible crop stages. District forecasts are not exact farm observations. Never repeat or derive pesticide/fungicide/chemical product names, active ingredients, dose rates, concentrations, tank mixes, spray intervals or chemical schedules from the PDF; direct the farmer to local KVK/SAU guidance and current approved labels.",
+    "Use the matched Maharashtra/ICAR evidence supplied in the user context to shape the three recommendation cards and the short action list. Do not ignore relevant matched evidence and replace it with generic advice.",
+    "Crop card: cite the most relevant matched local university crop-production/cropping-system record in the reason or next step when one exists. Do not treat seed/variety references as proof of crop suitability.",
+    "Fertilizer card: use only applicable matched nutrient-management evidence to explain the method; exact quantities still require a lab soil test and a current applicable package.",
+    "Watering card: combine crop stage, verified-fresh sensor evidence, current weather forecast and matched water-management guidance. If one input is missing, say so and give a safe field check.",
+    "Crop-protection actions: when recent CROPSAP surveillance or a location-matched ICAR-NRIIPM module exists, prefer a crop-specific scouting/IPM check over generic pest advice. CROPSAP village records are not farm diagnoses; never give chemical names or doses.",
+    "Use IMD GKMS only after validating the bulletin's printed issue date and forecast-validity window. HORTSAP 2025 and DBSKKV 2023 remain historical references, not current advisories.",
+    "PoCRA village soil ranges and Akola DES statistics are regional/district background only, not selected-farm measurements. MAHABEEJ catalogue entries are seed references, not dealer stock or lot verification.",
+    "GSDA, BHOOMI, MAHAvedh and market-price registry metadata are not live measurements or ingested recommendation evidence in this request. Never infer missing groundwater, map-layer, station or market values from registry metadata.",
     "Always spell the brand SENSOTECH in uppercase.",
   ].join("\n");
+
+  const agronomyEvidenceContext = buildFarmRecommendationEvidenceContext({
+    pdkvSoilScience: pdkv.promptContext,
+    pdkvAgresco2026: pdkv2026.promptContext,
+    mpkv2026: mpkv2026.promptContext,
+    vnmkv2026: vnmkv2026.promptContext,
+    dbskkv2023: dbskkv2023.promptContext,
+    pocraVillageSoil: pocraSoilContext.promptContext,
+    cropsapSurveillance: cropsapContext.promptContext,
+    icarIpm: ipmContext.promptContext,
+    imdGkms: gkmsContext.promptContext,
+    akolaDistrictBaseline: akolaDsaContext.promptContext,
+    mahabeejSeedPortfolio: mahabeejContext.promptContext,
+    hortsapHistorical: hortsapContext.promptContext,
+  });
 
   const userContext = [
     "Farm: " + context.farmName + " (ID: " + context.farmId + ")",
@@ -558,18 +582,7 @@ async function createActionPlan(context: ReturnType<typeof buildFarmContext>, la
     weather.summary,
     satellite,
     cameraScan,
-    pdkv.promptContext,
-    pdkv2026.promptContext,
-    mpkv2026.promptContext,
-    vnmkv2026.promptContext,
-    dbskkv2023.promptContext,
-    pocraSoilContext.promptContext,
-    cropsapContext.promptContext,
-    ipmContext.promptContext,
-    gkmsContext.promptContext,
-    akolaDsaContext.promptContext,
-    mahabeejContext.promptContext,
-    hortsapContext.promptContext,
+    agronomyEvidenceContext,
     "Task: Create a simple action plan for the next 3 days. Do not invent exact fertilizer amounts or irrigation timings.",
   ].join("\n\n");
 
