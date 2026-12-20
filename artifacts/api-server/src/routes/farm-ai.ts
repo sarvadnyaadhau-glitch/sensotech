@@ -37,7 +37,7 @@ router.get("/market-prices/msamb", async (req, res) => {
   }
   try {
     const snapshot = await fetchMsambDailyMarketPriceSnapshot();
-    res.setHeader("Cache-Control", "private, max-age=60");
+    res.setHeader("Cache-Control", "no-store");
     res.json(snapshot);
   } catch (error: unknown) {
     req.log.warn(
@@ -762,23 +762,28 @@ router.post("/pest-watch/10-day", async (req, res) => {
     sunshineDurationSeconds: day.sunshineDurationSeconds,
     precipitationHours: day.precipitationHours,
   }));
+  // Never display district-only CROPSAP records as crop-specific evidence.
+  // buildCropsapContext sets crop only when it found an exact supported crop filter.
+  const cropMatchedAdvisories = cropsap?.crop ? cropsap.advisories : [];
   const assessment = buildTenDayPestWatchReadiness({
     crop: context.crop,
     cropStage: context.cropStage,
     availableForecastDays: weatherDays.length,
-    recentCropsapRecords: cropsap?.advisories.length ?? 0,
+    recentCropsapRecords: cropMatchedAdvisories.length,
     hasFarmerScoutingNotes: Boolean(scoutingNotes),
     hasSavedSatelliteContext: satelliteText.startsWith("Latest saved satellite"),
   });
 
   const language = input.language;
-  const cropSurveillanceSummary = cropsap?.advisories.length
+  const cropSurveillanceSummary = cropMatchedAdvisories.length
     ? language === "mr"
       ? "CROPSAP मध्ये निवडलेल्या जिल्हा/पिकासाठी अलीकडील गावस्तरीय नोंदी आहेत. त्या तुमच्या शेतातील कीड असल्याचा पुरावा नाही."
       : language === "hi"
         ? "CROPSAP में चुने हुए जिले/फसल के लिए हाल की गांव-स्तरीय निगरानी प्रविष्टियां हैं। ये आपके खेत में कीट होने का प्रमाण नहीं हैं।"
         : "Recent village-level CROPSAP surveillance records were found for the selected district/crop. They are not proof of a pest in this farm."
-    : cropsap?.notice ?? "No recent location-matched CROPSAP surveillance record was available.";
+    : !cropsap?.crop && cropsap?.available
+      ? "CROPSAP returned district-level data but no exact crop filter matched; those records are not treated as crop-specific evidence."
+      : cropsap?.notice ?? "No recent crop-matched CROPSAP surveillance record was available.";
   const summary = language === "mr"
     ? "पुढील १० दिवसांचे हवामान उपलब्ध असले तरी या पिकासाठी व प्रदेशासाठी प्रमाणित स्थानिक पीक-कीड अंदाज मॉडेल नोंदणीकृत नाही. त्यामुळे कीड येण्याची शक्यता किंवा तारीख सांगितलेली नाही."
     : language === "hi"
@@ -805,12 +810,12 @@ router.post("/pest-watch/10-day", async (req, res) => {
         : "The weather provider did not return a usable 10-day forecast. Do not infer weather favourability.",
     },
     surveillance: {
-      available: cropsap?.available ?? false,
+      available: Boolean(cropsap?.crop && cropMatchedAdvisories.length),
       sourceUrl: cropsap?.sourceUrl ?? "https://cropsap.maharashtra.gov.in/",
       retrievedAt: cropsap?.retrievedAt ?? null,
       district: cropsap?.district ?? null,
       cropFilter: cropsap?.crop ?? null,
-      records: cropsap?.advisories ?? [],
+      records: cropMatchedAdvisories,
       notice: cropSurveillanceSummary,
     },
     satellite: {
