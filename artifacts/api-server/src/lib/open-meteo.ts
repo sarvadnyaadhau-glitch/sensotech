@@ -141,7 +141,14 @@ export async function geocodeOpenMeteoLocation(location: string): Promise<{
   if (hosts.apiKey) url.searchParams.set("apikey", hosts.apiKey);
 
   const response = await fetch(url, { signal: AbortSignal.timeout(10_000) });
-  if (!response.ok) throw new Error("OPEN_METEO_GEOCODING_FAILED");
+  if (!response.ok) {
+    const upstreamBody = (await response.text().catch(() => ""))
+      .replace(/\\s+/g, " ")
+      .slice(0, 500);
+    throw new Error(
+      `OPEN_METEO_GEOCODING_FAILED: HTTP ${response.status}; ${upstreamBody || "empty response body"}`,
+    );
+  }
 
   const payload = (await response.json()) as { results?: GeocodedPlace[] };
   const place = payload.results?.[0];
@@ -232,7 +239,14 @@ export async function fetchOpenMeteoForecast(
   if (hosts.apiKey) url.searchParams.set("apikey", hosts.apiKey);
 
   const response = await fetch(url, { signal: AbortSignal.timeout(12_000) });
-  if (!response.ok) throw new Error("OPEN_METEO_FORECAST_FAILED");
+  if (!response.ok) {
+    const upstreamBody = (await response.text().catch(() => ""))
+      .replace(/\\s+/g, " ")
+      .slice(0, 500);
+    throw new Error(
+      `OPEN_METEO_FORECAST_FAILED: HTTP ${response.status}; ${upstreamBody || "empty response body"}`,
+    );
+  }
 
   const raw = (await response.json()) as OpenMeteoRawResponse;
   const current = raw.current ?? {};
