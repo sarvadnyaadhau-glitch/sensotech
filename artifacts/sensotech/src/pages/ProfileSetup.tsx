@@ -7,6 +7,8 @@ interface Profile {
   name: string;
   mobile: string;
   address: string;
+  marketLocation?: string;
+  crop?: string;
 }
 
 interface ProfileSetupProps {
@@ -43,9 +45,16 @@ export default function ProfileSetup({ onComplete, lang, initialProfile }: Profi
       throw new Error("Your account is still loading. Please try again.");
     }
 
+    const rawProfile = user.unsafeMetadata.sensotechProfile;
+    const existingProfile =
+      rawProfile && typeof rawProfile === "object" && !Array.isArray(rawProfile)
+        ? rawProfile as Record<string, unknown>
+        : {};
+
     await user.updateMetadata({
       unsafeMetadata: {
         sensotechProfile: {
+          ...existingProfile,
           name: name.trim(),
           mobile: normalizedMobile,
           address: address.trim() || "Akola, Maharashtra",
@@ -60,6 +69,12 @@ export default function ProfileSetup({ onComplete, lang, initialProfile }: Profi
       name: name.trim(),
       mobile: normalizedMobile,
       address: address.trim() || "Akola, Maharashtra",
+      marketLocation: typeof existingProfile.marketLocation === "string"
+        ? existingProfile.marketLocation
+        : initialProfile?.marketLocation,
+      crop: typeof existingProfile.crop === "string"
+        ? existingProfile.crop
+        : initialProfile?.crop,
     });
   };
 
