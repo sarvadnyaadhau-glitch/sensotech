@@ -14,6 +14,9 @@ import { apiFetch } from "@/lib/api-url";
 import { type Language } from "@/lib/translations";
 import { useSensorData } from "@/lib/useSensorData";
 
+// One optimized Unsplash commodity photo is reused across the page and metric cards.
+const MARKET_COMMODITY_IMAGE = "https://images.unsplash.com/photo-1709236550338-e2bcc3beee70?auto=format&fit=crop&w=1600&q=58";
+
 type MarketPriceRecord = {
   reportDate: string;
   commodity: string;
@@ -444,7 +447,9 @@ export default function MarketPrices({
     : "—";
 
   return (
-    <main className="market-prices-page min-h-screen pb-16">
+    <>
+      <link rel="preload" as="image" href={MARKET_COMMODITY_IMAGE} />
+      <main className="market-prices-page min-h-screen pb-16">
       <style>{`
         .market-prices-page {
           position: relative; isolation: isolate; min-height: 100dvh; overflow: hidden;
@@ -453,7 +458,7 @@ export default function MarketPrices({
             linear-gradient(180deg, rgba(4,13,9,.40) 0%, rgba(4,13,9,.66) 24%, rgba(5,14,9,.91) 55%, #07100d 100%),
             radial-gradient(900px 520px at 82% -8%, rgba(16,185,129,.18), transparent 62%),
             radial-gradient(680px 420px at -10% 30%, rgba(34,197,94,.09), transparent 62%),
-            url("https://images.unsplash.com/photo-1775931438381-7827b44e2ba3?auto=format&fit=crop&w=2400&q=82") center top / cover no-repeat fixed;
+            url("${MARKET_COMMODITY_IMAGE}") center top / cover no-repeat fixed;
         }
         .market-prices-page::before {
           content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: .2;
