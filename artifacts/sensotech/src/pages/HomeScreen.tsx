@@ -120,14 +120,14 @@ export default function HomeScreen({ profile, onFarmClick, onNav, activeNav, lan
                 onClick={onOpenCamera}
                 aria-label="Open SENSOTECH Camera AI"
                 title="Camera AI"
-                className="relative flex h-10 w-10 items-center justify-center rounded-full border border-emerald-300/50 bg-emerald-400/15 text-emerald-200 shadow-[0_0_18px_rgba(52,211,153,0.16)] transition hover:bg-emerald-400/25 active:scale-95"
+                className="sens-adaptive-touch-target relative flex h-10 w-10 items-center justify-center rounded-full border border-emerald-300/50 bg-emerald-400/15 text-emerald-200 shadow-[0_0_18px_rgba(52,211,153,0.16)] transition hover:bg-emerald-400/25 active:scale-95"
               >
                 <Camera size={20} />
                 <span className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-lime-300 ring-2 ring-[#061a0b]" />
               </button>
               <button
                 onClick={() => setShowProfile(true)}
-                className="w-11 h-11 rounded-full flex items-center justify-center font-bold text-lg relative"
+                className="sens-adaptive-touch-target w-11 h-11 rounded-full flex items-center justify-center font-bold text-lg relative"
                 style={{
                   background: "linear-gradient(135deg, #16a34a, #4ade80)",
                   boxShadow: "0 0 0 2px rgba(74, 222, 128, 0.4)",
@@ -214,11 +214,11 @@ export default function HomeScreen({ profile, onFarmClick, onNav, activeNav, lan
           className="sens-app-bottom-nav bottom-nav fixed bottom-0 left-0 right-0 flex items-center justify-around px-6 py-3"
           style={{ background: "rgba(0, 10, 0, 0.88)", border: "1px solid rgba(74, 222, 128, 0.15)", borderBottom: "none" }}
         >
-          <button onClick={() => onNav("chat")} className="flex flex-col items-center gap-1 py-2 px-4">
+          <button onClick={() => onNav("chat")} className="sens-adaptive-nav-item flex flex-col items-center justify-center gap-1 py-2 px-4">
             <span className="text-2xl" style={{ opacity: activeNav === "chat" ? 1 : 0.4, transform: activeNav === "chat" ? "scale(1.15)" : "scale(1)", transition: "all 0.2s" }}>💬</span>
             <span className="text-xs font-medium" style={{ color: activeNav === "chat" ? "#4ade80" : "rgba(255,255,255,0.4)" }}>{t(lang, "community")}</span>
           </button>
-          <button onClick={() => onNav("home")} className="flex flex-col items-center gap-1 py-2 px-4">
+          <button onClick={() => onNav("home")} className="sens-adaptive-nav-item flex flex-col items-center justify-center gap-1 py-2 px-4">
             <div
               className="w-12 h-12 rounded-full flex items-center justify-center"
               style={{ background: activeNav === "home" ? "linear-gradient(135deg, #16a34a, #4ade80)" : "rgba(74, 222, 128, 0.1)", border: "2px solid rgba(74, 222, 128, 0.4)", transition: "all 0.2s" }}
@@ -227,7 +227,7 @@ export default function HomeScreen({ profile, onFarmClick, onNav, activeNav, lan
             </div>
             <span className="text-xs font-medium" style={{ color: activeNav === "home" ? "#4ade80" : "rgba(255,255,255,0.4)" }}>{t(lang, "home")}</span>
           </button>
-          <button onClick={() => onNav("news")} className="flex flex-col items-center gap-1 py-2 px-4">
+          <button onClick={() => onNav("news")} className="sens-adaptive-nav-item flex flex-col items-center justify-center gap-1 py-2 px-4">
             <span className="text-2xl" style={{ opacity: activeNav === "news" ? 1 : 0.4, transform: activeNav === "news" ? "scale(1.15)" : "scale(1)", transition: "all 0.2s" }}>📰</span>
             <span className="text-xs font-medium" style={{ color: activeNav === "news" ? "#4ade80" : "rgba(255,255,255,0.4)" }}>{t(lang, "news")}</span>
           </button>
@@ -239,7 +239,7 @@ export default function HomeScreen({ profile, onFarmClick, onNav, activeNav, lan
         <div className="fixed inset-0 z-50 flex items-center justify-center px-4">
           <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setShowProfile(false)} />
           <div className="relative w-full max-w-sm rounded-2xl p-6" style={{ background: "rgba(5, 20, 5, 0.95)", border: "1px solid rgba(74, 222, 128, 0.3)" }}>
-            <button onClick={() => setShowProfile(false)} className="absolute top-4 right-4 w-8 h-8 rounded-full flex items-center justify-center text-white/60 hover:text-white" style={{ background: "rgba(255,255,255,0.05)" }}>✕</button>
+            <button onClick={() => setShowProfile(false)} className="sens-adaptive-touch-target absolute top-4 right-4 w-8 h-8 rounded-full flex items-center justify-center text-white/60 hover:text-white" style={{ background: "rgba(255,255,255,0.05)" }}>✕</button>
             <div className="flex flex-col items-center mb-6">
               <div className="w-20 h-20 rounded-full flex items-center justify-center text-3xl font-black text-white mb-3" style={{ background: "linear-gradient(135deg, #16a34a, #4ade80)" }}>
                 {profile.name.charAt(0).toUpperCase()}
