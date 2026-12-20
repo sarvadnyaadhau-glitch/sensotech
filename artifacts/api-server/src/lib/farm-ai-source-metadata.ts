@@ -15,6 +15,7 @@ export type FarmAiActionPlanSourceMetadataInput = {
   akolaDsaContext: unknown;
   mahabeejContext: unknown;
   hortsapContext: unknown;
+  gsdaGroundwaterSource: unknown;
   fallback?: boolean;
 };
 
@@ -43,6 +44,7 @@ export function buildFarmAiActionPlanSourceMetadata(
     akolaDsaContext: input.akolaDsaContext,
     mahabeejContext: input.mahabeejContext,
     hortsapContext: input.hortsapContext,
+    gsdaGroundwaterSource: input.gsdaGroundwaterSource,
     ...(input.fallback === true ? { fallback: true } : {}),
   };
 }
