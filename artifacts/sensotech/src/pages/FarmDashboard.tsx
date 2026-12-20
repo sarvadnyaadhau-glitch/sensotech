@@ -813,8 +813,8 @@ export default function FarmDashboard({
               </p>
               <button
                 onClick={startListening}
-                aria-label="Start voice input"
-                title="Start voice input"
+                aria-label={lang === "mr" ? "आवाज सुरू करा" : lang === "hi" ? "आवाज़ शुरू करें" : "Start voice input"}
+                title={lang === "mr" ? "आवाज सुरू करा" : lang === "hi" ? "आवाज़ शुरू करें" : "Start voice input"}
                 className="sens-icon-button mt-4 w-16 h-16 rounded-full flex items-center justify-center"
                 style={{
                   background: "linear-gradient(135deg,#15803d,#4ade80)",
