@@ -585,7 +585,7 @@ function AuthenticatedApp() {
         currentFarmName={currentFarmName}
         farmId={activeFarm || defaultFarmId}
         allowLegacyMauliFeed={isAdmin}
-        farmerLocation={getSavedWeatherLocation() || profile.address || profile.marketLocation || ""}
+        farmerLocation={getSavedWeatherLocation() || AKOLA_WEATHER_LOCATION}
         farmerCrop={profile.crop ?? ""}
         onFarmerContextChange={updateFarmerContext}
         onBack={() => setStep("home")}
