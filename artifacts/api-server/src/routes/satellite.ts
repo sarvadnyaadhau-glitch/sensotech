@@ -5,6 +5,7 @@ import { getSatelliteEvalscript, isSatelliteLayer, type SatelliteLayer } from ".
 import { getSentinel1Evalscript, isSentinel1Layer, type Sentinel1Layer } from "../lib/satellite-sar";
 import { getNasaGibsBounds, getNasaGibsLayer, isNasaGibsLayer, requestNasaGibsImage, type NasaGibsLayer } from "../lib/satellite-nasa";
 import { getSatelliteReportLayerCatalog } from "../lib/satellite-report";
+import { buildSatellitePestWatchWindows, SATELLITE_PEST_WATCH_LAYER_IDS } from "../lib/satellite-pest-watch";
 import { isEcostressLayer, requestEcostressPreview } from "../lib/satellite-ecostress";
 import { BHOONIDHI_COLLECTIONS, isBhoonidhiConfigured, requestBhoonidhiCollectionPreview } from "../lib/satellite-bhoonidhi";
 import {
@@ -1105,16 +1106,10 @@ router.post("/ask", async (req, res) => {
         ...catalog.filter((item) => item.mode === "ecostress"),
         ...catalog.filter((item) => item.mode === "sentinel-2").slice(4),
       ];
-      const rangeStartMs = Date.parse(from + "T00:00:00Z");
-      const totalRangeDays = Math.floor(rangeDays) + 1;
-      const baselineDayCount = Math.floor(totalRangeDays / 2);
-      const recentWindowStart = new Date(rangeStartMs + baselineDayCount * 86_400_000).toISOString().slice(0, 10);
-      const baselineWindowEnd = new Date(Date.parse(recentWindowStart + "T00:00:00Z") - 86_400_000).toISOString().slice(0, 10);
-      const pestWindows = [
-        { id: "baseline", label: "Earlier baseline composite", from, to: baselineWindowEnd },
-        { id: "recent", label: "Recent composite", from: recentWindowStart, to },
-      ];
-      const pestLayerIds = ["true-color", "ndvi", "ndre", "ndmi", "vh-backscatter"] as const;
+      const pestWindows = pestWatchMode ? buildSatellitePestWatchWindows(from, to) : [];
+      const pestLayerIds = SATELLITE_PEST_WATCH_LAYER_IDS;
+      const baselineWindowEnd = pestWindows[0]?.to ?? to;
+      const recentWindowStart = pestWindows[1]?.from ?? from;
       const reportJobs = pestWatchMode
         ? pestWindows.flatMap((window) => pestLayerIds.map((layerId) => {
             const sourceLayer = catalog.find((item) => item.id === layerId);
@@ -1253,7 +1248,9 @@ router.post("/ask", async (req, res) => {
         .map((item) => item.label);
       if (!reportImages.length) {
         res.status(502).json({
-          error: "No usable satellite images could be collected for this field report. Check the date range and satellite provider connections.",
+          error: pestWatchMode
+            ? "No usable Sentinel-2/Sentinel-1 images could be collected for the baseline and recent pest-scouting windows. Check the farm boundary, CDSE connection, cloud cover and date range."
+            : "No usable satellite images could be collected for this field report. Check the date range and satellite provider connections.",
         });
         return;
       }
@@ -1275,7 +1272,9 @@ router.post("/ask", async (req, res) => {
         .join("\n");
       const unavailableContext = unavailableLayers.length
         ? "Unavailable images (not analysed): " + unavailableLayers.join(", ")
-        : "All catalogue layers returned a usable image.";
+        : pestWatchMode
+          ? "All 10 targeted baseline/recent pest-scouting image composites returned a usable image."
+          : "All selected catalogue layers returned a usable image.";
       const systemPrompt = [
         "You are SENSOTECH Multi-Layer Satellite Field Analyst for Indian farmers.",
         "Reply only in " + answerLanguage + ". Use simple, practical words a farmer can understand.",
