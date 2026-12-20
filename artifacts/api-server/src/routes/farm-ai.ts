@@ -20,12 +20,33 @@ import { buildGsdaGroundwaterReference } from "../lib/agronomy/gsda-groundwater-
 import { buildIcarBhoomiSoilReference } from "../lib/agronomy/icar-nbsslup-bhoomi-soil-reference";
 import { buildMahavedhWeatherSourceReference } from "../lib/agronomy/mahavedh-weather-source";
 import { buildMaharashtraMarketPriceSourceReference } from "../lib/agronomy/msamb-agmarknet-market-reference";
+import { fetchMsambDailyMarketPriceSnapshot } from "../lib/agronomy/msamb-market-prices";
 
 const router = Router();
 const gsdaGroundwaterSource = buildGsdaGroundwaterReference();
 const icarBhoomiSoilReference = buildIcarBhoomiSoilReference();
 const mahavedhWeatherSource = buildMahavedhWeatherSourceReference();
 const marketPriceSources = buildMaharashtraMarketPriceSourceReference();
+
+router.get("/market-prices/msamb", async (req, res) => {
+  if (!getAuth(req).userId) {
+    res.status(401).json({ error: "Authentication required." });
+    return;
+  }
+  try {
+    const snapshot = await fetchMsambDailyMarketPriceSnapshot();
+    res.setHeader("Cache-Control", "private, max-age=60");
+    res.json(snapshot);
+  } catch (error: unknown) {
+    req.log.warn(
+      { err: error instanceof Error ? error.message : String(error) },
+      "MSAMB daily market-price report unavailable",
+    );
+    res.status(502).json({
+      error: "Official MSAMB daily market prices are temporarily unavailable. Please retry or open the official report.",
+    });
+  }
+});
 
 router.get("/cropsap/filters", async (req, res) => {
   if (!getAuth(req).userId) {
