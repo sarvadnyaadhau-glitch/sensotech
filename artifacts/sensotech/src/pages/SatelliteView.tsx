@@ -1933,7 +1933,7 @@ export default function SatelliteView({
               <>
                 <p className="mt-2 text-[10px] leading-relaxed text-white/45">
                   {farmWeather.provider} forecast · {farmWeather.isStale ? "saved data; live refresh unavailable" : "retrieved " + new Date(farmWeather.fetchedAt).toLocaleString("en-IN")}.
-                  {farmWeather.provider === "MET Norway" ? " Data licensed under CC BY 4.0; ET₀ and shallow-soil model values are not supplied by this fallback source." : ""}
+                  {farmWeather.provider === "MET Norway" ? <> Data licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer" className="underline">CC BY 4.0</a>; ET₀ and shallow-soil model values are not supplied by this fallback source.</> : ""}
                 </p>
                 <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
                   {[
