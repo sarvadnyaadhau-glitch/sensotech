@@ -1626,7 +1626,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
                     key={ex}
                     onClick={() => handleExampleTap(ex)}
                     disabled={isbusy}
-                    className="text-left rounded-xl px-4 py-3 transition-all duration-150 active:scale-95"
+                    className="sens-secondary-button sens-secondary-button--pill text-left rounded-xl px-4 py-3 transition-all duration-150"
                     style={{
                       background: "rgba(74,222,128,0.06)",
                       border: "1px solid rgba(74,222,128,0.18)",

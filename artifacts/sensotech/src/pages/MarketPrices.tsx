@@ -456,7 +456,7 @@ export default function MarketPrices({
             </div>
           </div>
           <button type="button" onClick={() => void loadReport(true)} disabled={loading || refreshing}
-            className="flex h-10 shrink-0 items-center gap-2 rounded-xl border px-3 text-xs font-semibold transition-colors hover:bg-white/5 disabled:opacity-50"
+            className="sens-secondary-button sens-secondary-button--compact flex h-10 shrink-0 items-center gap-2 rounded-xl px-3 text-xs font-semibold disabled:opacity-50"
             style={{ borderColor: "var(--hairline)", color: "var(--text-2)" }}>
             <RefreshCw size={15} className={refreshing ? "animate-spin" : ""} />
             <span className="hidden sm:inline">{copy.refresh}</span>
@@ -505,7 +505,7 @@ export default function MarketPrices({
               <p className="text-sm font-semibold text-red-200">{copy.errorTitle}</p>
               <p className="mt-1 text-xs text-red-100/75">{error}</p>
             </div>
-            <button type="button" onClick={() => void loadReport(true)} className="rounded-lg border border-red-200/20 px-3 py-2 text-xs font-semibold text-red-100 hover:bg-red-200/10">{copy.retry}</button>
+            <button type="button" onClick={() => void loadReport(true)} className="sens-secondary-button sens-secondary-button--compact rounded-lg px-3 py-2 text-xs font-semibold">{copy.retry}</button>
           </div>
         )}
 
@@ -518,14 +518,14 @@ export default function MarketPrices({
             <div className="rounded-xl border p-3" style={{ borderColor: "var(--hairline)" }}>
               <div className="flex items-center justify-between gap-2">
                 <p className="text-xs" style={{ color: "var(--text-3)" }}>{copy.locationLabel}</p>
-                {!editingLocation && <button type="button" onClick={() => { setLocationDraft(marketLocation); setEditingLocation(true); setContextSaveError(""); }} className="text-xs font-semibold text-emerald-300">{copy.change}</button>}
+                {!editingLocation && <button type="button" onClick={() => { setLocationDraft(marketLocation); setEditingLocation(true); setContextSaveError(""); }} className="sens-secondary-button sens-secondary-button--text text-xs font-semibold">{copy.change}</button>}
               </div>
               {editingLocation ? (
                 <div className="mt-2">
                   <input value={locationDraft} onChange={(event) => setLocationDraft(event.target.value)} placeholder={copy.locationPlaceholder} maxLength={180} className="h-10 w-full rounded-lg border bg-transparent px-3 text-sm outline-none focus:border-emerald-400/60" style={{ borderColor: "var(--hairline)", color: "var(--text-1)" }} />
                   <div className="mt-2 flex gap-2">
                     <button type="button" onClick={() => void saveLocation()} disabled={savingContext || !locationDraft.trim()} className="rounded-lg bg-emerald-400/15 px-3 py-1.5 text-xs font-semibold text-emerald-200 disabled:opacity-50">{copy.save}</button>
-                    <button type="button" onClick={() => { setEditingLocation(false); setLocationDraft(marketLocation); }} className="rounded-lg px-3 py-1.5 text-xs" style={{ color: "var(--text-3)" }}>{copy.cancel}</button>
+                    <button type="button" onClick={() => { setEditingLocation(false); setLocationDraft(marketLocation); }} className="sens-secondary-button sens-secondary-button--compact rounded-lg px-3 py-1.5 text-xs" style={{ color: "var(--text-3)" }}>{copy.cancel}</button>
                   </div>
                 </div>
               ) : <p className="mt-1 text-sm font-semibold">{marketLocation || copy.notSet}</p>}
@@ -533,14 +533,14 @@ export default function MarketPrices({
             <div className="rounded-xl border p-3" style={{ borderColor: "var(--hairline)" }}>
               <div className="flex items-center justify-between gap-2">
                 <p className="text-xs" style={{ color: "var(--text-3)" }}>{copy.cropLabel}</p>
-                {!editingCrop && <button type="button" onClick={() => { setCropDraft(crop); setEditingCrop(true); setContextSaveError(""); }} className="text-xs font-semibold text-emerald-300">{copy.change}</button>}
+                {!editingCrop && <button type="button" onClick={() => { setCropDraft(crop); setEditingCrop(true); setContextSaveError(""); }} className="sens-secondary-button sens-secondary-button--text text-xs font-semibold">{copy.change}</button>}
               </div>
               {editingCrop ? (
                 <div className="mt-2">
                   <input value={cropDraft} onChange={(event) => setCropDraft(event.target.value)} placeholder={copy.cropPlaceholder} maxLength={80} className="h-10 w-full rounded-lg border bg-transparent px-3 text-sm outline-none focus:border-emerald-400/60" style={{ borderColor: "var(--hairline)", color: "var(--text-1)" }} />
                   <div className="mt-2 flex gap-2">
                     <button type="button" onClick={() => void saveCrop()} disabled={savingContext} className="rounded-lg bg-emerald-400/15 px-3 py-1.5 text-xs font-semibold text-emerald-200 disabled:opacity-50">{copy.save}</button>
-                    <button type="button" onClick={() => { setEditingCrop(false); setCropDraft(crop); }} className="rounded-lg px-3 py-1.5 text-xs" style={{ color: "var(--text-3)" }}>{copy.cancel}</button>
+                    <button type="button" onClick={() => { setEditingCrop(false); setCropDraft(crop); }} className="sens-secondary-button sens-secondary-button--compact rounded-lg px-3 py-1.5 text-xs" style={{ color: "var(--text-3)" }}>{copy.cancel}</button>
                   </div>
                 </div>
               ) : <p className="mt-1 text-sm font-semibold">{crop || copy.notSet}</p>}

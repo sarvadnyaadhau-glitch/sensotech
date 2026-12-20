@@ -443,7 +443,7 @@ export default function FarmDashboard({
                 <button
                   type="button"
                   onClick={() => saveWeatherLocation(AKOLA_WEATHER_LOCATION)}
-                  className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-white/10 px-3 text-xs font-medium text-white/65"
+                  className="sens-secondary-button sens-secondary-button--compact inline-flex h-11 items-center justify-center gap-2 rounded-xl px-3 text-xs font-medium"
                 >
                   <RotateCcw size={13} /> Akola
                 </button>

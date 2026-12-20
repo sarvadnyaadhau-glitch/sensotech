@@ -1160,3 +1160,163 @@ input, textarea, select {
     animation-duration: 0.01ms !important;
   }
 }
+
+
+/* SENSOTECH primary action buttons: clear emphasis with restrained motion. */
+.sens-primary-button {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 48px;
+  border: 1px solid rgba(190, 242, 100, 0.55) !important;
+  border-radius: 12px !important;
+  background: linear-gradient(135deg, #16a34a 0%, #4ade80 58%, #bef264 100%) !important;
+  color: #07150b !important;
+  font-weight: 750 !important;
+  letter-spacing: -0.01em;
+  box-shadow: 0 8px 22px rgba(34, 197, 94, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+  transition:
+    transform 190ms cubic-bezier(.2, .8, .2, 1),
+    box-shadow 220ms ease,
+    filter 220ms ease;
+}
+.sens-primary-button::after {
+  position: absolute;
+  top: -140%;
+  left: -38%;
+  width: 28%;
+  height: 380%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .34), transparent);
+  content: "";
+  opacity: 0;
+  pointer-events: none;
+  transform: translate3d(-190%, 0, 0) rotate(24deg);
+}
+.sens-primary-button:hover:not(:disabled) {
+  filter: brightness(1.035);
+  box-shadow:
+    0 10px 24px rgba(34, 197, 94, 0.22),
+    0 0 18px rgba(74, 222, 128, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24) !important;
+  transform: translateY(-1.5px);
+}
+.sens-primary-button:hover:not(:disabled)::after {
+  opacity: 1;
+  animation: sens-primary-button-shine 720ms cubic-bezier(.2, .7, .2, 1) 1;
+}
+.sens-primary-button:active:not(:disabled) {
+  filter: brightness(.985);
+  box-shadow: inset 0 2px 7px rgba(3, 18, 7, .16) !important;
+  transform: translateY(0) scale(.985);
+  transition-duration: 90ms;
+}
+.sens-primary-button:focus-visible {
+  outline: 2px solid #bef264;
+  outline-offset: 3px;
+}
+.sens-primary-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.48;
+  filter: saturate(0.65);
+  box-shadow: none !important;
+  transform: none;
+}
+.sens-primary-button:disabled::after {
+  display: none;
+}
+@keyframes sens-primary-button-shine {
+  0% { opacity: 0; transform: translate3d(-190%, 0, 0) rotate(24deg); }
+  18% { opacity: .62; }
+  100% { opacity: 0; transform: translate3d(470%, 0, 0) rotate(24deg); }
+}
+
+/* SENSOTECH secondary action buttons: dark forest surface, precise border, quiet depth. */
+.sens-secondary-button {
+  display: inline-flex;
+  min-height: 42px;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  border: 1px solid rgba(137, 164, 145, .24) !important;
+  border-radius: 12px !important;
+  background: linear-gradient(180deg, rgba(24, 39, 30, .96), rgba(14, 25, 19, .96)) !important;
+  color: #dce9df !important;
+  font-weight: 600;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .045),
+    0 3px 12px rgba(0, 0, 0, .14) !important;
+  transition:
+    transform 180ms cubic-bezier(.2, .75, .25, 1),
+    border-color 180ms ease,
+    background 180ms ease,
+    box-shadow 180ms ease,
+    color 180ms ease;
+}
+.sens-secondary-button:hover:not(:disabled) {
+  border-color: rgba(74, 222, 128, .42) !important;
+  background: linear-gradient(180deg, rgba(27, 49, 36, .98), rgba(17, 34, 24, .98)) !important;
+  color: #f0fff4 !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .065),
+    0 6px 16px rgba(0, 0, 0, .18),
+    0 0 14px rgba(74, 222, 128, .085) !important;
+  transform: translateY(-1px);
+}
+.sens-secondary-button:active:not(:disabled) {
+  background: rgba(13, 27, 18, .98) !important;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, .2) !important;
+  transform: translateY(0) scale(.985);
+  transition-duration: 90ms;
+}
+.sens-secondary-button:focus-visible {
+  outline: 2px solid rgba(134, 239, 172, .85);
+  outline-offset: 3px;
+}
+.sens-secondary-button:disabled {
+  cursor: not-allowed;
+  opacity: .45;
+  box-shadow: none !important;
+  transform: none;
+}
+.sens-secondary-button--compact {
+  min-height: 34px;
+  padding: .4rem .72rem;
+  border-radius: 10px !important;
+  font-size: .75rem;
+}
+.sens-secondary-button--pill {
+  min-height: 38px;
+  padding: .5rem .88rem;
+  border-radius: 999px !important;
+  text-align: left;
+  font-size: .78rem;
+}
+.sens-secondary-button--text {
+  min-height: 0;
+  padding: .18rem .3rem;
+  border-color: transparent !important;
+  border-radius: 8px !important;
+  background: transparent !important;
+  color: #a9d9b7 !important;
+  box-shadow: none !important;
+}
+.sens-secondary-button--text:hover:not(:disabled) {
+  border-color: transparent !important;
+  background: rgba(74, 222, 128, .075) !important;
+  color: #dcfce7 !important;
+  box-shadow: none !important;
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sens-primary-button,
+  .sens-primary-button::after,
+  .sens-secondary-button {
+    animation: none !important;
+    transition: none !important;
+  }
+  .sens-primary-button:hover:not(:disabled),
+  .sens-secondary-button:hover:not(:disabled) {
+    transform: none;
+  }
+}
