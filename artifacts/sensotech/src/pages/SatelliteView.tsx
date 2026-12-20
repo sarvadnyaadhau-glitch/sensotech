@@ -1217,7 +1217,7 @@ export default function SatelliteView({
 <body>
   <h1>SENSOTECH — ${escapeHtml(currentFarmName)}</h1>
   <h2>Multi-layer satellite field report</h2>
-  <p class="meta">${escapeHtml(dateLabel)} · ${satelliteReportImages.length}/${satelliteReportRequestedCount || 45} images included · Generated: ${escapeHtml(satelliteReportGeneratedAt || "")}</p>
+  <p class="meta">${escapeHtml(dateLabel)} · ${satelliteReportImages.length}/${satelliteReportRequestedCount || 53} images included · Generated: ${escapeHtml(satelliteReportGeneratedAt || "")}</p>
   <section class="report-text">${escapeHtml(satelliteReport)}</section>
   <section>
     <h2>Satellite image evidence</h2>
