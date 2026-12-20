@@ -143,6 +143,7 @@ export function buildMaharashtraMarketPriceSourceReference() {
     qualityAndDecisionSafeguards: {
       sourceUploadsCanBeDelayedOrIncomplete: true,
       verifyReportDateAndRetrievalTime: true,
+      neverConvertMissingPricesToZero: true,
       contactApmcBeforeSaleDecision: true,
       spotWholesalePriceNotFarmGateNetRealization: true,
       excludeTransportCommissionHandlingAndQualityDeductionsUnlessKnown: true,
