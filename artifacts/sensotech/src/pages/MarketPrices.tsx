@@ -450,9 +450,10 @@ export default function MarketPrices({
           position: relative; isolation: isolate; min-height: 100dvh; overflow: hidden;
           color: var(--text-1, #effcf3);
           background:
-            radial-gradient(900px 520px at 82% -8%, rgba(16,185,129,.17), transparent 62%),
+            linear-gradient(180deg, rgba(4,13,9,.40) 0%, rgba(4,13,9,.66) 24%, rgba(5,14,9,.91) 55%, #07100d 100%),
+            radial-gradient(900px 520px at 82% -8%, rgba(16,185,129,.18), transparent 62%),
             radial-gradient(680px 420px at -10% 30%, rgba(34,197,94,.09), transparent 62%),
-            linear-gradient(160deg, #07110d 0%, #091710 48%, #07100d 100%);
+            url("https://images.unsplash.com/photo-1775931438381-7827b44e2ba3?auto=format&fit=crop&w=2400&q=82") center top / cover no-repeat fixed;
         }
         .market-prices-page::before {
           content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: .2;
@@ -824,6 +825,11 @@ export default function MarketPrices({
               {copy.agmarknetLink} <ExternalLink size={12} />
             </a>
           </div>
+          <p className="mt-5 border-t border-white/[0.07] pt-4 text-[10px] text-emerald-100/35">
+            Background photo: <a href="https://unsplash.com/photos/aerial-view-of-a-farm-field-with-rows-of-crops-u-epjX1aCd8" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 transition hover:text-emerald-100/70">Bernd Dittrich / Unsplash</a>
+            <span className="mx-1.5">·</span>
+            <a href="https://unsplash.com/license" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 transition hover:text-emerald-100/70">Unsplash License</a>
+          </p>
         </section>
       </div>
     </main>
