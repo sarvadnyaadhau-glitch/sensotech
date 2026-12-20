@@ -256,6 +256,53 @@ type IcarBhoomiVoiceSource = {
   notice: string;
 };
 
+type MahavedhWeatherSource = {
+  registered: boolean;
+  dataIngested: boolean;
+  stationLevelFeedVerified: boolean;
+  apiContractVerified: boolean;
+  farmSpecificWeatherAvailable: boolean;
+  recommendationReady: boolean;
+  agency: string;
+  implementationPartner: string;
+  portalUrl: string;
+  publicRainfallPageUrl: string;
+  publicRainfallTimingUrl: string;
+  governmentAuditTermsUrl: string;
+  skymetApiRequestUrl: string;
+  pocraInstitutionalReferenceUrl: string;
+  documentedParameters: Array<{ id: string; label: string; unit: string }>;
+  documentedSamplingIntervalMinutes: number;
+  publicRainfallSummary: {
+    available: boolean;
+    aggregationWindow: string;
+    correctionWindowDays: number;
+    stationLevelRecordsExposedToSENSOTECH: boolean;
+    notice: string;
+  };
+  stationCountEvidence: Array<{ count: number; sourceLabel: string; sourceUrl: string; scope: string }>;
+  stationCountDiscrepancy: { unresolved: boolean; notice: string };
+  apiAccess: {
+    skymetAdvertisesAwsLiveAndHistoricalWeatherApis: boolean;
+    publicUnauthenticatedStationApiVerified: boolean;
+    credentialsOrCommercialTermsVerified: boolean;
+    status: string;
+    notice: string;
+  };
+  institutionalIntegration: {
+    pocraReportMentionsMahavedhHistoricalWeatherIntegratedThroughApis: boolean;
+    sourceUrl: string;
+    notice: string;
+  };
+  qualityControls: {
+    rainfallMayBeRevisedWithinDays: number;
+    independentStationQualityValidationRequired: boolean;
+    reported2026JalnaTamperingInvestigationUrl: string;
+    notice: string;
+  };
+  notice: string;
+};
+
 type Phase = "idle" | "listening" | "processing" | "speaking";
 
 type CropFlowState =
@@ -705,6 +752,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
   const [hortsapSource, setHortsapSource] = useState<HortsapVoiceSource | null>(null);
   const [gsdaGroundwaterSource, setGsdaGroundwaterSource] = useState<GsdaGroundwaterVoiceSource | null>(null);
   const [icarBhoomiSoilReference, setIcarBhoomiSoilReference] = useState<IcarBhoomiVoiceSource | null>(null);
+  const [mahavedhWeatherSource, setMahavedhWeatherSource] = useState<MahavedhWeatherSource | null>(null);
   const [selectedCrop, setSelectedCrop] = useState<string>("");
 
   const recognitionRef = useRef<SpeechRecognition | null>(null);
@@ -964,7 +1012,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
 
     const json = await resp.json() as {
       answer?: string;
-      dataSources?: { cropsapContext?: CropsapVoiceSource; ipmContext?: IpmVoiceSource; dbskkvAgronomy2023Recommendations?: DbskkvVoiceReference[]; gkmsContext?: GkmsVoiceSource; akolaDsaContext?: AkolaDsaVoiceSource; mahabeejContext?: MahabeejVoiceSource; hortsapContext?: HortsapVoiceSource; gsdaGroundwaterSource?: GsdaGroundwaterVoiceSource; icarBhoomiSoilReference?: IcarBhoomiVoiceSource };
+      dataSources?: { cropsapContext?: CropsapVoiceSource; ipmContext?: IpmVoiceSource; dbskkvAgronomy2023Recommendations?: DbskkvVoiceReference[]; gkmsContext?: GkmsVoiceSource; akolaDsaContext?: AkolaDsaVoiceSource; mahabeejContext?: MahabeejVoiceSource; hortsapContext?: HortsapVoiceSource; gsdaGroundwaterSource?: GsdaGroundwaterVoiceSource; icarBhoomiSoilReference?: IcarBhoomiVoiceSource; mahavedhWeatherSource?: MahavedhWeatherSource };
     };
     setCropsapSource(json.dataSources?.cropsapContext?.available ? json.dataSources.cropsapContext : null);
     setIpmSource(json.dataSources?.ipmContext?.available ? json.dataSources.ipmContext : null);
@@ -975,6 +1023,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
     setHortsapSource(json.dataSources?.hortsapContext?.available ? json.dataSources.hortsapContext : null);
     setGsdaGroundwaterSource(json.dataSources?.gsdaGroundwaterSource?.registered ? json.dataSources.gsdaGroundwaterSource : null);
     setIcarBhoomiSoilReference(json.dataSources?.icarBhoomiSoilReference?.registered ? json.dataSources.icarBhoomiSoilReference : null);
+    setMahavedhWeatherSource(json.dataSources?.mahavedhWeatherSource?.registered ? json.dataSources.mahavedhWeatherSource : null);
     return json.answer || ui.errAI;
   };
 
@@ -993,6 +1042,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
     setHortsapSource(null);
     setGsdaGroundwaterSource(null);
     setIcarBhoomiSoilReference(null);
+    setMahavedhWeatherSource(null);
     addMessage("user", question);
     setPhase("processing");
     setError("");
@@ -1948,6 +1998,25 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
                     <a href={icarBhoomiSoilReference.researchMethodologyUrl} target="_blank" rel="noopener noreferrer" className="text-violet-200 underline">Research & services ↗</a>
                   </div>
                   <p className="mt-2 text-violet-100/70 text-[10px] leading-relaxed">{icarBhoomiSoilReference.notice}</p>
+                </div>
+              )}
+
+              {mahavedhWeatherSource?.registered && (
+                <div className="ml-9 rounded-2xl px-4 py-3" style={{ background: "rgba(14,116,144,0.12)", border: "1px solid rgba(56,189,248,0.22)" }}>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-sky-200 text-xs font-bold">MAHAvedh · Maharashtra AWS network</p>
+                    <span className="text-sky-200 text-[10px]">Registered · not ingested</span>
+                  </div>
+                  <p className="mt-1 text-white/65 text-[10px]">Government ToR documents 10-minute measurements for {mahavedhWeatherSource.documentedParameters.map((item) => item.label).join(", ")}.</p>
+                  <p className="mt-1 text-white/65 text-[10px]">Separate sources list {mahavedhWeatherSource.stationCountEvidence.map((item) => item.count.toLocaleString("en-IN")).join(" and ")} stations; the discrepancy is unresolved.</p>
+                  <div className="mt-2 flex flex-wrap gap-3 text-xs">
+                    <a href={mahavedhWeatherSource.portalUrl} target="_blank" rel="noopener noreferrer" className="text-sky-200 underline">MahaRain portal ↗</a>
+                    <a href={mahavedhWeatherSource.skymetApiRequestUrl} target="_blank" rel="noopener noreferrer" className="text-sky-200 underline">Skymet API request ↗</a>
+                    <a href={mahavedhWeatherSource.governmentAuditTermsUrl} target="_blank" rel="noopener noreferrer" className="text-sky-200 underline">Government AWS ToR ↗</a>
+                  </div>
+                  <p className="mt-2 text-sky-100/70 text-[10px] leading-relaxed">{mahavedhWeatherSource.publicRainfallSummary.notice}</p>
+                  <p className="mt-1 text-amber-100/70 text-[10px] leading-relaxed">{mahavedhWeatherSource.qualityControls.notice}</p>
+                  <p className="mt-1 text-white/60 text-[10px] leading-relaxed">{mahavedhWeatherSource.notice}</p>
                 </div>
               )}
 
