@@ -517,10 +517,25 @@ export default function MarketPrices({
         .market-input:focus, .market-select:focus { border-color: rgba(52,211,153,.65); box-shadow: 0 0 0 3px rgba(16,185,129,.1); background: rgba(2,10,7,.68); }
         .market-select option { background: #102017; color: #e8f7ed; }
         .market-stat {
-          min-width: 0; position: relative; overflow: hidden; border-radius: 18px; padding: 18px;
-          border: 1px solid rgba(148,163,184,.13); background: linear-gradient(145deg, rgba(18,34,27,.82), rgba(9,20,15,.86));
-          box-shadow: inset 0 1px 0 rgba(255,255,255,.04); transition: transform .24s ease, border-color .24s ease, box-shadow .24s ease;
+          min-width: 0; position: relative; isolation: isolate; overflow: hidden; border-radius: 18px; padding: 18px;
+          border: 1px solid rgba(148,163,184,.16); background: #0a1710;
+          box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 14px 34px rgba(0,0,0,.16);
+          transition: transform .24s ease, border-color .24s ease, box-shadow .24s ease;
         }
+        .market-stat::before {
+          content: ""; position: absolute; z-index: -1; inset: 0; opacity: .94;
+          background-image:
+            linear-gradient(90deg, rgba(5,15,9,.96) 0%, rgba(5,15,9,.88) 54%, rgba(5,15,9,.67) 100%),
+            url("${MARKET_COMMODITY_IMAGE}");
+          background-position: center, var(--market-image-position, center);
+          background-size: cover, cover; background-repeat: no-repeat, no-repeat;
+          transform: scale(1); transition: transform .55s ease, opacity .25s ease;
+        }
+        .market-stat > * { position: relative; z-index: 1; }
+        .market-stat--records { --market-image-position: 13% 48%; }
+        .market-stat--markets { --market-image-position: 50% 52%; }
+        .market-stat--updated { --market-image-position: 86% 52%; }
+        .market-stat:hover::before { transform: scale(1.045); opacity: 1; }
         .market-stat::after, .market-price-card::after {
           content: ""; position: absolute; inset: -1px; pointer-events: none; opacity: 0; transform: translateX(-110%);
           background: linear-gradient(110deg, transparent 25%, rgba(167,243,208,.09) 48%, transparent 68%);
