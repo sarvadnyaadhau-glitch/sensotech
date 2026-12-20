@@ -380,6 +380,55 @@ type RecommendationCard = {
   nextStep: string;
 };
 
+type TenDayPestWatchResponse = {
+  summary: string;
+  assessment: {
+    forecastDaysAvailable: number;
+    modelStatus: string;
+    forecastStatus: string;
+    missingEvidence: string[];
+    recentCropsapRecords: number;
+    savedSatelliteContextAvailable: boolean;
+    farmerScoutingNotesProvided: boolean;
+  };
+  forecast: {
+    provider: string | null;
+    fetchedAt: string | null;
+    requestedDays: number;
+    availableDays: number;
+    days: Array<{
+      date: string;
+      temperatureMaxC: number | null;
+      temperatureMinC: number | null;
+      precipitationMm: number | null;
+      precipitationProbabilityMax: number | null;
+      relativeHumidityMaxPercent: number | null;
+      relativeHumidityMinPercent: number | null;
+      windSpeedMaxKmh: number | null;
+    }>;
+    notice: string;
+  };
+  surveillance: {
+    available: boolean;
+    sourceUrl: string;
+    district?: { id: string; name: string };
+    cropFilter?: { id: string; name: string };
+    records: Array<{
+      id: string;
+      advisoryDate: string;
+      crop: string;
+      pest: string;
+      incidenceStatus: string;
+      district: string;
+      taluka: string;
+      village: string;
+    }>;
+    notice: string;
+  };
+  satellite: { savedAnalysisAvailable: boolean; use: string };
+  scouting: { farmerNotesProvided: boolean; note: string };
+};
+
 function display(value: number | null, suffix = ""): string {
   return value === null ? "—" : `${value}${suffix}`;
 }
@@ -424,6 +473,10 @@ export default function AIAdvisor({
   } | null>(null);
   const [planning, setPlanning] = useState(false);
   const [planError, setPlanError] = useState("");
+  const [pestWatch, setPestWatch] = useState<TenDayPestWatchResponse | null>(null);
+  const [pestWatchLoading, setPestWatchLoading] = useState(false);
+  const [pestWatchError, setPestWatchError] = useState("");
+  const [scoutingNotes, setScoutingNotes] = useState("");
   const [planSources, setPlanSources] = useState<{ sensorFresh: boolean; weatherAvailable: boolean; satelliteAvailable: boolean; pdkvAdvisories?: PdkvAdvisorySource[]; pdkv2026Recommendations?: PdkvAgresco2026Source[]; mpkv2026Recommendations?: Mpkv2026Source[]; vnmkv2026VarietyReferences?: Vnmkv2026Source[]; dbskkvAgronomy2023Recommendations?: Dbskkv2023Source[]; pocraSoilContext?: PocraSoilSource; cropsapContext?: CropsapSource; ipmContext?: IpmSource; gkmsContext?: GkmsSource; akolaDsaContext?: AkolaDsaSource; mahabeejContext?: MahabeejSource; hortsapContext?: HortsapSource } | null>(null);
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState("");
@@ -604,6 +657,48 @@ export default function AIAdvisor({
       setPlanning(false);
     }
   }, [planning, farmId, currentFarmName, lang, cropTypeInput, cropStage, soilType, irrigationMethod, cropSequence, cropSeason, productionSystem, cropPurpose, farmLocation, farmerCrop, onCropSelected, pocraDistrictCode, pocraTalukaCode, pocraVillageCode, sensor.data, sensor.status, sensor.isFresh, sensor.isDemoFallback, sensor.lastUpdatedAt]);
+
+  const createTenDayPestWatch = useCallback(async () => {
+    if (pestWatchLoading) return;
+    setPestWatchLoading(true);
+    setPestWatchError("");
+    setPestWatch(null);
+    try {
+      const response = await apiFetch("/api/farm-ai/pest-watch/10-day", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          farmId,
+          farmName: currentFarmName,
+          language: lang,
+          cropType: cropTypeInput.trim() || (sensor.isDemoFallback ? null : sensor.data.crop),
+          cropStage,
+          farmLocation,
+          scoutingNotes,
+          sensorData: sensor.data,
+          sensorStatus: {
+            status: sensor.status,
+            isFresh: sensor.isFresh,
+            isDemoFallback: sensor.isDemoFallback,
+            lastUpdatedAt: sensor.lastUpdatedAt?.toISOString() ?? null,
+          },
+        }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || !payload.assessment || !payload.forecast) {
+        throw new Error(payload.error || "The 10-day pest watch is temporarily unavailable.");
+      }
+      setPestWatch(payload as TenDayPestWatchResponse);
+      const cropToSave = cropTypeInput.trim() || (!sensor.isDemoFallback ? sensor.data.crop?.trim() || "" : "");
+      if (cropToSave && cropToSave !== farmerCrop.trim()) {
+        try { await onCropSelected(cropToSave); } catch { /* Keep the watch result usable if profile sync is unavailable. */ }
+      }
+    } catch (cause) {
+      setPestWatchError(cause instanceof Error ? cause.message : "The 10-day pest watch is temporarily unavailable.");
+    } finally {
+      setPestWatchLoading(false);
+    }
+  }, [pestWatchLoading, farmId, currentFarmName, lang, cropTypeInput, cropStage, farmLocation, scoutingNotes, sensor.data, sensor.status, sensor.isFresh, sensor.isDemoFallback, sensor.lastUpdatedAt, farmerCrop, onCropSelected]);
 
   useEffect(() => {
     if (sensor.loading) return;
@@ -1231,6 +1326,94 @@ export default function AIAdvisor({
               {lang === "hi" ? "फसल चक्र (यदि पता हो)" : lang === "mr" ? "पीक फेरपालट (माहित असल्यास)" : "Crop sequence (optional)"}
               <input value={cropSequence} onChange={(event) => setCropSequence(event.target.value)} placeholder="e.g. Soybean-Wheat" maxLength={160} className="mt-1 w-full rounded-xl border border-white/15 bg-black/30 px-3 py-2.5 text-sm text-white outline-none focus:border-green-500" />
             </label>
+          </div>
+
+          <div className="mt-5 rounded-2xl border border-amber-700/35 bg-amber-950/15 p-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h3 className="text-base font-bold text-amber-100">
+                  {lang === "hi" ? "अगले 10 दिनों का कीट-वॉच" : lang === "mr" ? "पुढील १० दिवसांची कीड-वॉच" : "Next 10-day pest watch"}
+                </h3>
+                <p className="mt-1 text-xs leading-5 text-white/55">
+                  {lang === "hi"
+                    ? "मौसम, CROPSAP निगरानी और उपलब्ध सैटेलाइट संदर्भ एक साथ देखें। मॉडल प्रमाणित न हो तो जोखिम की संभावना नहीं दिखाई जाएगी।"
+                    : lang === "mr"
+                      ? "हवामान, CROPSAP निरीक्षण आणि उपलब्ध उपग्रह संदर्भ एकत्र पाहा. मॉडेल प्रमाणित नसेल तर जोखमीची शक्यता दाखवली जाणार नाही."
+                      : "Combine the 10-day weather outlook, recent CROPSAP surveillance and saved satellite context. No pest probability is shown until a local model is validated."}
+                </p>
+              </div>
+              <span className="rounded-full border border-amber-500/30 px-2.5 py-1 text-[10px] font-semibold text-amber-200">Early warning · evidence-gated</span>
+            </div>
+            <label className="mt-3 block text-xs text-white/65">
+              {lang === "hi" ? "हाल की खेत-जांच / ट्रैप नोट्स (वैकल्पिक)" : lang === "mr" ? "अलीकडील शेत तपासणी / ट्रॅप नोंदी (पर्यायी)" : "Recent field scouting / trap notes (optional)"}
+              <textarea
+                value={scoutingNotes}
+                onChange={(event) => setScoutingNotes(event.target.value)}
+                maxLength={1200}
+                rows={2}
+                placeholder={lang === "hi" ? "जैसे: 19 दिसंबर को 2 फेरोमोन ट्रैप में 4 पतंगे मिले।" : lang === "mr" ? "उदा. १९ डिसेंबर रोजी २ फेरोमोन ट्रॅपमध्ये ४ पतंग आढळले." : "e.g. 4 moths in 2 pheromone traps during scouting on 19 Dec."}
+                className="mt-1 w-full rounded-xl border border-white/15 bg-black/30 px-3 py-2.5 text-sm text-white outline-none focus:border-amber-500"
+              />
+            </label>
+            <button
+              type="button"
+              onClick={() => void createTenDayPestWatch()}
+              disabled={pestWatchLoading}
+              className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-3 text-sm font-bold text-amber-100 disabled:opacity-50"
+            >
+              {pestWatchLoading
+                ? (lang === "hi" ? "10-दिन का डेटा देख रहे हैं…" : lang === "mr" ? "१० दिवसांचा डेटा तपासत आहोत…" : "Checking 10-day evidence…")
+                : (lang === "hi" ? "10-दिन का कीट-वॉच बनाएं" : lang === "mr" ? "१० दिवसांची कीड-वॉच तयार करा" : "Generate 10-day pest watch")}
+            </button>
+            {pestWatchError && <p role="alert" className="mt-3 rounded-lg border border-red-500/30 bg-red-950/30 p-2.5 text-xs text-red-200">{pestWatchError}</p>}
+            {pestWatch && (
+              <div className="mt-3 space-y-3">
+                <div className="rounded-xl border border-amber-500/25 bg-black/25 p-3">
+                  <p className="text-sm font-semibold leading-6 text-amber-100">{pestWatch.summary}</p>
+                  <div className="mt-2 flex flex-wrap gap-2 text-[10px] text-white/60">
+                    <span className="rounded-full border border-white/10 px-2 py-1">Weather: {pestWatch.forecast.provider ?? "unavailable"}</span>
+                    <span className="rounded-full border border-white/10 px-2 py-1">Forecast days: {pestWatch.forecast.availableDays}/10</span>
+                    <span className="rounded-full border border-white/10 px-2 py-1">CROPSAP records: {pestWatch.surveillance.records.length}</span>
+                    <span className="rounded-full border border-white/10 px-2 py-1">Pest forecast: not issued</span>
+                  </div>
+                </div>
+                {pestWatch.forecast.days.length > 0 && (
+                  <div>
+                    <p className="mb-2 text-xs font-semibold text-white/75">Weather inputs used for the watch</p>
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+                      {pestWatch.forecast.days.map((day) => (
+                        <div key={day.date} className="rounded-lg border border-white/10 bg-black/20 p-2">
+                          <p className="text-[10px] font-semibold text-white/75">{day.date}</p>
+                          <p className="mt-1 text-xs text-white">{day.temperatureMaxC == null ? "—" : String(day.temperatureMaxC) + "°"} / {day.temperatureMinC == null ? "—" : String(day.temperatureMinC) + "°"}</p>
+                          <p className="mt-1 text-[10px] text-sky-200">Rain {day.precipitationMm == null ? "—" : String(day.precipitationMm) + " mm"}</p>
+                          <p className="text-[10px] text-white/50">RH {day.relativeHumidityMaxPercent == null ? "—" : String(day.relativeHumidityMaxPercent) + "%"}</p>
+                          <p className="text-[10px] text-white/50">Wind {day.windSpeedMaxKmh == null ? "—" : String(day.windSpeedMaxKmh) + " km/h"}</p>
+                        </div>
+                      ))}
+                    </div>
+                    <p className="mt-2 text-[10px] leading-4 text-white/45">{pestWatch.forecast.notice}</p>
+                  </div>
+                )}
+                {pestWatch.surveillance.records.length > 0 && (
+                  <div className="rounded-xl border border-white/10 bg-black/20 p-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-semibold text-amber-100">Recent CROPSAP village surveillance</p>
+                      <a href={pestWatch.surveillance.sourceUrl} target="_blank" rel="noreferrer" className="text-[10px] text-amber-200 underline">Official source</a>
+                    </div>
+                    <div className="mt-2 space-y-2">
+                      {pestWatch.surveillance.records.slice(0, 5).map((record) => (
+                        <div key={record.id} className="rounded-lg border border-white/10 p-2">
+                          <p className="text-xs font-semibold text-white">{record.crop} · {record.pest}</p>
+                          <p className="mt-1 text-[10px] text-white/55">{record.advisoryDate} · {record.village}, {record.taluka} · {record.incidenceStatus}</p>
+                        </div>
+                      ))}
+                    </div>
+                    <p className="mt-2 text-[10px] leading-4 text-amber-100/70">{pestWatch.surveillance.notice}</p>
+                  </div>
+                )}
+                <p className="text-[10px] leading-4 text-white/50">{pestWatch.satellite.use} {pestWatch.scouting.note}</p>
+              </div>
+            )}
           </div>
 
           <button type="button" onClick={() => void createActionPlan()} disabled={planning} className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-green-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-50">
