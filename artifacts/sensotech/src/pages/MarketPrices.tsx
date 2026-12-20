@@ -581,7 +581,7 @@ export default function MarketPrices({
               <p className="truncate text-[10px] tracking-wide text-emerald-100/45">ECONOMICS & MARKET INTELLIGENCE</p>
             </div>
           </div>
-          <button type="button" onClick={() => void loadReport(true)} disabled={loading || refreshing} className="market-button shrink-0">
+          <button type="button" onClick={() => void loadReport(true)} disabled={loading || refreshing} aria-busy={loading || refreshing} className="market-button shrink-0">
             <RefreshCw size={14} className={refreshing ? "animate-spin" : ""} />
             <span className="hidden sm:inline">{copy.refresh}</span>
           </button>
@@ -650,7 +650,7 @@ export default function MarketPrices({
                     <input value={locationDraft} onChange={(event) => setLocationDraft(event.target.value)} placeholder={copy.locationPlaceholder}
                       maxLength={180} className="market-input" />
                     <div className="mt-3 flex gap-2">
-                      <button type="button" onClick={() => void saveLocation()} disabled={savingContext || !locationDraft.trim()} className="market-button">{copy.save}</button>
+                      <button type="button" onClick={() => void saveLocation()} disabled={savingContext || !locationDraft.trim()} aria-busy={savingContext} className="market-button">{copy.save}</button>
                       <button type="button" onClick={() => { setEditingLocation(false); setLocationDraft(marketLocation); }} className="rounded-xl px-3 text-xs font-semibold text-slate-400 transition hover:text-white">{copy.cancel}</button>
                     </div>
                   </div>
@@ -672,7 +672,7 @@ export default function MarketPrices({
                     <input value={cropDraft} onChange={(event) => setCropDraft(event.target.value)} placeholder={copy.cropPlaceholder}
                       maxLength={80} className="market-input" />
                     <div className="mt-3 flex gap-2">
-                      <button type="button" onClick={() => void saveCrop()} disabled={savingContext} className="market-button">{copy.save}</button>
+                      <button type="button" onClick={() => void saveCrop()} disabled={savingContext} aria-busy={savingContext} className="market-button">{copy.save}</button>
                       <button type="button" onClick={() => { setEditingCrop(false); setCropDraft(crop); }} className="rounded-xl px-3 text-xs font-semibold text-slate-400 transition hover:text-white">{copy.cancel}</button>
                     </div>
                   </div>
