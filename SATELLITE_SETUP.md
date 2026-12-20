@@ -232,3 +232,33 @@ Official references:
 - Tile usage policy: https://operations.osmfoundation.org/policies/tiles/
 - Copyright and ODbL attribution: https://www.openstreetmap.org/copyright
 - OSM export/embed guide: https://wiki.openstreetmap.org/wiki/Export
+
+
+## ISRO NRSC Bhoonidhi — NISAR L4 soil-moisture context
+
+The satellite field-report catalogue can optionally request authenticated Bhoonidhi browse previews when the API service has both server-side credentials configured:
+
+- Render environment variables: `BHOONIDHI_USER_ID` and `BHOONIDHI_PASSWORD`. Never put these values in source code, a browser bundle, or a chat message.
+- The API dynamically discovers Bhoonidhi STAC collections and supports the NISAR L4 soil-moisture collection aliases `NISAR_SSAR_SoilMoisture` and `NISAR_SSAR-Beta_SoilMoisture` only when the provider reports them as available.
+- The product is the ISRO NISAR L4 Volumetric Soil Moisture 100 m Beta v1.0.0 product. It is provisional and represents surface soil moisture derived using an active-passive approach (NISAR S-band SAR with SMAP L-band brightness-temperature input).
+- The layer is supplementary environmental context. It is not root-zone moisture, an irrigation prescription, a pest indicator, or a soil NPK/pH/EC measurement.
+- A JPEG browse image can be attached to the report when the provider exposes a usable preview. The current preview route does **not** download or numerically process the full GeoTIFF + Retrieval Quality Flag (RQF) pair. Do not infer numeric pixel values, percentages, or farm-specific moisture zones from the JPEG.
+- Any future numeric analysis must ingest the original GeoTIFF and its matching RQF GeoTIFF together, set fill values to no-data, use RQF 0 as the primary quantitative class, treat RQF 1/2 as texture-limit constrained, RQF 3/4 as qualitative caution, and exclude RQF 5. The product documentation notes known limitations for dense vegetation, steep slopes, nearby water and recent standing water/rain.
+- Always show the actual acquisition date. Do not label the processing date as the observation date.
+
+Official Bhoonidhi portal and API documentation:
+- https://bhoonidhi.nrsc.gov.in/
+- https://bhoonidhi.nrsc.gov.in/bhoonidhi-api/
+
+## Ten-day pest early-warning workflow
+
+SENSOTECH's primary satellite/agronomy objective is early warning for crop-pest risk up to 10 days ahead. The Farm AI 10-day Pest Watch currently assembles:
+
+- A location-based weather forecast for up to 10 days, including daily temperature, rainfall, rainfall probability, humidity and wind fields when the provider returns them. A fallback provider may return fewer than 10 forecast days; the API reports the actual count.
+- Recent, location/crop-filtered CROPSAP village surveillance records. These are dated village observations, not a diagnosis or prediction for the selected farm.
+- The latest saved satellite report context, used only as a scouting clue. NISAR L4 surface moisture cannot identify a pest or predict an outbreak by itself.
+- Optional farmer-entered scouting/trap notes. These are farmer-reported and are not automatically treated as independently verified trap observations.
+
+**Important model gate:** The current code intentionally does not issue a pest probability, named 10-day outbreak prediction, or outbreak date. No locally validated crop × pest × region × growth-stage model is registered in the production code, and historical research coefficients must not be copied into a commercial model without checking data rights/licensing and local validation. Until an approved model is trained/validated against suitable Maharashtra field observations and live trap/scouting evidence, the UI shows a scouting watch only and states that no pest forecast is issued.
+
+A future model must be validated separately for each supported crop/pest/region/stage combination, compared against a holdout season/area, calibrated, and monitored for false alarms and missed outbreaks before it can issue risk levels. Weather favourability or satellite anomalies alone are not a pest forecast.
