@@ -298,3 +298,102 @@ test("falls back to MET Norway when Open-Meteo daily quota is exhausted and cach
   assert.equal(openMeteoCalls, 1);
   assert.equal(metNorwayCalls, 1);
 });
+
+
+test("allocates MET Norway interval rainfall across local midnight and keeps daily symbols separate from instantaneous cloud cover", async (t) => {
+  delete process.env.OPEN_METEO_API_KEY;
+  const now = Date.now();
+  const timeseries = [
+    {
+      time: "2026-12-20T06:30:00Z",
+      data: {
+        instant: { details: { air_temperature: 26, cloud_area_fraction: 100 } },
+        next_1_hours: {
+          summary: { symbol_code: "partlycloudy_day" },
+          details: { precipitation_amount: 0, probability_of_precipitation: 10 },
+        },
+      },
+    },
+    {
+      time: "2026-12-20T18:00:00Z",
+      data: {
+        instant: { details: { air_temperature: 20, cloud_area_fraction: 95 } },
+        next_6_hours: {
+          summary: { symbol_code: "rain" },
+          details: { precipitation_amount: 6, probability_of_precipitation: 80 },
+        },
+      },
+    },
+    {
+      time: "2026-12-21T00:00:00Z",
+      data: {
+        instant: { details: { air_temperature: 18, cloud_area_fraction: 70 } },
+        next_6_hours: {
+          summary: { symbol_code: "cloudy" },
+          details: { precipitation_amount: 12, probability_of_precipitation: 40 },
+        },
+      },
+    },
+    {
+      time: "2026-12-21T06:30:00Z",
+      data: {
+        instant: { details: { air_temperature: 21, cloud_area_fraction: 35 } },
+        next_1_hours: {
+          summary: { symbol_code: "cloudy" },
+          details: { precipitation_amount: 0, probability_of_precipitation: 5 },
+        },
+      },
+    },
+    {
+      time: "2026-12-21T12:30:00Z",
+      data: { instant: { details: { air_temperature: 24, cloud_area_fraction: 20 } } },
+    },
+  ];
+
+  globalThis.fetch = async (input) => {
+    const url = new URL(String(input));
+    if (url.hostname === "api.open-meteo.com") {
+      return { ok: false, status: 429, text: async () => "Daily quota exceeded" };
+    }
+    if (url.hostname === "api.met.no") {
+      return {
+        ok: true,
+        status: 200,
+        headers: {
+          get: (name) => name.toLowerCase() === "expires"
+            ? new Date(Date.now() + 4 * 60 * 60 * 1000).toUTCString()
+            : null,
+        },
+        json: async () => ({ properties: { timeseries } }),
+      };
+    }
+    throw new Error("Unexpected weather host: " + url.hostname);
+  };
+
+  t.after(() => {
+    globalThis.fetch = originalFetch;
+    if (originalApiKey === undefined) delete process.env.OPEN_METEO_API_KEY;
+    else process.env.OPEN_METEO_API_KEY = originalApiKey;
+  });
+
+  const result = await fetchOpenMeteoForecast(
+    17.1234,
+    79.2345,
+    5,
+    "Midnight boundary test, India",
+    "Asia/Kolkata",
+  );
+
+  assert.equal(result.provider, "MET Norway");
+  assert.equal(result.current.cloudCoverPercent, 100);
+  assert.equal(result.current.weatherCode, 2);
+  assert.equal(result.daily[0].weatherCode, 2);
+  assert.equal(result.daily[1].weatherCode, 3);
+  assert.equal(result.daily[0].date, "2026-12-20");
+  assert.equal(result.daily[1].date, "2026-12-21");
+  assert.equal(result.daily[0].precipitationMm, 0.5);
+  assert.equal(result.daily[1].precipitationMm, 17.5);
+  assert.equal(result.daily[0].precipitationProbabilityMax, 80);
+  assert.equal(result.daily[1].precipitationProbabilityMax, 80);
+  assert.ok(Date.parse(result.fetchedAt) >= now);
+});
