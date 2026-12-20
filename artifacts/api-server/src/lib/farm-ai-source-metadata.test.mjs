@@ -19,6 +19,7 @@ const base = {
   akolaDsaContext: { available: false, district: null },
   mahabeejContext: { available: false, districtOrState: null },
   hortsapContext: { available: false, crop: null, district: null, reportYear: 2025 },
+  gsdaGroundwaterSource: { registered: true, ingested: false, liveTelemetryValidated: false },
 };
 
 test("includes VNMKV variety references in action-plan source metadata", () => {
@@ -103,4 +104,16 @@ test("includes HORTSAP 2025 historical surveillance provenance in action-plan so
   };
   const sources = buildFarmAiActionPlanSourceMetadata({ ...base, hortsapContext: hortsap });
   assert.deepEqual(sources.hortsapContext, hortsap);
+});
+
+test("includes GSDA groundwater registry provenance without claiming data ingestion", () => {
+  const gsda = {
+    registered: true,
+    ingested: false,
+    liveTelemetryValidated: false,
+    manualMonthlyDataset: { period: "1970-2025", ingestionStatus: "metadata-verified-csv-not-ingested" },
+    telemetry: { status: "excluded-pending-source-attribution" },
+  };
+  const sources = buildFarmAiActionPlanSourceMetadata({ ...base, gsdaGroundwaterSource: gsda });
+  assert.deepEqual(sources.gsdaGroundwaterSource, gsda);
 });
