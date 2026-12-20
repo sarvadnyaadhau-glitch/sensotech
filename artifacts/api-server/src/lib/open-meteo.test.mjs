@@ -37,6 +37,11 @@ function fixture() {
       temperature_2m_min: [19, 20, 18],
       precipitation_sum: [0, 7.4, 0],
       precipitation_probability_max: [5, 75, 10],
+      relative_humidity_2m_max: [55, 92, 70],
+      relative_humidity_2m_min: [25, 68, 35],
+      wind_speed_10m_max: [14, 18, 12],
+      sunshine_duration: [36000, 12000, 28000],
+      precipitation_hours: [0, 5, 0],
       et0_fao_evapotranspiration: [4.1, 3.2, 4.4],
     },
   };
@@ -61,6 +66,8 @@ test("requests weather, reference ET0 and shallow soil estimates and normalizes 
   assert.equal(urls[0].hostname, "api.open-meteo.com");
   assert.equal(urls[0].searchParams.get("forecast_days"), "5");
   assert.match(urls[0].searchParams.get("daily") ?? "", /et0_fao_evapotranspiration/);
+  assert.match(urls[0].searchParams.get("daily") ?? "", /relative_humidity_2m_max/);
+  assert.match(urls[0].searchParams.get("daily") ?? "", /wind_speed_10m_max/);
   assert.match(urls[0].searchParams.get("hourly") ?? "", /soil_moisture_0_to_1cm/);
   assert.doesNotMatch(urls[0].searchParams.get("hourly") ?? "", /soil_moisture_0_to_7cm/);
   assert.match(urls[0].searchParams.get("hourly") ?? "", /uv_index/);
@@ -77,6 +84,11 @@ test("requests weather, reference ET0 and shallow soil estimates and normalizes 
   assert.equal(result.soilEstimate.temperature0cmC, 31.8);
   assert.equal(result.soilEstimate.moisture0to1cm, 0.18);
   assert.equal(result.daily[1].precipitationProbabilityMax, 75);
+  assert.equal(result.daily[1].relativeHumidityMaxPercent, 92);
+  assert.equal(result.daily[1].relativeHumidityMinPercent, 68);
+  assert.equal(result.daily[1].windSpeedMaxKmh, 18);
+  assert.equal(result.daily[1].sunshineDurationSeconds, 12000);
+  assert.equal(result.daily[1].precipitationHours, 5);
   assert.equal(result.daily[1].et0Mm, 3.2);
 });
 
@@ -159,6 +171,10 @@ test("rejects invalid coordinates without making a request", async (t) => {
   await assert.rejects(
     () => fetchOpenMeteoForecast(120, 77),
     /OPEN_METEO_INVALID_COORDINATES/,
+  );
+  await assert.rejects(
+    () => fetchOpenMeteoForecast(20.7, 77.0, 11),
+    /OPEN_METEO_INVALID_FORECAST_DAYS/,
   );
   assert.equal(requestCount, 0);
 });
