@@ -8,7 +8,7 @@ import { getSatelliteReportLayerCatalog } from "../lib/satellite-report";
 import { buildSatellitePestWatchWindows, SATELLITE_PEST_WATCH_LAYER_IDS } from "../lib/satellite-pest-watch";
 import { isEcostressLayer, requestEcostressPreview } from "../lib/satellite-ecostress";
 import { BHOONIDHI_COLLECTIONS, isBhoonidhiConfigured, requestBhoonidhiCollectionPreview } from "../lib/satellite-bhoonidhi";
-import { isNasaHlsLayer, requestNasaHlsPreview } from "../lib/satellite-hls";
+import { getNasaHlsLayer, isNasaHlsLayer, requestNasaHlsPreview } from "../lib/satellite-hls";
 import {
   AppEearsTaskSubmissionError,
   getModisFarmSamplePoint,
@@ -1859,7 +1859,7 @@ router.post("/nasa-gibs/preview", async (req, res) => {
     res.setHeader("Content-Type", contentType);
     res.setHeader("Access-Control-Expose-Headers", "X-Satellite-Bounds, X-Satellite-Source, X-Satellite-Layer, X-Satellite-Date-Range, X-Satellite-Date-Adjusted, X-Satellite-Granule, X-Satellite-Cloud-Cover");
     res.setHeader("Cache-Control", "private, max-age=300");
-    res.setHeader("X-Satellite-Source", isEcostress ? "NASA ECOSTRESS · ISS thermal" : isHls ? "NASA HLS v2.0 · " + hlsScene?.product : "NASA GIBS · " + getNasaGibsLayer(layer).label);
+    res.setHeader("X-Satellite-Source", isEcostress ? "NASA ECOSTRESS · ISS thermal" : isHls && hlsScene ? getNasaHlsLayer(hlsScene.product).label : "NASA GIBS · " + getNasaGibsLayer(layer).label);
     res.setHeader("X-Satellite-Layer", layer);
     const nasaBounds = getNasaGibsBounds(geometry);
     res.setHeader("X-Satellite-Bounds", [nasaBounds.minLongitude, nasaBounds.minLatitude, nasaBounds.maxLongitude, nasaBounds.maxLatitude].join(","));
