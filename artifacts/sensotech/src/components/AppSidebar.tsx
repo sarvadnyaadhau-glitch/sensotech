@@ -11,6 +11,7 @@ import {
   Newspaper,
   Satellite,
   Sprout,
+  TrendingUp,
   UserRound,
   X,
 } from "lucide-react";
@@ -23,6 +24,7 @@ export type SidebarDestination =
   | "ai"
   | "voice"
   | "news"
+  | "market-prices"
   | "weather"
   | "profile";
 
@@ -39,6 +41,7 @@ const navigationItems = [
   { destination: "ai", label: "AI Advisor", icon: Bot },
   { destination: "voice", label: "Voice Assistant", icon: Mic },
   { destination: "news", label: "News & Schemes", icon: Newspaper },
+  { destination: "market-prices", label: "Market Prices", icon: TrendingUp },
   { destination: "weather", label: "Weather", icon: CloudSun },
 ] as const;
 
