@@ -94,6 +94,9 @@ jobs:
       - name: Test ten-day pest-watch evidence gate
         run: node --experimental-strip-types --test artifacts/api-server/src/lib/pest-watch.test.mjs
 
+      - name: Test Sentinel image time-series windows for pest scouting
+        run: node --experimental-strip-types --test artifacts/api-server/src/lib/satellite-pest-watch.test.mjs
+
       - name: Test PDKV AGRESCO 2026 recommendation matching and safety
         run: node --experimental-strip-types --test artifacts/api-server/src/lib/agronomy/pdkv-agresco-2026.test.mjs
 
