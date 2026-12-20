@@ -186,6 +186,34 @@ type MahabeejVoiceSource = {
   notice: string;
 };
 
+type HortsapVoiceSource = {
+  available: boolean;
+  reportYear: 2025;
+  crop: string | null;
+  district: string | null;
+  annualReportUrl: string;
+  currentPortalUrl: string;
+  cropCoverage: {
+    crop: string;
+    areaHa: number;
+    districts: number;
+    talukas: number;
+    villages: number;
+    pestScoutEntries: number;
+    pestMonitorEntries: number;
+    advisoriesIssued: number;
+  } | null;
+  matchedObservations: Array<{
+    id: string;
+    crop: string;
+    pest: string;
+    district: string;
+    etCrossedVillages: number;
+    reportingWindow: string | null;
+  }>;
+  notice: string;
+};
+
 type Phase = "idle" | "listening" | "processing" | "speaking";
 
 type CropFlowState =
@@ -632,6 +660,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
   const [gkmsSource, setGkmsSource] = useState<GkmsVoiceSource | null>(null);
   const [akolaDsaSource, setAkolaDsaSource] = useState<AkolaDsaVoiceSource | null>(null);
   const [mahabeejSource, setMahabeejSource] = useState<MahabeejVoiceSource | null>(null);
+  const [hortsapSource, setHortsapSource] = useState<HortsapVoiceSource | null>(null);
   const [selectedCrop, setSelectedCrop] = useState<string>("");
 
   const recognitionRef = useRef<SpeechRecognition | null>(null);
@@ -891,7 +920,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
 
     const json = await resp.json() as {
       answer?: string;
-      dataSources?: { cropsapContext?: CropsapVoiceSource; ipmContext?: IpmVoiceSource; dbskkvAgronomy2023Recommendations?: DbskkvVoiceReference[]; gkmsContext?: GkmsVoiceSource; akolaDsaContext?: AkolaDsaVoiceSource; mahabeejContext?: MahabeejVoiceSource };
+      dataSources?: { cropsapContext?: CropsapVoiceSource; ipmContext?: IpmVoiceSource; dbskkvAgronomy2023Recommendations?: DbskkvVoiceReference[]; gkmsContext?: GkmsVoiceSource; akolaDsaContext?: AkolaDsaVoiceSource; mahabeejContext?: MahabeejVoiceSource; hortsapContext?: HortsapVoiceSource };
     };
     setCropsapSource(json.dataSources?.cropsapContext?.available ? json.dataSources.cropsapContext : null);
     setIpmSource(json.dataSources?.ipmContext?.available ? json.dataSources.ipmContext : null);
@@ -899,6 +928,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
     setGkmsSource(json.dataSources?.gkmsContext?.available ? json.dataSources.gkmsContext : null);
     setAkolaDsaSource(json.dataSources?.akolaDsaContext?.available ? json.dataSources.akolaDsaContext : null);
     setMahabeejSource(json.dataSources?.mahabeejContext?.available ? json.dataSources.mahabeejContext : null);
+    setHortsapSource(json.dataSources?.hortsapContext?.available ? json.dataSources.hortsapContext : null);
     return json.answer || ui.errAI;
   };
 
@@ -914,6 +944,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
     setGkmsSource(null);
     setAkolaDsaSource(null);
     setMahabeejSource(null);
+    setHortsapSource(null);
     addMessage("user", question);
     setPhase("processing");
     setError("");
@@ -1786,6 +1817,36 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
                     ))}
                   </div>
                   <p className="mt-2 text-[10px] leading-relaxed text-emerald-100/70">{mahabeejSource.notice}</p>
+                </div>
+              )}
+
+              {hortsapSource?.available && (
+                <div
+                  className="ml-9 rounded-2xl px-4 py-3"
+                  style={{
+                    background: "rgba(120,53,15,0.16)",
+                    border: "1px solid rgba(251,191,36,0.22)",
+                  }}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-amber-200 text-xs font-bold">HORTSAP · ICAR-NRIIPM historical surveillance · {hortsapSource.reportYear}</p>
+                    <div className="flex gap-3 text-xs">
+                      <a href={hortsapSource.annualReportUrl} target="_blank" rel="noopener noreferrer" className="text-amber-200 underline">Annual report ↗</a>
+                      <a href={hortsapSource.currentPortalUrl} target="_blank" rel="noopener noreferrer" className="text-amber-200 underline">Current portal ↗</a>
+                    </div>
+                  </div>
+                  <p className="mt-1 text-white/55 text-[10px]">{hortsapSource.crop}{hortsapSource.district ? " · " + hortsapSource.district : " · Maharashtra coverage"}</p>
+                  {hortsapSource.cropCoverage && (
+                    <p className="mt-1 text-white/70 text-[10px] leading-relaxed">
+                      2025 programme coverage: {hortsapSource.cropCoverage.areaHa.toLocaleString("en-IN")} ha · {hortsapSource.cropCoverage.districts} districts · {hortsapSource.cropCoverage.villages} villages · {hortsapSource.cropCoverage.pestScoutEntries.toLocaleString("en-IN")} scout entries.
+                    </p>
+                  )}
+                  {hortsapSource.matchedObservations.map((item) => (
+                    <p key={item.id} className="mt-2 rounded-lg border border-white/10 bg-black/20 p-2 text-amber-100 text-[10px] leading-relaxed">
+                      2025: {item.pest} crossed ETL in {item.etCrossedVillages} villages{item.reportingWindow ? " · " + item.reportingWindow : ""}.
+                    </p>
+                  ))}
+                  <p className="mt-2 text-amber-100/70 text-[10px] leading-relaxed">{hortsapSource.notice}</p>
                 </div>
               )}
 

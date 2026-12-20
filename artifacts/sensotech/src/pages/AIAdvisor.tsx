@@ -209,6 +209,34 @@ type MahabeejSource = {
   notice: string;
 };
 
+type HortsapSource = {
+  available: boolean;
+  reportYear: 2025;
+  crop: string | null;
+  district: string | null;
+  annualReportUrl: string;
+  currentPortalUrl: string;
+  cropCoverage: {
+    crop: string;
+    areaHa: number;
+    districts: number;
+    talukas: number;
+    villages: number;
+    pestScoutEntries: number;
+    pestMonitorEntries: number;
+    advisoriesIssued: number;
+  } | null;
+  matchedObservations: Array<{
+    id: string;
+    crop: string;
+    pest: string;
+    district: string;
+    etCrossedVillages: number;
+    reportingWindow: string | null;
+  }>;
+  notice: string;
+};
+
 type RecommendationCard = {
   status: "ready" | "check" | "hold";
   title: string;
@@ -259,7 +287,7 @@ export default function AIAdvisor({
   } | null>(null);
   const [planning, setPlanning] = useState(false);
   const [planError, setPlanError] = useState("");
-  const [planSources, setPlanSources] = useState<{ sensorFresh: boolean; weatherAvailable: boolean; satelliteAvailable: boolean; pdkvAdvisories?: PdkvAdvisorySource[]; pdkv2026Recommendations?: PdkvAgresco2026Source[]; mpkv2026Recommendations?: Mpkv2026Source[]; vnmkv2026VarietyReferences?: Vnmkv2026Source[]; dbskkvAgronomy2023Recommendations?: Dbskkv2023Source[]; pocraSoilContext?: PocraSoilSource; cropsapContext?: CropsapSource; ipmContext?: IpmSource; gkmsContext?: GkmsSource; akolaDsaContext?: AkolaDsaSource; mahabeejContext?: MahabeejSource } | null>(null);
+  const [planSources, setPlanSources] = useState<{ sensorFresh: boolean; weatherAvailable: boolean; satelliteAvailable: boolean; pdkvAdvisories?: PdkvAdvisorySource[]; pdkv2026Recommendations?: PdkvAgresco2026Source[]; mpkv2026Recommendations?: Mpkv2026Source[]; vnmkv2026VarietyReferences?: Vnmkv2026Source[]; dbskkvAgronomy2023Recommendations?: Dbskkv2023Source[]; pocraSoilContext?: PocraSoilSource; cropsapContext?: CropsapSource; ipmContext?: IpmSource; gkmsContext?: GkmsSource; akolaDsaContext?: AkolaDsaSource; mahabeejContext?: MahabeejSource; hortsapContext?: HortsapSource } | null>(null);
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState("");
   const [answerPocraSource, setAnswerPocraSource] = useState<PocraSoilSource | null>(null);
@@ -269,6 +297,7 @@ export default function AIAdvisor({
   const [answerGkmsSource, setAnswerGkmsSource] = useState<GkmsSource | null>(null);
   const [answerAkolaDsaSource, setAnswerAkolaDsaSource] = useState<AkolaDsaSource | null>(null);
   const [answerMahabeejSource, setAnswerMahabeejSource] = useState<MahabeejSource | null>(null);
+  const [answerHortsapSource, setAnswerHortsapSource] = useState<HortsapSource | null>(null);
   const [error, setError] = useState("");
   const [asking, setAsking] = useState(false);
   const autoPlanKey = useRef("");
@@ -314,6 +343,7 @@ export default function AIAdvisor({
     setAnswerGkmsSource(null);
     setAnswerAkolaDsaSource(null);
     setAnswerMahabeejSource(null);
+    setAnswerHortsapSource(null);
     setQuestion(cleanQuestion);
 
     try {
@@ -350,7 +380,7 @@ export default function AIAdvisor({
       const payload = (await response.json().catch(() => ({}))) as {
         answer?: string;
         error?: string;
-        dataSources?: { pocraSoilContext?: PocraSoilSource; cropsapContext?: CropsapSource; ipmContext?: IpmSource; dbskkvAgronomy2023Recommendations?: Dbskkv2023Source[]; gkmsContext?: GkmsSource; akolaDsaContext?: AkolaDsaSource; mahabeejContext?: MahabeejSource };
+        dataSources?: { pocraSoilContext?: PocraSoilSource; cropsapContext?: CropsapSource; ipmContext?: IpmSource; dbskkvAgronomy2023Recommendations?: Dbskkv2023Source[]; gkmsContext?: GkmsSource; akolaDsaContext?: AkolaDsaSource; mahabeejContext?: MahabeejSource; hortsapContext?: HortsapSource };
       };
 
       if (!response.ok || !payload.answer) {
@@ -364,6 +394,7 @@ export default function AIAdvisor({
       setAnswerGkmsSource(payload.dataSources?.gkmsContext?.available ? payload.dataSources.gkmsContext : null);
       setAnswerAkolaDsaSource(payload.dataSources?.akolaDsaContext?.available ? payload.dataSources.akolaDsaContext : null);
       setAnswerMahabeejSource(payload.dataSources?.mahabeejContext?.available ? payload.dataSources.mahabeejContext : null);
+      setAnswerHortsapSource(payload.dataSources?.hortsapContext?.available ? payload.dataSources.hortsapContext : null);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "AI service is temporarily unavailable.");
     } finally {
@@ -779,6 +810,30 @@ export default function AIAdvisor({
             </div>
           )}
 
+          {answerHortsapSource?.available && (
+            <div className="mt-2 rounded-xl border border-amber-700/30 bg-amber-950/15 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[10px] font-bold uppercase tracking-wide text-amber-100">HORTSAP · ICAR-NRIIPM historical surveillance · {answerHortsapSource.reportYear}</p>
+                <div className="flex gap-3 text-[10px]">
+                  <a href={answerHortsapSource.annualReportUrl} target="_blank" rel="noreferrer" className="text-amber-200 underline">Annual report</a>
+                  <a href={answerHortsapSource.currentPortalUrl} target="_blank" rel="noreferrer" className="text-amber-200 underline">Current portal</a>
+                </div>
+              </div>
+              <p className="mt-1 text-[10px] text-white/60">{answerHortsapSource.crop}{answerHortsapSource.district ? " · " + answerHortsapSource.district : " · Maharashtra coverage"}</p>
+              {answerHortsapSource.cropCoverage && (
+                <p className="mt-1 text-[10px] leading-4 text-white/70">
+                  2025 programme coverage: {answerHortsapSource.cropCoverage.areaHa.toLocaleString("en-IN")} ha · {answerHortsapSource.cropCoverage.districts} districts · {answerHortsapSource.cropCoverage.villages} villages · {answerHortsapSource.cropCoverage.pestScoutEntries.toLocaleString("en-IN")} scout entries.
+                </p>
+              )}
+              {answerHortsapSource.matchedObservations.map((item) => (
+                <p key={item.id} className="mt-2 rounded-lg border border-white/10 bg-black/20 p-2 text-[10px] leading-4 text-amber-100">
+                  2025: {item.pest} crossed ETL in {item.etCrossedVillages} villages{item.reportingWindow ? " · " + item.reportingWindow : ""}.
+                </p>
+              ))}
+              <p className="mt-2 text-[10px] leading-4 text-amber-100/75">{answerHortsapSource.notice}</p>
+            </div>
+          )}
+
           {answerDbskkvReferences.length > 0 && (
             <div className="mt-2 rounded-xl border border-amber-700/30 bg-amber-950/15 p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1112,6 +1167,29 @@ export default function AIAdvisor({
                     ))}
                   </div>
                   <p className="mt-2 text-[10px] leading-4 text-emerald-100/70">{planSources.mahabeejContext.notice}</p>
+                </div>
+              )}
+              {planSources?.hortsapContext?.available && (
+                <div className="rounded-xl border border-amber-700/30 bg-amber-950/15 p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs font-semibold text-amber-100">HORTSAP · ICAR-NRIIPM historical surveillance · {planSources.hortsapContext.reportYear}</p>
+                    <div className="flex gap-3 text-[10px]">
+                      <a href={planSources.hortsapContext.annualReportUrl} target="_blank" rel="noreferrer" className="text-amber-200 underline">Annual report</a>
+                      <a href={planSources.hortsapContext.currentPortalUrl} target="_blank" rel="noreferrer" className="text-amber-200 underline">Current portal</a>
+                    </div>
+                  </div>
+                  <p className="mt-1 text-[10px] text-white/55">{planSources.hortsapContext.crop}{planSources.hortsapContext.district ? " · " + planSources.hortsapContext.district : " · Maharashtra coverage"}</p>
+                  {planSources.hortsapContext.cropCoverage && (
+                    <p className="mt-1 text-[10px] leading-4 text-white/70">
+                      2025 programme coverage: {planSources.hortsapContext.cropCoverage.areaHa.toLocaleString("en-IN")} ha · {planSources.hortsapContext.cropCoverage.districts} districts · {planSources.hortsapContext.cropCoverage.villages} villages · {planSources.hortsapContext.cropCoverage.pestScoutEntries.toLocaleString("en-IN")} scout entries.
+                    </p>
+                  )}
+                  {planSources.hortsapContext.matchedObservations.map((item) => (
+                    <p key={item.id} className="mt-2 rounded-lg border border-white/10 bg-black/20 p-2 text-[10px] leading-4 text-amber-100">
+                      2025: {item.pest} crossed ETL in {item.etCrossedVillages} villages{item.reportingWindow ? " · " + item.reportingWindow : ""}.
+                    </p>
+                  ))}
+                  <p className="mt-2 text-[10px] leading-4 text-amber-100/75">{planSources.hortsapContext.notice}</p>
                 </div>
               )}
               {planSources?.vnmkv2026VarietyReferences?.map((source) => (
