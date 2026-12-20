@@ -1476,12 +1476,13 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
           {phase === "idle" && lastAIText && (
             <button
               onClick={handleReplay}
-              className="sens-adaptive-touch-target w-9 h-9 rounded-full flex items-center justify-center transition-all"
+              className="sens-adaptive-touch-target sens-icon-button w-9 h-9 rounded-full flex items-center justify-center transition-all"
               style={{
                 background: "rgba(96,165,250,0.1)",
                 border: "1px solid rgba(96,165,250,0.28)",
               }}
               title={ui.replay}
+              aria-label={ui.replay}
             >
               <Volume2 size={15} color="#93c5fd" />
             </button>
@@ -1493,12 +1494,13 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
                 stopSpeech();
                 setPhase("idle");
               }}
-              className="sens-adaptive-touch-target w-9 h-9 rounded-full flex items-center justify-center transition-all"
+              className="sens-adaptive-touch-target sens-icon-button w-9 h-9 rounded-full flex items-center justify-center transition-all"
               style={{
                 background: "rgba(96,165,250,0.15)",
                 border: "1px solid rgba(96,165,250,0.5)",
               }}
               title={ui.stopSpeech}
+              aria-label={ui.stopSpeech}
             >
               <VolumeX size={15} color="#60a5fa" />
             </button>
@@ -1699,7 +1701,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
                                   speakText(msg.text);
                                 }
                               }}
-                              className="ml-2 p-1 rounded-full transition-all"
+                              className="sens-icon-button ml-2 w-8 h-8 flex items-center justify-center rounded-full transition-all"
                               style={{
                                 background:
                                   isLastAI && phase === "speaking"
@@ -1712,6 +1714,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
                                   ? ui.stopSpeech
                                   : ui.replay
                               }
+                              aria-label={isLastAI && phase === "speaking" ? ui.stopSpeech : ui.replay}
                             >
                               {isLastAI && phase === "speaking" ? (
                                 <VolumeX size={11} color="#60a5fa" />
@@ -2202,7 +2205,10 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
             </p>
             <button
               onClick={() => setError("")}
-              className="text-orange-300/50 text-xs flex-shrink-0"
+              type="button"
+              aria-label="Dismiss error"
+              title="Dismiss error"
+              className="sens-icon-button inline-flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full text-orange-300/50 text-xs"
             >
               \u2715
             </button>
@@ -2222,7 +2228,9 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
             <button
               onClick={startListening}
               disabled={phase === "processing" || isSending}
-              className="sens-adaptive-touch-target w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0"
+              className="sens-adaptive-touch-target sens-icon-button w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0"
+              aria-label={lang === "mr" ? "आवाजाने प्रश्न विचारा" : lang === "hi" ? "आवाज़ से सवाल पूछें" : "Start voice input"}
+              title={lang === "mr" ? "आवाजाने प्रश्न विचारा" : lang === "hi" ? "आवाज़ से सवाल पूछें" : "Start voice input"}
               style={{
                 background: "rgba(74,222,128,0.1)",
                 border: "1px solid rgba(74,222,128,0.28)",
@@ -2252,7 +2260,9 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
             <button
               onClick={handleTextSend}
               disabled={!textInput.trim() || isbusy}
-              className="sens-adaptive-touch-target w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 transition-all duration-200"
+              className="sens-adaptive-touch-target sens-icon-button w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 transition-all duration-200"
+              aria-label={lang === "mr" ? "संदेश पाठवा" : lang === "hi" ? "संदेश भेजें" : "Send message"}
+              title={lang === "mr" ? "संदेश पाठवा" : lang === "hi" ? "संदेश भेजें" : "Send message"}
               style={{
                 background:
                   textInput.trim() && !isbusy
@@ -2289,7 +2299,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
                 setLastAIText(msg);
                 speakText(msg);
               }}
-              className="sens-adaptive-touch-target w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 transition-all duration-300 hover:scale-105 active:scale-95"
+              className="sens-adaptive-touch-target sens-icon-button w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 transition-all duration-300 hover:scale-105 active:scale-95"
               style={{
                 background: "linear-gradient(135deg, rgba(21,128,61,0.28), rgba(74,222,128,0.16))",
                 border: "1px solid rgba(74,222,128,0.42)",
