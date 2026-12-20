@@ -2171,7 +2171,7 @@ export default function SatelliteView({
                   </button>
                 </div>
                 <p className="mb-3 text-[10px] text-white/40">
-                  {SATELLITE_AI_COPY[lang].reportReady} · {satelliteReportImages.length}/{satelliteReportRequestedCount || 45} satellite images included · {satelliteReportFrom || dateFrom} – {satelliteReportTo || dateTo}
+                  {SATELLITE_AI_COPY[lang].reportReady} · {satelliteReportImages.length}/{satelliteReportRequestedCount || 53} satellite images included · {satelliteReportFrom || dateFrom} – {satelliteReportTo || dateTo}
                 </p>
                 <div className="whitespace-pre-wrap text-sm leading-relaxed text-white/85">{satelliteReport}</div>
 
