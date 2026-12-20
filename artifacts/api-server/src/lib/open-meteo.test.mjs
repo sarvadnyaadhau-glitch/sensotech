@@ -98,7 +98,7 @@ test("records the upstream HTTP status and bounded response body for forecast fa
   });
 
   await assert.rejects(
-    () => fetchOpenMeteoForecast(20.7, 77.0, 5),
+    () => fetchOpenMeteoForecast(20.71, 77.01, 5),
     /OPEN_METEO_FORECAST_FAILED: HTTP 400;.*Invalid daily parameter/,
   );
 });
