@@ -2120,6 +2120,7 @@ export default function SatelliteView({
               }}
             >
               <textarea
+                aria-label={SATELLITE_AI_COPY[lang].inputPlaceholder}
                 value={satelliteAIQuestion}
                 onChange={(event) => setSatelliteAIQuestion(event.target.value)}
                 onKeyDown={(event) => {
