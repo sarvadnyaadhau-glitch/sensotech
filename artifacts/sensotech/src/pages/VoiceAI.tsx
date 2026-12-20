@@ -214,6 +214,27 @@ type HortsapVoiceSource = {
   notice: string;
 };
 
+type GsdaGroundwaterVoiceSource = {
+  registered: boolean;
+  ingested: boolean;
+  liveTelemetryValidated: boolean;
+  agency: string;
+  manualMonthlyDataset: {
+    title: string;
+    period: string;
+    catalogueLastUpdated: string;
+    catalogueLicenseLabel: string;
+    datasetUrl: string;
+    resourceUrl: string;
+    ingestionStatus: string;
+  };
+  rechargePriorityMapsUrl: string;
+  agencyHomeUrl: string;
+  nationalHydrologyProjectUrl: string;
+  telemetry: { status: string; notice: string };
+  notice: string;
+};
+
 type Phase = "idle" | "listening" | "processing" | "speaking";
 
 type CropFlowState =
@@ -661,6 +682,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
   const [akolaDsaSource, setAkolaDsaSource] = useState<AkolaDsaVoiceSource | null>(null);
   const [mahabeejSource, setMahabeejSource] = useState<MahabeejVoiceSource | null>(null);
   const [hortsapSource, setHortsapSource] = useState<HortsapVoiceSource | null>(null);
+  const [gsdaGroundwaterSource, setGsdaGroundwaterSource] = useState<GsdaGroundwaterVoiceSource | null>(null);
   const [selectedCrop, setSelectedCrop] = useState<string>("");
 
   const recognitionRef = useRef<SpeechRecognition | null>(null);
@@ -920,7 +942,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
 
     const json = await resp.json() as {
       answer?: string;
-      dataSources?: { cropsapContext?: CropsapVoiceSource; ipmContext?: IpmVoiceSource; dbskkvAgronomy2023Recommendations?: DbskkvVoiceReference[]; gkmsContext?: GkmsVoiceSource; akolaDsaContext?: AkolaDsaVoiceSource; mahabeejContext?: MahabeejVoiceSource; hortsapContext?: HortsapVoiceSource };
+      dataSources?: { cropsapContext?: CropsapVoiceSource; ipmContext?: IpmVoiceSource; dbskkvAgronomy2023Recommendations?: DbskkvVoiceReference[]; gkmsContext?: GkmsVoiceSource; akolaDsaContext?: AkolaDsaVoiceSource; mahabeejContext?: MahabeejVoiceSource; hortsapContext?: HortsapVoiceSource; gsdaGroundwaterSource?: GsdaGroundwaterVoiceSource };
     };
     setCropsapSource(json.dataSources?.cropsapContext?.available ? json.dataSources.cropsapContext : null);
     setIpmSource(json.dataSources?.ipmContext?.available ? json.dataSources.ipmContext : null);
@@ -929,6 +951,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
     setAkolaDsaSource(json.dataSources?.akolaDsaContext?.available ? json.dataSources.akolaDsaContext : null);
     setMahabeejSource(json.dataSources?.mahabeejContext?.available ? json.dataSources.mahabeejContext : null);
     setHortsapSource(json.dataSources?.hortsapContext?.available ? json.dataSources.hortsapContext : null);
+    setGsdaGroundwaterSource(json.dataSources?.gsdaGroundwaterSource?.registered ? json.dataSources.gsdaGroundwaterSource : null);
     return json.answer || ui.errAI;
   };
 
@@ -945,6 +968,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
     setAkolaDsaSource(null);
     setMahabeejSource(null);
     setHortsapSource(null);
+    setGsdaGroundwaterSource(null);
     addMessage("user", question);
     setPhase("processing");
     setError("");
@@ -1850,7 +1874,30 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
                 </div>
               )}
 
-              {cropsapSource?.available && (
+                            {gsdaGroundwaterSource?.registered && (
+                <div
+                  className="ml-9 rounded-2xl px-4 py-3"
+                  style={{
+                    background: "rgba(8,145,178,0.10)",
+                    border: "1px solid rgba(34,211,238,0.22)",
+                  }}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-cyan-200 text-xs font-bold">GSDA Maharashtra · groundwater source registry</p>
+                    <span className="text-cyan-200 text-[10px]">Catalogued · not ingested</span>
+                  </div>
+                  <p className="mt-1 text-white/65 text-[10px]">{gsdaGroundwaterSource.manualMonthlyDataset.title} · {gsdaGroundwaterSource.manualMonthlyDataset.period}</p>
+                  <div className="mt-2 flex flex-wrap gap-3 text-xs">
+                    <a href={gsdaGroundwaterSource.manualMonthlyDataset.datasetUrl} target="_blank" rel="noopener noreferrer" className="text-cyan-200 underline">NWDP dataset ↗</a>
+                    <a href={gsdaGroundwaterSource.rechargePriorityMapsUrl} target="_blank" rel="noopener noreferrer" className="text-cyan-200 underline">Recharge maps ↗</a>
+                    <a href={gsdaGroundwaterSource.nationalHydrologyProjectUrl} target="_blank" rel="noopener noreferrer" className="text-cyan-200 underline">GSDA NHP ↗</a>
+                  </div>
+                  <p className="mt-2 text-cyan-100/70 text-[10px] leading-relaxed">{gsdaGroundwaterSource.notice}</p>
+                  <p className="mt-1 text-amber-100/70 text-[10px] leading-relaxed">{gsdaGroundwaterSource.telemetry.notice}</p>
+                </div>
+              )}
+
+{cropsapSource?.available && (
                 <div
                   className="ml-9 rounded-2xl px-4 py-3"
                   style={{
