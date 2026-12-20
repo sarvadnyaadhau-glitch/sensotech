@@ -8,6 +8,7 @@ import { getSatelliteReportLayerCatalog } from "../lib/satellite-report";
 import { buildSatellitePestWatchWindows, SATELLITE_PEST_WATCH_LAYER_IDS } from "../lib/satellite-pest-watch";
 import { isEcostressLayer, requestEcostressPreview } from "../lib/satellite-ecostress";
 import { BHOONIDHI_COLLECTIONS, isBhoonidhiConfigured, requestBhoonidhiCollectionPreview } from "../lib/satellite-bhoonidhi";
+import { isNasaHlsLayer, requestNasaHlsPreview } from "../lib/satellite-hls";
 import {
   AppEearsTaskSubmissionError,
   getModisFarmSamplePoint,
@@ -1102,6 +1103,7 @@ router.post("/ask", async (req, res) => {
         ...catalog.filter((item) => item.mode === "sentinel-2").slice(0, 4),
         ...catalog.filter((item) => item.mode === "sentinel-1"),
         ...catalog.filter((item) => item.mode === "nasa-gibs"),
+        ...catalog.filter((item) => item.mode === "nasa-hls"),
         ...catalog.filter((item) => item.mode === "bhoonidhi"),
         ...catalog.filter((item) => item.mode === "ecostress"),
         ...catalog.filter((item) => item.mode === "sentinel-2").slice(4),
@@ -1125,7 +1127,7 @@ router.post("/ask", async (req, res) => {
           }))
         : firstByMode.map((item) => ({
             ...item,
-            layerId: item.id,
+            layerId: item.layerId ?? item.id,
             windowLabel: "",
             windowFrom: from,
             windowTo: to,
@@ -1173,6 +1175,26 @@ router.post("/ask", async (req, res) => {
               nasaBounds.maxLatitude,
             ];
             observation = "Latest NASA GIBS catalogue date on or before " + item.windowTo + ": " + nasaResult.imageDate;
+          } else if (item.mode === "nasa-hls") {
+            const hlsResult = await requestNasaHlsPreview(
+              savedBoundary.geometry,
+              item.windowFrom,
+              item.windowTo,
+              item.layerId ?? item.id.replace(/^nasa-hls-/, ""),
+            );
+            imageResponse = hlsResult.response;
+            const hlsBounds = getNasaGibsBounds(savedBoundary.geometry);
+            bounds = [
+              hlsBounds.minLongitude,
+              hlsBounds.minLatitude,
+              hlsBounds.maxLongitude,
+              hlsBounds.maxLatitude,
+            ];
+            observation =
+              "NASA HLS CMR-STAC granule " + hlsResult.scene.id +
+              "; collection " + hlsResult.scene.collection +
+              "; acquired " + hlsResult.scene.acquiredAt +
+              (hlsResult.scene.cloudCover === null ? "" : "; cloud cover " + hlsResult.scene.cloudCover + "%");
           } else if (item.mode === "bhoonidhi" && item.collection) {
             const bhoonidhiResult = await requestBhoonidhiCollectionPreview(
               savedBoundary.geometry, item.windowFrom, item.windowTo, item.collection,
@@ -1782,7 +1804,7 @@ router.post("/nasa-gibs/preview", async (req, res) => {
     res.status(400).json({ error: "A valid farm-sized GeoJSON boundary is required." });
     return;
   }
-  if (!isNasaGibsLayer(layer) && !isEcostressLayer(layer)) {
+  if (!isNasaGibsLayer(layer) && !isEcostressLayer(layer) && !isNasaHlsLayer(layer)) {
     res.status(400).json({ error: "Unsupported NASA open-imagery layer." });
     return;
   }
@@ -1798,13 +1820,19 @@ router.post("/nasa-gibs/preview", async (req, res) => {
 
   try {
     const isEcostress = layer === "ecostress-iss-thermal";
+    const isHls = isNasaHlsLayer(layer);
     let response: Response;
     let nasaGibsImageDate: string | null = null;
     let ecostressGranule: { granuleId: string; acquisitionDate: string } | null = null;
+    let hlsScene: Awaited<ReturnType<typeof requestNasaHlsPreview>>["scene"] | null = null;
     if (isEcostress) {
       const result = await requestEcostressPreview(geometry, to);
       response = result.response;
       ecostressGranule = result.granule;
+    } else if (isHls) {
+      const result = await requestNasaHlsPreview(geometry, from, to, layer);
+      response = result.response;
+      hlsScene = result.scene;
     } else {
       const nasaResult = await requestNasaGibsImage(geometry, layer, to);
       response = nasaResult.response;
@@ -1813,7 +1841,7 @@ router.post("/nasa-gibs/preview", async (req, res) => {
     if (!response.ok) {
       const providerMessage = await response.text().catch(() => "");
       req.log.warn({ providerStatus: response.status, providerMessage: providerMessage.slice(0, 400), layer, to, ecostressGranule: ecostressGranule?.granuleId }, "NASA imagery request failed");
-      res.status(response.status === 429 ? 429 : 502).json({ error: isEcostress ? "NASA ECOSTRESS found a scene but could not return its browse preview. Try another date." : "NASA GIBS could not return this layer for the selected date. Try another date or layer." });
+      res.status(response.status === 429 ? 429 : 502).json({ error: isEcostress ? "NASA ECOSTRESS found a scene but could not return its browse preview. Try another date." : isHls ? "NASA HLS found an observation but its farm-area preview is unavailable. Try a wider date range or another HLS product." : "NASA GIBS could not return this layer for the selected date. Try another date or layer." });
       return;
     }
     const contentType = response.headers.get("content-type") || "";
@@ -1829,20 +1857,41 @@ router.post("/nasa-gibs/preview", async (req, res) => {
       return;
     }
     res.setHeader("Content-Type", contentType);
-    res.setHeader("Access-Control-Expose-Headers", "X-Satellite-Bounds, X-Satellite-Source, X-Satellite-Layer, X-Satellite-Date-Range, X-Satellite-Date-Adjusted");
+    res.setHeader("Access-Control-Expose-Headers", "X-Satellite-Bounds, X-Satellite-Source, X-Satellite-Layer, X-Satellite-Date-Range, X-Satellite-Date-Adjusted, X-Satellite-Granule, X-Satellite-Cloud-Cover");
     res.setHeader("Cache-Control", "private, max-age=300");
-    res.setHeader("X-Satellite-Source", layer === "ecostress-iss-thermal" ? "NASA ECOSTRESS · ISS thermal" : "NASA GIBS · " + getNasaGibsLayer(layer).label);
+    res.setHeader("X-Satellite-Source", isEcostress ? "NASA ECOSTRESS · ISS thermal" : isHls ? "NASA HLS v2.0 · " + hlsScene?.product : "NASA GIBS · " + getNasaGibsLayer(layer).label);
     res.setHeader("X-Satellite-Layer", layer);
     const nasaBounds = getNasaGibsBounds(geometry);
     res.setHeader("X-Satellite-Bounds", [nasaBounds.minLongitude, nasaBounds.minLatitude, nasaBounds.maxLongitude, nasaBounds.maxLatitude].join(","));
-    res.setHeader("X-Satellite-Date-Range", ecostressGranule?.acquisitionDate ?? nasaGibsImageDate ?? to);
+    res.setHeader("X-Satellite-Date-Range", ecostressGranule?.acquisitionDate ?? hlsScene?.acquiredAt.slice(0, 10) ?? nasaGibsImageDate ?? to);
     if (nasaGibsImageDate) {
       res.setHeader("X-Satellite-Requested-Date", to);
       res.setHeader("X-Satellite-Date-Adjusted", String(nasaGibsImageDate !== to));
     }
     if (ecostressGranule) res.setHeader("X-Satellite-Granule", ecostressGranule.granuleId);
+    if (hlsScene) {
+      res.setHeader("X-Satellite-Granule", hlsScene.id);
+      if (hlsScene.cloudCover !== null) res.setHeader("X-Satellite-Cloud-Cover", String(hlsScene.cloudCover));
+    }
     res.send(image);
   } catch (error) {
+    if (error instanceof Error && error.message === "NASA_HLS_NO_SCENE") {
+      res.status(404).json({ error: "NASA CMR has no HLS L30/S30 observation intersecting this farm in the selected date range. Widen the range or choose another layer." });
+      return;
+    }
+    if (error instanceof Error && error.message === "NASA_HLS_NO_LOCAL_IMAGE") {
+      res.status(404).json({ error: "NASA HLS observations were found, but no usable farm-area browse image was available for their acquisition dates. Try a wider date range." });
+      return;
+    }
+    if (error instanceof Error && error.message === "NASA_HLS_RATE_LIMIT") {
+      res.status(429).json({ error: "NASA HLS imagery is temporarily rate-limited. Please retry shortly." });
+      return;
+    }
+    if (error instanceof Error && error.message.startsWith("NASA_HLS_SEARCH_FAILED_")) {
+      req.log.error({ err: error, layer, from, to }, "NASA HLS CMR-STAC search failed");
+      res.status(502).json({ error: "NASA HLS observation availability could not be checked. Please retry shortly." });
+      return;
+    }
     if (error instanceof Error && error.message === "ECOSTRESS_NO_SCENE") {
       res.status(404).json({ error: "No ECOSTRESS observation with a browse preview was found for this farm in the 60 days up to the selected date. Try an earlier date." });
       return;
