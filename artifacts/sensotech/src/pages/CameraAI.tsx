@@ -782,6 +782,7 @@ export default function CameraAI({ farmId, farmName, lang, onBack }: CameraAIPro
                   <button
                     onClick={() => void capturePhoto()}
                     disabled={cameraLoading || Boolean(cameraError) || photos.length >= MAX_PHOTOS}
+                    aria-busy={cameraLoading}
                     className="sens-icon-button flex h-[78px] w-[78px] items-center justify-center rounded-full border-[5px] border-white/90 bg-white/15 shadow-[0_0_35px_rgba(52,211,153,.25)] transition active:scale-95 disabled:opacity-40"
                     aria-label={copy.capture}
                   >
@@ -923,7 +924,7 @@ export default function CameraAI({ farmId, farmName, lang, onBack }: CameraAIPro
               <button onClick={() => setMode("camera")} className="sens-secondary-button flex min-h-12 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold">
                 <Camera size={18} /> {copy.useCamera}
               </button>
-              <button onClick={() => void runAnalysis()} disabled={!photos.length || analyzing} className="sens-primary-button flex min-h-12 items-center justify-center gap-2 rounded-xl px-4 text-sm font-black disabled:opacity-50">
+              <button onClick={() => void runAnalysis()} disabled={!photos.length || analyzing} className="sens-primary-button flex min-h-12 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-400 to-lime-300 px-4 text-sm font-black text-slate-950 shadow-lg shadow-emerald-900/30 disabled:opacity-50">
                 {analyzing ? <Loader2 size={18} className="animate-spin" /> : <Sparkles size={18} />}
                 {analyzing ? copy.analyzing : copy.analyze}
               </button>
