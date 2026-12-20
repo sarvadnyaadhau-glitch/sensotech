@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Activity,
   Bot,
@@ -53,18 +53,53 @@ export default function AppSidebar({
   drawerOnDesktop = false,
 }: AppSidebarProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     if (!isOpen) return;
     const previousOverflow = document.body.style.overflow;
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setIsOpen(false);
-    };
+    const panel = panelRef.current;
     document.body.style.overflow = "hidden";
-    window.addEventListener("keydown", closeOnEscape);
+
+    const focusableSelector =
+      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+    const focusFirstControl = () => {
+      const firstControl = panel?.querySelector<HTMLElement>(focusableSelector);
+      (firstControl ?? panel)?.focus();
+    };
+    focusFirstControl();
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setIsOpen(false);
+        return;
+      }
+      if (event.key !== "Tab" || !panel) return;
+      const controls = Array.from(panel.querySelectorAll<HTMLElement>(focusableSelector))
+        .filter((element) => element.getClientRects().length > 0);
+      if (controls.length === 0) {
+        event.preventDefault();
+        panel.focus();
+        return;
+      }
+      const first = controls[0];
+      const last = controls[controls.length - 1];
+      if (event.shiftKey && (document.activeElement === first || !panel.contains(document.activeElement))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (document.activeElement === last || !panel.contains(document.activeElement))) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
     return () => {
       document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", closeOnEscape);
+      window.removeEventListener("keydown", handleKeyDown);
+      triggerRef.current?.focus();
     };
   }, [isOpen]);
 
@@ -76,12 +111,13 @@ export default function AppSidebar({
   return (
     <>
       <button
+        ref={triggerRef}
         type="button"
         aria-label="Open navigation menu"
         aria-haspopup="dialog"
         aria-expanded={isOpen}
         onClick={() => setIsOpen(true)}
-        className={`sens-sidebar-trigger${drawerOnDesktop ? " sens-sidebar-trigger--drawer" : ""} w-10 h-10 flex-shrink-0 rounded-xl flex items-center justify-center transition-colors hover:bg-green-400/15`}
+        className={`sens-sidebar-trigger${drawerOnDesktop ? " sens-sidebar-trigger--drawer" : ""} w-12 h-12 flex-shrink-0 rounded-xl flex items-center justify-center transition-colors hover:bg-green-400/15`}
         style={{
           background: "rgba(74, 222, 128, 0.1)",
           border: "1px solid rgba(74, 222, 128, 0.28)",
@@ -100,6 +136,10 @@ export default function AppSidebar({
           />
         )}
           <aside
+            ref={panelRef}
+            role={isOpen ? "dialog" : undefined}
+            aria-modal={isOpen ? true : undefined}
+            tabIndex={-1}
             aria-label="SENSOTECH navigation"
             className="sens-sidebar-panel relative z-10 flex h-full w-[min(84vw,340px)] flex-col overflow-y-auto shadow-2xl"
             style={{
@@ -133,7 +173,7 @@ export default function AppSidebar({
                 type="button"
                 aria-label="Close navigation menu"
                 onClick={() => setIsOpen(false)}
-                className="sens-sidebar-close flex h-9 w-9 items-center justify-center rounded-full text-white/70 hover:bg-white/10"
+                className="sens-sidebar-close flex h-11 w-11 items-center justify-center rounded-full text-white/70 hover:bg-white/10"
               >
                 <X size={19} />
               </button>
