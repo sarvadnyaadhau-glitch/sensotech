@@ -167,3 +167,10 @@ test("includes MSAMB and AGMARKNET source provenance without claiming price inge
   const sources = buildFarmAiActionPlanSourceMetadata({ ...base, marketPriceSources: market });
   assert.deepEqual(sources.marketPriceSources, market);
 });
+
+
+test("exposes the exact weather provider and retrieval timestamp used by the plan", () => {
+  const weatherSource = { provider: "MET Norway", fetchedAt: "2026-12-20T11:30:00.000Z", location: "Akola" };
+  const sources = buildFarmAiActionPlanSourceMetadata({ ...base, weatherSource });
+  assert.deepEqual(sources.weatherSource, weatherSource);
+});
