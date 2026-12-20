@@ -471,6 +471,7 @@ function FarmingNews({ lang }: { lang: Language }) {
           type="button"
           onClick={() => void loadNews(true)}
           disabled={loading}
+          aria-busy={loading}
           className="sens-secondary-button sens-secondary-button--compact flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold disabled:opacity-50"
           style={{
             background: "rgba(74, 222, 128, 0.1)",
@@ -828,6 +829,7 @@ function TodayNewsBriefing({ lang, onBack }: { lang: Language; onBack: () => voi
           type="button"
           onClick={() => void loadBriefing(true)}
           disabled={loading}
+          aria-busy={loading}
           className="sens-secondary-button sens-secondary-button--compact inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold disabled:opacity-50"
           style={{ background: "rgba(74, 222, 128, 0.1)", border: "1px solid rgba(74, 222, 128, 0.25)" }}
         >
