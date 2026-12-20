@@ -198,13 +198,13 @@ export default function AppSidebar({
                       aria-current={isActive ? "page" : undefined}
                       className="sens-sidebar-nav-item group relative flex w-full items-center gap-3 rounded-xl px-3.5 py-3 text-left"
                     >
-                      <span className={\`sens-sidebar-active-mark\${isActive ? " is-visible" : ""}\`} aria-hidden="true" />
+                      <span className={`sens-sidebar-active-mark${isActive ? " is-visible" : ""}`} aria-hidden="true" />
                       <Icon
                         size={19}
-                        className={\`sens-sidebar-item-icon \${isActive ? "is-active" : ""}\`}
+                        className={`sens-sidebar-item-icon ${isActive ? "is-active" : ""}`}
                         aria-hidden="true"
                       />
-                      <span className={\`flex-1 text-sm font-medium \${isActive ? "text-white" : "text-white/80"}\`}>{label}</span>
+                      <span className={`flex-1 text-sm font-medium ${isActive ? "text-white" : "text-white/80"}`}>{label}</span>
                       {"isNew" in item && item.isNew && (
                         <span
                           className="rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider"
@@ -219,7 +219,7 @@ export default function AppSidebar({
                       )}
                       <ChevronRight
                         size={15}
-                        className={\`sens-sidebar-chevron transition-transform group-hover:translate-x-0.5 \${isActive ? "is-active" : ""}\`}
+                        className={`sens-sidebar-chevron transition-transform group-hover:translate-x-0.5 ${isActive ? "is-active" : ""}`}
                         aria-hidden="true"
                       />
                     </button>
