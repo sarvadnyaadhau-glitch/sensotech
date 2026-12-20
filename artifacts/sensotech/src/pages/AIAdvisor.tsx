@@ -813,7 +813,7 @@ export default function AIAdvisor({
                 type="button"
                 disabled={asking}
                 onClick={() => void askAdvisor(item)}
-                className="rounded-full border border-green-700/50 bg-green-900/20 px-3 py-2 text-left text-xs text-green-100 transition hover:bg-green-800/40 disabled:opacity-50"
+                className="sens-adaptive-touch-target rounded-full border border-green-700/50 bg-green-900/20 px-3 py-2 text-left text-xs text-green-100 transition hover:bg-green-800/40 disabled:opacity-50"
               >
                 {item}
               </button>
