@@ -828,6 +828,7 @@ export default function AIAdvisor({
             }}
           >
             <input
+              aria-label={lang === "hi" ? "SENSOTECH AI से अपना सवाल पूछें" : lang === "mr" ? "SENSOTECH AI ला तुमचा प्रश्न विचारा" : "Ask SENSOTECH AI a question"}
               value={question}
               onChange={(event) => setQuestion(event.target.value)}
               placeholder={lang === "hi" ? "अपना सवाल लिखें…" : lang === "mr" ? "तुमचा प्रश्न लिहा…" : "Type your question…"}
