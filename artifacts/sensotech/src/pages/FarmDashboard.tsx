@@ -523,7 +523,7 @@ export default function FarmDashboard({
                     { label: "Wind speed", value: formatWeatherNumber(weatherForecast.current.windSpeedKmh, " km/h") },
                     { label: "Wind direction", value: windDirectionLabel(weatherForecast.current.windDirectionDeg) },
                     { label: "Wind gusts", value: formatWeatherNumber(weatherForecast.current.windGustsKmh, " km/h") },
-                    { label: "Cloud cover", value: formatWeatherNumber(weatherForecast.current.cloudCoverPercent, "%") },
+                    { label: "Cloud cover (now)", value: formatWeatherNumber(weatherForecast.current.cloudCoverPercent, "%") },
                   ].map((item) => (
                     <div key={item.label} className="rounded-lg border border-white/10 bg-black/20 px-3 py-2.5">
                       <p className="text-[10px] text-white/45">{item.label}</p>
@@ -533,6 +533,13 @@ export default function FarmDashboard({
                 </div>
                 <p className="mt-3 text-[11px] leading-relaxed text-sky-100/65">
                   {windFieldNote(weatherForecast.current.windSpeedKmh)} Wind speed at crop height may differ from this regional model estimate.
+                </p>
+                <p className="mt-2 text-[10px] leading-relaxed text-white/40">
+                  {lang === "hi"
+                    ? "दैनिक आइकन उस दिन का पूर्वानुमान दिखाते हैं; बादलों का प्रतिशत वर्तमान मॉडल रीडिंग है।"
+                    : lang === "mr"
+                      ? "दैनिक चिन्ह त्या दिवसाचा अंदाज दाखवतात; ढगांचे प्रमाण सध्याचे मॉडेल रीडिंग आहे."
+                      : "Daily icons summarize each day's forecast; cloud cover is the current model snapshot."}
                 </p>
               </div>
             )}
@@ -552,6 +559,9 @@ export default function FarmDashboard({
                   ? "Saved forecast from " + new Date(weatherForecast.fetchedAt).toLocaleString("en-IN") + "; live refresh is unavailable. "
                   : "Forecast retrieved " + new Date(weatherForecast.fetchedAt).toLocaleString("en-IN") + ". "}
                 Air-flow readings are regional model estimates, not on-field anemometer measurements.
+                {weatherForecast.provider === "MET Norway"
+                  ? " Daily rainfall periods crossing local midnight are apportioned across dates by duration."
+                  : ""}
               </p>
             )}
           </div>
