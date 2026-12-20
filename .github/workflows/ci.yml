@@ -88,6 +88,12 @@ jobs:
       - name: Test complete satellite field report image catalogue
         run: node --experimental-strip-types --test artifacts/api-server/src/lib/satellite-report.test.mjs
 
+      - name: Test authenticated Bhoonidhi catalogue and preview normalization
+        run: node --experimental-strip-types --test artifacts/api-server/src/lib/satellite-bhoonidhi.test.mjs
+
+      - name: Test ten-day pest-watch evidence gate
+        run: node --experimental-strip-types --test artifacts/api-server/src/lib/pest-watch.test.mjs
+
       - name: Test PDKV AGRESCO 2026 recommendation matching and safety
         run: node --experimental-strip-types --test artifacts/api-server/src/lib/agronomy/pdkv-agresco-2026.test.mjs
 
