@@ -710,7 +710,7 @@ export default function CameraAI({ farmId, farmName, lang, onBack }: CameraAIPro
         {mode !== "history" && (
           <button
             onClick={() => void openHistory()}
-            className="inline-flex h-10 items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.04] px-3 text-xs font-semibold text-white/80 transition hover:bg-white/10"
+            className="sens-icon-button inline-flex h-10 items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.04] px-3 text-xs font-semibold text-white/80 transition hover:bg-white/10"
             aria-label={copy.history}
             title={copy.history}
           >
@@ -764,7 +764,7 @@ export default function CameraAI({ farmId, farmName, lang, onBack }: CameraAIPro
                 <div className="flex items-end justify-between">
                   <button
                     onClick={() => fileInputRef.current?.click()}
-                    className="relative flex h-[66px] w-[66px] items-center justify-center overflow-hidden rounded-full border-2 border-white/75 bg-white/10 shadow-lg backdrop-blur"
+                    className="sens-icon-button relative flex h-[66px] w-[66px] items-center justify-center overflow-hidden rounded-full border-2 border-white/75 bg-white/10 shadow-lg backdrop-blur"
                     aria-label={copy.openGallery}
                   >
                     {latestPhoto ? (
@@ -782,7 +782,7 @@ export default function CameraAI({ farmId, farmName, lang, onBack }: CameraAIPro
                   <button
                     onClick={() => void capturePhoto()}
                     disabled={cameraLoading || Boolean(cameraError) || photos.length >= MAX_PHOTOS}
-                    className="flex h-[78px] w-[78px] items-center justify-center rounded-full border-[5px] border-white/90 bg-white/15 shadow-[0_0_35px_rgba(52,211,153,.25)] transition active:scale-95 disabled:opacity-40"
+                    className="sens-icon-button flex h-[78px] w-[78px] items-center justify-center rounded-full border-[5px] border-white/90 bg-white/15 shadow-[0_0_35px_rgba(52,211,153,.25)] transition active:scale-95 disabled:opacity-40"
                     aria-label={copy.capture}
                   >
                     <span className="h-[58px] w-[58px] rounded-full bg-white shadow-inner" />
@@ -791,7 +791,7 @@ export default function CameraAI({ farmId, farmName, lang, onBack }: CameraAIPro
                   <button
                     onClick={() => setFacingMode((current) => current === "environment" ? "user" : "environment")}
                     disabled={Boolean(cameraError)}
-                    className="flex h-[54px] w-[54px] items-center justify-center rounded-full border border-white/25 bg-white/10 text-white backdrop-blur disabled:opacity-30"
+                    className="sens-icon-button flex h-[54px] w-[54px] items-center justify-center rounded-full border border-white/25 bg-white/10 text-white backdrop-blur disabled:opacity-30"
                     aria-label={copy.switchCamera}
                   >
                     <FlipHorizontal size={22} />
