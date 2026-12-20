@@ -30,7 +30,7 @@ test("groups every matched source into the correct recommendation evidence secti
 
 test("preserves source-quality restrictions and does not invent an evidence upgrade", () => {
   const context = buildFarmRecommendationEvidenceContext(sourceInput);
-  assert.match(context, /not measurements from the selected farm/i);
+  assert.match(context, /never measurements from the selected farm/i);
   assert.match(context, /HORTSAP 2025 is historical context only/i);
   assert.match(context, /laboratory soil test/i);
   assert.match(context, /A variety-release or seed-catalogue entry identifies a variety/i);
