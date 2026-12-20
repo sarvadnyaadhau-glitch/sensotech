@@ -16,8 +16,10 @@ import { fetchImdGkmsBulletin, type ImdGkmsSource } from "../lib/agronomy/imd-gk
 import { buildAkolaDsa2025_26Context } from "../lib/agronomy/maharashtra-dsa-akola-2025-26";
 import { buildMahabeejContext } from "../lib/agronomy/mahabeej-seed-portfolio";
 import { buildHortsapHistoricalContext } from "../lib/agronomy/hortsap-historical-2025";
+import { buildGsdaGroundwaterReference } from "../lib/agronomy/gsda-groundwater-reference";
 
 const router = Router();
+const gsdaGroundwaterSource = buildGsdaGroundwaterReference();
 
 router.get("/cropsap/filters", async (req, res) => {
   if (!getAuth(req).userId) {
@@ -829,6 +831,7 @@ router.post("/ask", async (req, res) => {
         akolaDsaContext: akolaDsaContext.source,
         mahabeejContext: mahabeejContext.source,
         hortsapContext: hortsapContext.source,
+        gsdaGroundwaterSource,
       },
     });
   } catch (error: unknown) {
@@ -886,6 +889,7 @@ router.post("/action-plan", async (req, res) => {
         akolaDsaContext: result.akolaDsaContext,
         mahabeejContext: result.mahabeejContext,
         hortsapContext: result.hortsapContext,
+        gsdaGroundwaterSource,
       }),
       generatedAt: new Date().toISOString(),
     });
@@ -931,6 +935,7 @@ router.post("/action-plan", async (req, res) => {
           akolaDsaContext: buildAkolaDsa2025_26Context("").source,
           mahabeejContext: buildMahabeejContext({ crop: "", location: "" }).source,
           hortsapContext: buildHortsapHistoricalContext({ crop: "", location: "" }).source,
+          gsdaGroundwaterSource,
           fallback: true,
         }),
         generatedAt: new Date().toISOString(),
