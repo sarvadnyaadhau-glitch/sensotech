@@ -1,5 +1,5 @@
 import { useState, useEffect, type FormEvent } from "react";
-import { Leaf, Mic, Phone, Wind, MapPin, Search, RotateCcw } from "lucide-react";
+import { Mic, Phone, Wind, MapPin, Search, RotateCcw, ChevronLeft, Lightbulb, Info, Sun, CloudSun, Cloud, CloudFog, CloudDrizzle, CloudRain, Snowflake, CloudLightning, CircleHelp, type LucideIcon } from "lucide-react";
 import { t, type Language } from "@/lib/translations";
 import { useSensorData } from "@/lib/useSensorData";
 import { apiFetch } from "@/lib/api-url";
@@ -18,73 +18,57 @@ interface FarmDashboardProps {
   onMenuNavigate: (destination: SidebarDestination) => void;
 }
 
-function CircleProgress({
+function SensorReading({
   value,
   max,
-  color,
   label,
   unit,
-  icon,
+  highlight = false,
   showProgress = true,
 }: {
   value: number | null;
   max: number;
-  color: string;
   label: string;
   unit: string;
-  icon: string;
+  highlight?: boolean;
   showProgress?: boolean;
 }) {
-  const radius = 52;
-  const circumference = 2 * Math.PI * radius;
   const safeValue = value !== null && Number.isFinite(value) ? value : 0;
   const pct = showProgress ? Math.max(0, Math.min(safeValue / max, 1)) : 0;
-  const filled = pct * circumference;
-  const gap = circumference - filled;
 
   return (
-    <div className="flex flex-col items-center">
-      <div className="relative" style={{ width: 130, height: 130 }}>
-        <svg width="130" height="130" viewBox="0 0 130 130">
-          <circle
-            cx="65"
-            cy="65"
-            r={radius}
-            fill="none"
-            stroke="rgba(255,255,255,0.07)"
-            strokeWidth="11"
-          />
-          <circle
-            cx="65"
-            cy="65"
-            r={radius}
-            fill="none"
-            stroke={color}
-            strokeWidth="11"
-            strokeLinecap="round"
-            strokeDasharray={`${filled} ${gap}`}
-            className="progress-ring-circle"
-            style={{ filter: `drop-shadow(0 0 8px ${color}90)` }}
-          />
-        </svg>
-        <div className="absolute inset-0 flex flex-col items-center justify-center">
-          <span className="text-2xl">{icon}</span>
-          <span className="text-white font-black text-lg leading-none mt-0.5">
-            {value === null ? "—" : safeValue}
-          </span>
-          <span className="text-white/50 text-xs">{unit}</span>
-        </div>
-      </div>
-      <span className="text-white/70 text-xs mt-2 text-center font-medium leading-tight">
+    <div
+      className="min-w-0 rounded-xl p-4"
+      style={{ background: "var(--surface-card)", border: "1px solid var(--hairline)" }}
+    >
+      <p className="truncate text-[13px] leading-5" style={{ color: "var(--text-2)" }}>
         {label}
-      </span>
+      </p>
+      <p className="mt-2 flex items-baseline gap-1 leading-none">
+        <span className="num text-[28px] font-medium" style={{ color: "var(--text-1)" }}>
+          {value === null ? "—" : safeValue}
+        </span>
+        <span className="num text-xs" style={{ color: "var(--text-3)" }}>{unit}</span>
+      </p>
+      {showProgress && (
+        <div className="mt-4 h-0.5 w-full rounded-full" style={{ background: "var(--hairline)" }}>
+          <div
+            className="h-full w-full origin-left rounded-full"
+            style={{
+              transform: `scaleX(${pct})`,
+              transition: "transform 500ms var(--ease)",
+              background: highlight ? "var(--accent-solid)" : "var(--text-3)",
+            }}
+          />
+        </div>
+      )}
     </div>
   );
 }
 
 interface WeatherDay {
   dayKey: string;
-  icon: string;
+  icon: WeatherIconKey;
   high: number | null;
   low: number | null;
   cond: string;
@@ -94,19 +78,33 @@ interface WeatherDay {
   et0Mm: number | null;
 }
 
-function wmoToWeather(code: number): { icon: string; cond: string } {
-  if (code === 0) return { icon: "☀️", cond: "Sunny" };
-  if (code === 1) return { icon: "🌤️", cond: "Clear" };
-  if (code === 2) return { icon: "⛅", cond: "Partly" };
-  if (code === 3) return { icon: "☁️", cond: "Cloudy" };
-  if (code === 45 || code === 48) return { icon: "🌫️", cond: "Foggy" };
-  if (code >= 51 && code <= 55) return { icon: "🌦️", cond: "Drizzle" };
-  if (code >= 61 && code <= 65) return { icon: "🌧️", cond: "Rainy" };
-  if (code >= 71 && code <= 77) return { icon: "❄️", cond: "Snow" };
-  if (code >= 80 && code <= 82) return { icon: "🌧️", cond: "Showers" };
-  if (code === 85 || code === 86) return { icon: "🌨️", cond: "Snow" };
-  if (code === 95 || code === 96 || code === 99) return { icon: "⛈️", cond: "Storm" };
-  return { icon: "❔", cond: "Unknown" };
+type WeatherIconKey = "sun" | "partly" | "cloud" | "fog" | "drizzle" | "rain" | "snow" | "storm" | "unknown";
+
+const WEATHER_ICONS: Record<WeatherIconKey, LucideIcon> = {
+  sun: Sun,
+  partly: CloudSun,
+  cloud: Cloud,
+  fog: CloudFog,
+  drizzle: CloudDrizzle,
+  rain: CloudRain,
+  snow: Snowflake,
+  storm: CloudLightning,
+  unknown: CircleHelp,
+};
+
+function wmoToWeather(code: number): { icon: WeatherIconKey; cond: string } {
+  if (code === 0) return { icon: "sun", cond: "Sunny" };
+  if (code === 1) return { icon: "sun", cond: "Clear" };
+  if (code === 2) return { icon: "partly", cond: "Partly" };
+  if (code === 3) return { icon: "cloud", cond: "Cloudy" };
+  if (code === 45 || code === 48) return { icon: "fog", cond: "Foggy" };
+  if (code >= 51 && code <= 55) return { icon: "drizzle", cond: "Drizzle" };
+  if (code >= 61 && code <= 65) return { icon: "rain", cond: "Rainy" };
+  if (code >= 71 && code <= 77) return { icon: "snow", cond: "Snow" };
+  if (code >= 80 && code <= 82) return { icon: "rain", cond: "Showers" };
+  if (code === 85 || code === 86) return { icon: "snow", cond: "Snow" };
+  if (code === 95 || code === 96 || code === 99) return { icon: "storm", cond: "Storm" };
+  return { icon: "unknown", cond: "Unknown" };
 }
 
 const AKOLA_WEATHER_LOCATION = "Akola, Maharashtra, India";
@@ -339,58 +337,31 @@ export default function FarmDashboard({
   return (
     <div
       className="sens-app-screen sens-app-dashboard relative min-h-screen flex flex-col"
-      style={{
-        backgroundImage: `url('https://images.unsplash.com/photo-1587132137056-bfbf0166836e?w=1920&q=80')`,
-        backgroundSize: "cover",
-        backgroundPosition: "center",
-              }}
+      style={{ background: "var(--surface-page)" }}
     >
-      <div
-        className="absolute inset-0"
-        style={{ background: "rgba(0, 8, 0, 0.72)" }}
-      />
 
       <div className="sens-app-inner relative z-10 flex flex-col min-h-screen">
         {/* Header */}
         <div
           className="sens-app-header flex items-center gap-3 px-4 py-4"
-          style={{ borderBottom: "1px solid rgba(74, 222, 128, 0.15)" }}
+          style={{ borderBottom: "1px solid var(--hairline)" }}
         >
           <AppSidebar currentFarmName={currentFarmName} onNavigate={onMenuNavigate} />
           <button
             onClick={onBack}
-            className="w-9 h-9 rounded-full flex items-center justify-center"
-            style={{
-              background: "rgba(74, 222, 128, 0.12)",
-              border: "1px solid rgba(74, 222, 128, 0.3)",
-            }}
+            aria-label="Back"
+            className="w-9 h-9 rounded-lg flex items-center justify-center transition-colors hover:bg-white/5"
+            style={{ border: "1px solid var(--hairline)", color: "var(--text-2)" }}
           >
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="#4ade80"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <polyline points="15 18 9 12 15 6" />
-            </svg>
+            <ChevronLeft size={18} strokeWidth={1.5} />
           </button>
           <div className="flex-1">
-            <div className="flex items-center gap-2">
-              <Leaf size={14} color="#4ade80" />
-              <span className="text-white/60 text-xs font-bold tracking-widest">
-                SENSOTECH
-              </span>
-            </div>
-            <h1 className="text-white font-black text-xl">
+            <h1 className="text-xl font-medium leading-7" style={{ color: "var(--text-1)" }}>
               {currentFarmName} {t(lang, "dashboard")}
             </h1>
           </div>
           <div className="flex max-w-[42%] items-center gap-1.5">
-            <div className={`h-2 w-2 rounded-full ${sensor.isFresh ? "bg-green-400 animate-pulse" : "bg-amber-400"}`} />
+            <span className={`live-dot ${sensor.isFresh ? "" : "live-dot--stale"}`} />
             <span className="text-right text-xs text-white/70">
               {sensor.isFresh
                 ? t(lang, "liveSensors")
@@ -408,11 +379,11 @@ export default function FarmDashboard({
           {/* Weather */}
           <div className="sens-dashboard-section sens-dashboard-weather mb-5">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-white font-bold text-base">
+              <h2 className="text-base font-medium text-white">
                 {lang === "hi" ? "5-दिन का मौसम" : lang === "mr" ? "५-दिवसांचे हवामान" : "5-day weather"}
               </h2>
               <div className="flex items-center gap-1.5">
-                <div className="w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse" />
+                <span className="live-dot live-dot--stale" />
                 <span className="text-white/55 text-xs">{weatherForecast?.location.name || weatherLocation}{weatherForecast?.isStale ? " · saved forecast" : ""}</span>
               </div>
             </div>
@@ -426,15 +397,15 @@ export default function FarmDashboard({
                   type="search"
                   value={weatherLocationInput}
                   onChange={(event) => setWeatherLocationInput(event.target.value)}
-                  placeholder="Enter city or town, e.g. Akola or Nagpur"
+                  placeholder="City or town"
                   maxLength={100}
-                  className="h-11 w-full rounded-xl border border-white/10 bg-black/30 pl-9 pr-3 text-sm text-white outline-none placeholder:text-white/35 focus:border-emerald-400/50"
+                  className="h-11 w-full rounded-xl border border-white/10 bg-[#19191b] pl-9 pr-3 text-sm text-white outline-none placeholder:text-white/35 focus:border-[#4cc38a]"
                 />
               </div>
               <button
                 type="submit"
                 disabled={weatherLoading || !weatherLocationInput.trim()}
-                className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-emerald-400/30 bg-emerald-400/10 px-4 text-sm font-semibold text-emerald-100 disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-[10px] bg-[#4cc38a] px-4 text-sm font-medium text-[#0f0f10] transition-colors hover:bg-[#5ccf98] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Search size={15} />
                 {weatherLoading ? "Loading…" : "Update location"}
@@ -443,7 +414,7 @@ export default function FarmDashboard({
                 <button
                   type="button"
                   onClick={() => saveWeatherLocation(AKOLA_WEATHER_LOCATION)}
-                  className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-white/10 px-3 text-xs font-medium text-white/65"
+                  className="inline-flex h-11 items-center justify-center gap-2 rounded-[10px] border border-white/10 px-3 text-xs font-medium text-white/65"
                 >
                   <RotateCcw size={13} /> Akola
                 </button>
@@ -453,14 +424,7 @@ export default function FarmDashboard({
             <div className="sens-weather-days flex gap-2 overflow-x-auto pb-1">
               {weatherLoading
                 ? Array.from({ length: 5 }).map((_, i) => (
-                    <div
-                      key={i}
-                      className="weather-card flex-shrink-0 animate-pulse"
-                      style={{
-                        background: "rgba(0,20,0,0.4)",
-                        border: "1px solid rgba(74,222,128,0.1)",
-                      }}
-                    >
+                    <div key={i} className="weather-card flex-shrink-0">
                       <div className="w-8 h-2 rounded bg-white/10 mb-2" />
                       <div className="w-8 h-7 rounded bg-white/10 mb-2" />
                       <div className="w-6 h-3 rounded bg-white/10 mb-1" />
@@ -472,51 +436,35 @@ export default function FarmDashboard({
                       key={day.dayKey}
                       className="weather-card flex-shrink-0"
                       style={{
-                        background: day.isToday
-                          ? "rgba(74, 222, 128, 0.15)"
-                          : "rgba(0, 20, 0, 0.5)",
-                        border: day.isToday
-                          ? "1px solid rgba(74, 222, 128, 0.45)"
-                          : "1px solid rgba(74, 222, 128, 0.15)",
+                        background: day.isToday ? "var(--surface-raised)" : "var(--surface-card)",
+                        borderColor: day.isToday ? "rgba(237, 237, 237, 0.16)" : "var(--hairline)",
                       }}
                     >
-                      <p
-                        className="font-bold mb-1"
-                        style={{
-                          fontSize: "10px",
-                          color: day.isToday
-                            ? "#4ade80"
-                            : "rgba(255,255,255,0.5)",
-                        }}
-                      >
+                      <p className="mb-2 text-xs" style={{ color: day.isToday ? "var(--text-1)" : "var(--text-3)" }}>
                         {day.dayKey}
                       </p>
-                      <div className="text-2xl mb-1">{day.icon}</div>
-                      <p className="text-white font-bold text-sm">
+                      {(() => {
+                        const Icon = WEATHER_ICONS[day.icon];
+                        return <Icon size={22} strokeWidth={1.5} className="mx-auto mb-2" style={{ color: "var(--text-2)" }} />;
+                      })()}
+                      <p className="num text-sm font-medium text-white">
                         {formatWeatherNumber(day.high, "°")}
                       </p>
-                      <p className="text-white/40 text-xs">{formatWeatherNumber(day.low, "°")}</p>
-                      <p
-                        className="text-xs mt-1"
-                        style={{
-                          color: day.isToday
-                            ? "#86efac"
-                            : "rgba(134,239,172,0.7)",
-                        }}
-                      >
+                      <p className="num text-xs" style={{ color: "var(--text-3)" }}>{formatWeatherNumber(day.low, "°")}</p>
+                      <p className="mt-1 text-xs" style={{ color: "var(--text-2)" }}>
                         {day.cond}
                       </p>
                     </div>
                   ))}
             </div>
             {weatherForecast && (
-              <div className="mt-3 rounded-xl border border-sky-300/20 bg-sky-400/[0.06] p-3">
+              <div className="mt-3 rounded-xl p-3" style={{ background: "var(--surface-card)", border: "1px solid var(--hairline)" }}>
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <Wind size={17} className="text-sky-200" />
-                    <h3 className="text-sm font-bold text-white">Air flow · Wind</h3>
+                    <Wind size={16} strokeWidth={1.5} style={{ color: "var(--text-2)" }} />
+                    <h3 className="text-sm font-medium text-white">Wind</h3>
                   </div>
-                  <span className="text-[10px] text-white/40">Modelled wind at 10 m</span>
+                  <span className="text-xs text-white/55">Modelled wind at 10 m</span>
                 </div>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                   {[
@@ -525,16 +473,16 @@ export default function FarmDashboard({
                     { label: "Wind gusts", value: formatWeatherNumber(weatherForecast.current.windGustsKmh, " km/h") },
                     { label: "Cloud cover (now)", value: formatWeatherNumber(weatherForecast.current.cloudCoverPercent, "%") },
                   ].map((item) => (
-                    <div key={item.label} className="rounded-lg border border-white/10 bg-black/20 px-3 py-2.5">
-                      <p className="text-[10px] text-white/45">{item.label}</p>
-                      <p className="mt-1 text-sm font-bold text-white">{item.value}</p>
+                    <div key={item.label} className="rounded-lg bg-[#232325] px-3 py-2.5">
+                      <p className="text-xs text-white/55">{item.label}</p>
+                      <p className="num mt-1 text-sm font-medium text-white">{item.value}</p>
                     </div>
                   ))}
                 </div>
-                <p className="mt-3 text-[11px] leading-relaxed text-sky-100/65">
+                <p className="mt-3 text-xs leading-relaxed text-white/60">
                   {windFieldNote(weatherForecast.current.windSpeedKmh)} Wind speed at crop height may differ from this regional model estimate.
                 </p>
-                <p className="mt-2 text-[10px] leading-relaxed text-white/40">
+                <p className="mt-2 text-xs leading-relaxed text-white/55">
                   {lang === "hi"
                     ? "दैनिक आइकन उस दिन का पूर्वानुमान दिखाते हैं; बादलों का प्रतिशत वर्तमान मॉडल रीडिंग है।"
                     : lang === "mr"
@@ -545,13 +493,13 @@ export default function FarmDashboard({
             )}
 
             {weatherError && !weatherLoading && (
-              <div className="mt-3 rounded-xl border border-amber-400/20 bg-amber-400/[0.06] px-3 py-2.5">
-                <p className="text-xs text-amber-100/80">Weather could not be loaded for “{weatherLocation}”. {weatherError}</p>
-                <p className="mt-1 text-[10px] text-white/45">Try again later. Changing cities will not bypass a provider-wide limit. No weather values are fabricated.</p>
+              <div className="mt-3 rounded-xl border border-white/10 bg-[#19191b] px-3 py-2.5">
+                <p className="text-xs text-white/80">Weather could not be loaded for “{weatherLocation}”. {weatherError}</p>
+                <p className="mt-1 text-xs text-white/55">Try again later. Changing cities will not bypass a provider-wide limit. No weather values are fabricated.</p>
               </div>
             )}
             {weatherForecast && (
-              <p className="mt-2 text-[9px] leading-relaxed text-white/35">
+              <p className="mt-2 text-xs leading-relaxed text-white/45">
                 {weatherForecast.provider === "MET Norway" ? (
                   <>Weather data from MET Norway (api.met.no), licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer" className="underline">CC BY 4.0</a>. </> 
                 ) : "Weather forecast by Open-Meteo.com. "}
@@ -568,125 +516,57 @@ export default function FarmDashboard({
 
           {/* Sensor Charts - Large */}
           <div className="sens-dashboard-section sens-dashboard-sensors mb-5">
-            <h2 className="text-white font-bold text-base mb-3">
+            <h2 className="text-white font-medium text-base mb-3">
               {t(lang, "sensorReadings")}
             </h2>
             <p className="mb-3 text-xs text-white/55">{sensor.message}</p>
             {sensor.isDemoFallback && (
-              <p className="mb-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs leading-5 text-amber-100">
+              <p className="mb-3 rounded-lg border border-white/10 bg-[#19191b] px-3 py-2 text-xs leading-5 text-white/80">
                 {lang === "hi" ? "ये केवल अस्थायी डेमो नंबर हैं। असली सेंसर डेटा आते ही ये अपने-आप हट जाएंगे।" : lang === "mr" ? "हे फक्त तात्पुरते डेमो आकडे आहेत. खरा सेन्सर डेटा आला की ते आपोआप हटतील." : "Temporary demo values only. They will disappear automatically when real sensor readings arrive."}
               </p>
             )}
-            <div
-              className="rounded-2xl p-4"
-              style={{
-                background: "rgba(0, 15, 0, 0.6)",
-                border: "1px solid rgba(74, 222, 128, 0.2)",
-              }}
-            >
-              <div className="sens-sensor-grid grid grid-cols-2 gap-3 justify-items-center sm:grid-cols-4">
-                <CircleProgress
-                  value={sensorData.moisture}
-                  max={100}
-                  color="#60a5fa"
-                  label={t(lang, "soilMoisture")}
-                  unit="%"
-                  icon="💧"
-                />
-                <CircleProgress
-                  value={sensorData.ph}
-                  max={14}
-                  color="#fde047"
-                  label={t(lang, "phValue")}
-                  unit="pH"
-                  icon="🧪"
-                />
-                <CircleProgress
-                  value={sensorData.phosphorus}
-                  max={500}
-                  color="#c084fc"
-                  label="Phosphorus"
-                  unit="sensor"
-                  icon="⚗️"
-                />
-                <CircleProgress
-                  value={sensorData.nitrogen}
-                  max={200}
-                  color="#4ade80"
-                  label={t(lang, "nitrogen")}
-                  unit="sensor"
-                  icon="🌿"
-                />
-                <CircleProgress
-                  value={sensorData.potassium}
-                  max={500}
-                  color="#fb923c"
-                  label="Potassium"
-                  unit="sensor"
-                  icon="🌾"
-                />
-                <CircleProgress
-                  value={sensorData.temperature}
-                  max={60}
-                  color="#ef4444"
-                  label="Temperature"
-                  unit="°C"
-                  icon="🌡️"
-                />
-                <CircleProgress
-                  value={sensorData.ec}
-                  max={3000}
-                  color="#06b6d4"
-                  label="EC"
-                  unit="µS/cm"
-                  icon="⚡"
-                />
-                <CircleProgress
-                  value={sensorData.salinity}
-                  max={1}
-                  color="#a3e635"
-                  label={lang === "hi" ? "लवणता" : lang === "mr" ? "क्षारता" : "Salinity"}
-                  unit="sensor"
-                  icon="🧂"
-                  showProgress={false}
-                />
-              </div>
+            <div className="sens-sensor-grid grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <SensorReading value={sensorData.moisture} max={100} highlight label={t(lang, "soilMoisture")} unit="%" />
+              <SensorReading value={sensorData.ph} max={14} label={t(lang, "phValue")} unit="pH" />
+              <SensorReading value={sensorData.temperature} max={60} label="Temperature" unit="°C" />
+              <SensorReading value={sensorData.ec} max={3000} label="EC" unit="µS/cm" />
+              <SensorReading value={sensorData.nitrogen} max={200} label={t(lang, "nitrogen")} unit="sensor" />
+              <SensorReading value={sensorData.phosphorus} max={500} label="Phosphorus" unit="sensor" />
+              <SensorReading value={sensorData.potassium} max={500} label="Potassium" unit="sensor" />
+              <SensorReading
+                value={sensorData.salinity}
+                max={1}
+                label={lang === "hi" ? "लवणता" : lang === "mr" ? "क्षारता" : "Salinity"}
+                unit="sensor"
+                showProgress={false}
+              />
             </div>
           </div>
 
           {/* Pump Control */}
           <div className="sens-dashboard-section sens-dashboard-pump mb-5">
-            <h2 className="text-white font-bold text-base mb-3">
+            <h2 className="text-white font-medium text-base mb-3">
               {lang === "hi" ? "पंप की स्थिति" : lang === "mr" ? "पंपाची स्थिती" : "Pump status"}
             </h2>
             <div
-              className="rounded-2xl p-4"
-              style={{
-                background: "rgba(0, 15, 0, 0.6)",
-                border: "1px solid rgba(74, 222, 128, 0.2)",
-              }}
+              className="rounded-xl p-4"
+              style={{ background: "var(--surface-card)", border: "1px solid var(--hairline)" }}
             >
               <div className="flex items-center justify-between mb-3">
                 <div>
-                  <p className="text-white font-bold">
+                  <p className="font-medium text-white">
                     {lang === "hi" ? "पंप कनेक्शन" : lang === "mr" ? "पंप कनेक्शन" : "Pump connection"}
                   </p>
                   <p className="text-white/50 text-xs mt-0.5">
                     {lang === "hi" ? "पंप कंट्रोल अभी कनेक्ट नहीं है" : lang === "mr" ? "पंप नियंत्रण अजून जोडलेले नाही" : "Pump control is not connected"}
                   </p>
                 </div>
-                <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs text-amber-200">
+                <span className="num text-xs text-white/55">
                   {lang === "hi" ? "केवल जानकारी" : lang === "mr" ? "फक्त माहिती" : "Read-only"}
                 </span>
               </div>
-              <div
-                className="flex items-center gap-2 rounded-xl p-3"
-                style={{
-                  background: "rgba(74, 222, 128, 0.06)",
-                  border: "1px solid rgba(74, 222, 128, 0.15)",
-                }}
-              >
-                <span className="text-green-400">🤖</span>
+              <div className="flex items-center gap-2 rounded-lg p-3" style={{ background: "var(--surface-raised)" }}>
+                <Info size={16} strokeWidth={1.5} style={{ color: "var(--text-3)" }} />
                 <p className="text-white/60 text-xs">
                   {lang === "hi" ? "यह स्क्रीन पंप को चालू या बंद नहीं करती।" : lang === "mr" ? "ही स्क्रीन पंप चालू किंवा बंद करत नाही." : "This screen does not switch the physical pump."}
                 </p>
@@ -698,11 +578,7 @@ export default function FarmDashboard({
         {/* Dashboard Bottom Navigation */}
         <div
           className="sens-app-bottom-nav bottom-nav fixed bottom-0 left-0 right-0 flex items-center justify-between px-6 py-3"
-          style={{
-            background: "rgba(0, 8, 0, 0.92)",
-            border: "1px solid rgba(74, 222, 128, 0.15)",
-            borderBottom: "none",
-          }}
+          style={{ background: "var(--surface-deep)", borderTop: "1px solid var(--hairline)" }}
         >
           {/* AI Suggestions */}
           <button
@@ -710,35 +586,28 @@ export default function FarmDashboard({
             className="flex flex-col items-center gap-1 py-1 px-3"
           >
             <div
-              className="w-12 h-12 rounded-full flex items-center justify-center"
-              style={{
-                background: "rgba(74, 222, 128, 0.1)",
-                border: "1px solid rgba(74, 222, 128, 0.3)",
-              }}
+              className="w-12 h-12 rounded-xl flex items-center justify-center transition-colors hover:bg-white/5"
+              style={{ border: "1px solid var(--hairline)", color: "var(--text-2)" }}
             >
-              <span className="text-xl">💡</span>
+              <Lightbulb size={20} strokeWidth={1.5} />
             </div>
-            <span className="text-green-300 text-xs font-medium">
+            <span className="text-xs" style={{ color: "var(--text-2)" }}>
               {t(lang, "aiSuggestions")}
             </span>
           </button>
 
-          {/* Voice AI Mic */}
+          {/* Voice AI Mic: the primary action, so it takes the accent */}
           <button
             onClick={onVoiceAI}
             className="flex flex-col items-center gap-1 py-1"
           >
             <div
-              className="w-16 h-16 rounded-full flex items-center justify-center relative"
-              style={{
-                background: "linear-gradient(135deg, #15803d, #4ade80)",
-                boxShadow: "0 0 20px rgba(74, 222, 128, 0.4)",
-                transition: "all 0.3s",
-              }}
+              className="w-14 h-14 rounded-full flex items-center justify-center relative transition-colors"
+              style={{ background: "var(--accent-solid)", color: "#0f0f10" }}
             >
-              <Mic size={26} color="white" />
+              <Mic size={24} strokeWidth={1.75} />
             </div>
-            <span className="text-white/50 text-xs">{t(lang, "voiceAI")}</span>
+            <span className="text-xs" style={{ color: "var(--text-2)" }}>{t(lang, "voiceAI")}</span>
           </button>
 
           {/* Expert Call */}
@@ -747,24 +616,16 @@ export default function FarmDashboard({
             className="flex flex-col items-center gap-1 py-1 px-3"
           >
             <div
-              className="w-12 h-12 rounded-full flex items-center justify-center transition-all duration-300"
-              style={{
-                background: connectingExpert
-                  ? "rgba(74, 222, 128, 0.2)"
-                  : "rgba(74, 222, 128, 0.1)",
-                border: `1px solid ${connectingExpert ? "rgba(74, 222, 128, 0.7)" : "rgba(74, 222, 128, 0.3)"}`,
-                boxShadow: connectingExpert
-                  ? "0 0 16px rgba(74,222,128,0.4)"
-                  : "none",
-              }}
+              className="w-12 h-12 rounded-xl flex items-center justify-center transition-colors hover:bg-white/5"
+              style={{ border: "1px solid var(--hairline)", color: "var(--text-2)" }}
             >
               {connectingExpert ? (
-                <div className="w-5 h-5 rounded-full border-2 border-green-400 border-t-transparent animate-spin" />
+                <div className="w-5 h-5 rounded-full border-2 border-[#4cc38a] border-t-transparent animate-spin" />
               ) : (
-                <Phone size={20} color="#4ade80" />
+                <Phone size={20} strokeWidth={1.5} />
               )}
             </div>
-            <span className="text-green-300 text-xs font-medium text-center leading-tight">
+            <span className="text-xs text-center leading-tight" style={{ color: "var(--text-2)" }}>
               {connectingExpert
                 ? t(lang, "connectingExpert").split("...")[0] + "..."
                 : t(lang, "expertCall")}
@@ -773,62 +634,37 @@ export default function FarmDashboard({
         </div>
 
         {/* Expert Connecting Popup */}
+        {/* Expert Connecting Popup */}
         {connectingExpert && (
           <div
             className="fixed inset-0 z-50 flex items-center justify-center px-4"
             onClick={() => setConnectingExpert(false)}
           >
-            <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
+            <div className="absolute inset-0 bg-black/60" />
             <div
               className="relative rounded-2xl p-8 text-center w-full max-w-xs"
               onClick={(e) => e.stopPropagation()}
-              style={{
-                background: "rgba(0, 20, 0, 0.95)",
-                border: "1px solid rgba(74, 222, 128, 0.4)",
-              }}
+              style={{ background: "var(--surface-card)", border: "1px solid var(--hairline)" }}
             >
-              <div className="relative w-20 h-20 mx-auto mb-4">
-                <div
-                  className="w-20 h-20 rounded-full flex items-center justify-center"
-                  style={{
-                    background: "linear-gradient(135deg, #16a34a, #4ade80)",
-                  }}
-                >
-                  <Phone size={32} color="white" />
+              <div className="relative w-16 h-16 mx-auto mb-4">
+                <div className="w-16 h-16 rounded-full flex items-center justify-center" style={{ background: "var(--surface-raised)", color: "var(--accent-solid)" }}>
+                  <Phone size={26} strokeWidth={1.5} />
                 </div>
-                <div className="absolute inset-0 rounded-full border-2 border-green-400/50 animate-ping" />
-                <div
-                  className="absolute inset-[-8px] rounded-full border border-green-400/30 animate-ping"
-                  style={{ animationDelay: "0.3s" }}
-                />
+                <span className="mic-pulse absolute inset-0 rounded-full" />
               </div>
-              <p className="text-green-300 font-bold text-lg mb-1">
-                SENSOTECH Expert
-              </p>
-              <p className="text-white text-sm mt-2">
-                📞 Tring Tring... SENSOTECH AI Calling
-              </p>
+              <p className="text-lg font-medium text-white mb-1">SENSOTECH Expert</p>
+              <p className="text-white text-sm mt-2">SENSOTECH AI is calling</p>
               <p className="text-white/60 text-sm mb-4">
                 {t(lang, "connectingExpert")}
               </p>
               <button
                 onClick={startListening}
-                className="mt-4 w-16 h-16 rounded-full flex items-center justify-center"
-                style={{
-                  background: "linear-gradient(135deg,#15803d,#4ade80)",
-                }}
+                aria-label="Start voice"
+                className="mt-4 w-14 h-14 rounded-full flex items-center justify-center mx-auto transition-colors"
+                style={{ background: "var(--accent-solid)", color: "#0f0f10" }}
               >
-                <Mic size={28} color="white" />
+                <Mic size={24} strokeWidth={1.75} />
               </button>
-              <div className="flex justify-center gap-1">
-                {[1, 2, 3].map((i) => (
-                  <div
-                    key={i}
-                    className="w-2 h-2 rounded-full bg-green-400 animate-bounce"
-                    style={{ animationDelay: `${i * 0.15}s` }}
-                  />
-                ))}
-              </div>
             </div>
           </div>
         )}
