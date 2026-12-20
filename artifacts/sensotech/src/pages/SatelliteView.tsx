@@ -1151,7 +1151,7 @@ export default function SatelliteView({
           Array.isArray(payload.unavailableLayers) ? payload.unavailableLayers : [],
         );
         setSatelliteReportRequestedCount(
-          Number.isFinite(payload.requestedImageCount) ? Number(payload.requestedImageCount) : 45,
+          Number.isFinite(payload.requestedImageCount) ? Number(payload.requestedImageCount) : 53,
         );
         setSatelliteReportGeneratedAt(payload.generatedAt || new Date().toISOString());
         setSatelliteReportFrom(payload.from || dateFrom);
