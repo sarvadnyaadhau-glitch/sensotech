@@ -14,6 +14,9 @@ import { apiFetch } from "@/lib/api-url";
 import { type Language } from "@/lib/translations";
 import { useSensorData } from "@/lib/useSensorData";
 
+// One optimized Unsplash commodity photo is reused across the page and metric cards.
+const MARKET_COMMODITY_IMAGE = "https://images.unsplash.com/photo-1709236550338-e2bcc3beee70?auto=format&fit=crop&w=1600&q=58";
+
 type MarketPriceRecord = {
   reportDate: string;
   commodity: string;
@@ -444,7 +447,9 @@ export default function MarketPrices({
     : "—";
 
   return (
-    <main className="market-prices-page min-h-screen pb-16">
+    <>
+      <link rel="preload" as="image" href={MARKET_COMMODITY_IMAGE} />
+      <main className="market-prices-page min-h-screen pb-16">
       <style>{`
         .market-prices-page {
           position: relative; isolation: isolate; min-height: 100dvh; overflow: hidden;
@@ -453,7 +458,7 @@ export default function MarketPrices({
             linear-gradient(180deg, rgba(4,13,9,.40) 0%, rgba(4,13,9,.66) 24%, rgba(5,14,9,.91) 55%, #07100d 100%),
             radial-gradient(900px 520px at 82% -8%, rgba(16,185,129,.18), transparent 62%),
             radial-gradient(680px 420px at -10% 30%, rgba(34,197,94,.09), transparent 62%),
-            url("https://images.unsplash.com/photo-1775931438381-7827b44e2ba3?auto=format&fit=crop&w=2400&q=82") center top / cover no-repeat fixed;
+            url("${MARKET_COMMODITY_IMAGE}") center top / cover no-repeat fixed;
         }
         .market-prices-page::before {
           content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: .2;
@@ -512,10 +517,25 @@ export default function MarketPrices({
         .market-input:focus, .market-select:focus { border-color: rgba(52,211,153,.65); box-shadow: 0 0 0 3px rgba(16,185,129,.1); background: rgba(2,10,7,.68); }
         .market-select option { background: #102017; color: #e8f7ed; }
         .market-stat {
-          min-width: 0; position: relative; overflow: hidden; border-radius: 18px; padding: 18px;
-          border: 1px solid rgba(148,163,184,.13); background: linear-gradient(145deg, rgba(18,34,27,.82), rgba(9,20,15,.86));
-          box-shadow: inset 0 1px 0 rgba(255,255,255,.04); transition: transform .24s ease, border-color .24s ease, box-shadow .24s ease;
+          min-width: 0; position: relative; isolation: isolate; overflow: hidden; border-radius: 18px; padding: 18px;
+          border: 1px solid rgba(148,163,184,.16); background: #0a1710;
+          box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 14px 34px rgba(0,0,0,.16);
+          transition: transform .24s ease, border-color .24s ease, box-shadow .24s ease;
         }
+        .market-stat::before {
+          content: ""; position: absolute; z-index: -1; inset: 0; opacity: .94;
+          background-image:
+            linear-gradient(90deg, rgba(5,15,9,.96) 0%, rgba(5,15,9,.88) 54%, rgba(5,15,9,.67) 100%),
+            url("${MARKET_COMMODITY_IMAGE}");
+          background-position: center, var(--market-image-position, center);
+          background-size: cover, cover; background-repeat: no-repeat, no-repeat;
+          transform: scale(1); transition: transform .55s ease, opacity .25s ease;
+        }
+        .market-stat > * { position: relative; z-index: 1; }
+        .market-stat--records { --market-image-position: 13% 48%; }
+        .market-stat--markets { --market-image-position: 50% 52%; }
+        .market-stat--updated { --market-image-position: 86% 52%; }
+        .market-stat:hover::before { transform: scale(1.045); opacity: 1; }
         .market-stat::after, .market-price-card::after {
           content: ""; position: absolute; inset: -1px; pointer-events: none; opacity: 0; transform: translateX(-110%);
           background: linear-gradient(110deg, transparent 25%, rgba(167,243,208,.09) 48%, transparent 68%);
@@ -669,7 +689,7 @@ export default function MarketPrices({
         </section>
 
         <section className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <div className="market-stat">
+          <div className="market-stat market-stat--records">
             <div className="flex items-center justify-between gap-3">
               <p className="market-panel-label">{copy.records}</p>
               <BarChart3 size={18} className="text-emerald-300" />
@@ -677,7 +697,7 @@ export default function MarketPrices({
             <p className="mt-3 text-3xl font-extrabold tracking-tight text-emerald-50 tabular-nums">{loading ? "—" : filteredRecords.length.toLocaleString("en-IN")}</p>
             <p className="mt-1 text-[10px] text-emerald-100/40">MSAMB</p>
           </div>
-          <div className="market-stat">
+          <div className="market-stat market-stat--markets">
             <div className="flex items-center justify-between gap-3">
               <p className="market-panel-label">{copy.markets}</p>
               <MapPin size={18} className="text-emerald-300" />
@@ -685,7 +705,7 @@ export default function MarketPrices({
             <p className="mt-3 text-3xl font-extrabold tracking-tight text-emerald-50 tabular-nums">{loading ? "—" : marketCount.toLocaleString("en-IN")}</p>
             <p className="mt-1 text-[10px] text-emerald-100/40">{copy.market}</p>
           </div>
-          <div className="market-stat">
+          <div className="market-stat market-stat--updated">
             <div className="flex items-center justify-between gap-3">
               <p className="market-panel-label">{copy.fetchedAt}</p>
               <Clock3 size={18} className="text-emerald-300" />
@@ -826,12 +846,13 @@ export default function MarketPrices({
             </a>
           </div>
           <p className="mt-5 border-t border-white/[0.07] pt-4 text-[10px] text-emerald-100/35">
-            Background photo: <a href="https://unsplash.com/photos/aerial-view-of-a-farm-field-with-rows-of-crops-u-epjX1aCd8" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 transition hover:text-emerald-100/70">Bernd Dittrich / Unsplash</a>
+            Commodity photo: <a href="https://unsplash.com/photos/a-bunch-of-bags-filled-with-different-types-of-food-KlEQHVJ6yYY" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 transition hover:text-emerald-100/70">Bernd Dittrich / Unsplash</a>
             <span className="mx-1.5">·</span>
             <a href="https://unsplash.com/license" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 transition hover:text-emerald-100/70">Unsplash License</a>
           </p>
         </section>
       </div>
-    </main>
+      </main>
+    </>
   );
 }
