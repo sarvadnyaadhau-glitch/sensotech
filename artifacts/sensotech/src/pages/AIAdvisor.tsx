@@ -237,6 +237,27 @@ type HortsapSource = {
   notice: string;
 };
 
+type GsdaGroundwaterSource = {
+  registered: boolean;
+  ingested: boolean;
+  liveTelemetryValidated: boolean;
+  agency: string;
+  manualMonthlyDataset: {
+    title: string;
+    period: string;
+    catalogueLastUpdated: string;
+    catalogueLicenseLabel: string;
+    datasetUrl: string;
+    resourceUrl: string;
+    ingestionStatus: string;
+  };
+  rechargePriorityMapsUrl: string;
+  agencyHomeUrl: string;
+  nationalHydrologyProjectUrl: string;
+  telemetry: { status: string; notice: string };
+  notice: string;
+};
+
 type RecommendationCard = {
   status: "ready" | "check" | "hold";
   title: string;
@@ -298,6 +319,7 @@ export default function AIAdvisor({
   const [answerAkolaDsaSource, setAnswerAkolaDsaSource] = useState<AkolaDsaSource | null>(null);
   const [answerMahabeejSource, setAnswerMahabeejSource] = useState<MahabeejSource | null>(null);
   const [answerHortsapSource, setAnswerHortsapSource] = useState<HortsapSource | null>(null);
+  const [answerGsdaGroundwaterSource, setAnswerGsdaGroundwaterSource] = useState<GsdaGroundwaterSource | null>(null);
   const [error, setError] = useState("");
   const [asking, setAsking] = useState(false);
   const autoPlanKey = useRef("");
@@ -344,6 +366,7 @@ export default function AIAdvisor({
     setAnswerAkolaDsaSource(null);
     setAnswerMahabeejSource(null);
     setAnswerHortsapSource(null);
+    setAnswerGsdaGroundwaterSource(null);
     setQuestion(cleanQuestion);
 
     try {
@@ -380,7 +403,7 @@ export default function AIAdvisor({
       const payload = (await response.json().catch(() => ({}))) as {
         answer?: string;
         error?: string;
-        dataSources?: { pocraSoilContext?: PocraSoilSource; cropsapContext?: CropsapSource; ipmContext?: IpmSource; dbskkvAgronomy2023Recommendations?: Dbskkv2023Source[]; gkmsContext?: GkmsSource; akolaDsaContext?: AkolaDsaSource; mahabeejContext?: MahabeejSource; hortsapContext?: HortsapSource };
+        dataSources?: { pocraSoilContext?: PocraSoilSource; cropsapContext?: CropsapSource; ipmContext?: IpmSource; dbskkvAgronomy2023Recommendations?: Dbskkv2023Source[]; gkmsContext?: GkmsSource; akolaDsaContext?: AkolaDsaSource; mahabeejContext?: MahabeejSource; hortsapContext?: HortsapSource; gsdaGroundwaterSource?: GsdaGroundwaterSource };
       };
 
       if (!response.ok || !payload.answer) {
@@ -395,6 +418,7 @@ export default function AIAdvisor({
       setAnswerAkolaDsaSource(payload.dataSources?.akolaDsaContext?.available ? payload.dataSources.akolaDsaContext : null);
       setAnswerMahabeejSource(payload.dataSources?.mahabeejContext?.available ? payload.dataSources.mahabeejContext : null);
       setAnswerHortsapSource(payload.dataSources?.hortsapContext?.available ? payload.dataSources.hortsapContext : null);
+      setAnswerGsdaGroundwaterSource(payload.dataSources?.gsdaGroundwaterSource?.registered ? payload.dataSources.gsdaGroundwaterSource : null);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "AI service is temporarily unavailable.");
     } finally {
@@ -831,6 +855,23 @@ export default function AIAdvisor({
                 </p>
               ))}
               <p className="mt-2 text-[10px] leading-4 text-amber-100/75">{answerHortsapSource.notice}</p>
+            </div>
+          )}
+
+          {answerGsdaGroundwaterSource?.registered && (
+            <div className="mt-2 rounded-xl border border-cyan-700/30 bg-cyan-950/15 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[10px] font-bold uppercase tracking-wide text-cyan-100">GSDA Maharashtra · groundwater source registry</p>
+                <span className="text-[10px] text-cyan-200">Catalogued · not ingested</span>
+              </div>
+              <p className="mt-1 text-[10px] text-white/70">{answerGsdaGroundwaterSource.manualMonthlyDataset.title} · {answerGsdaGroundwaterSource.manualMonthlyDataset.period}</p>
+              <div className="mt-2 flex flex-wrap gap-3 text-[10px]">
+                <a href={answerGsdaGroundwaterSource.manualMonthlyDataset.datasetUrl} target="_blank" rel="noreferrer" className="text-cyan-200 underline">NWDP dataset</a>
+                <a href={answerGsdaGroundwaterSource.rechargePriorityMapsUrl} target="_blank" rel="noreferrer" className="text-cyan-200 underline">Recharge maps</a>
+                <a href={answerGsdaGroundwaterSource.nationalHydrologyProjectUrl} target="_blank" rel="noreferrer" className="text-cyan-200 underline">GSDA NHP</a>
+              </div>
+              <p className="mt-2 text-[10px] leading-4 text-cyan-100/75">{answerGsdaGroundwaterSource.notice}</p>
+              <p className="mt-1 text-[10px] leading-4 text-amber-100/75">{answerGsdaGroundwaterSource.telemetry.notice}</p>
             </div>
           )}
 
