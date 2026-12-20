@@ -1160,3 +1160,78 @@ input, textarea, select {
     animation-duration: 0.01ms !important;
   }
 }
+
+
+/* SENSOTECH Adaptive Experience Engine.
+   Profiles follow usable viewport space and available input capabilities. */
+:root {
+  --sens-adaptive-control-target: 44px;
+  --sens-adaptive-nav-inline-size: 64px;
+  --sens-adaptive-nav-block-size: 48px;
+}
+html[data-sens-device="mobile"] {
+  --sens-adaptive-control-target: 48px;
+  --sens-adaptive-nav-inline-size: 72px;
+  --sens-adaptive-nav-block-size: 58px;
+}
+html[data-sens-device="tablet"] {
+  --sens-adaptive-control-target: 48px;
+  --sens-adaptive-nav-inline-size: 76px;
+  --sens-adaptive-nav-block-size: 58px;
+}
+html[data-sens-device="desktop"] {
+  --sens-adaptive-control-target: 44px;
+  --sens-adaptive-nav-inline-size: 64px;
+  --sens-adaptive-nav-block-size: 48px;
+}
+/* Touch-capable hybrid laptops keep desktop layout but receive touch-sized controls. */
+html[data-sens-input="touch"],
+html[data-sens-input="hybrid"] {
+  --sens-adaptive-control-target: 48px;
+}
+.sens-adaptive-touch-target {
+  min-inline-size: var(--sens-adaptive-control-target);
+  min-block-size: var(--sens-adaptive-control-target);
+  touch-action: manipulation;
+}
+.sens-adaptive-nav-item {
+  min-inline-size: var(--sens-adaptive-nav-inline-size);
+  min-block-size: var(--sens-adaptive-nav-block-size);
+  flex-shrink: 0;
+  touch-action: manipulation;
+}
+html[data-sens-device="mobile"] .sens-camera-photo-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+html[data-sens-device="tablet"] .sens-camera-photo-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+html[data-sens-device="desktop"] .sens-camera-photo-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+html[data-sens-device="mobile"] .sens-app-bottom-nav {
+  justify-content: space-around;
+  gap: 4px;
+  padding-left: max(12px, var(--sens-safe-left));
+  padding-right: max(12px, var(--sens-safe-right));
+}
+html[data-sens-device="tablet"] .sens-app-bottom-nav {
+  justify-content: space-evenly;
+  gap: 12px;
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .sens-sidebar-panel {
+    padding-top: max(8px, var(--sens-safe-top));
+    padding-bottom: max(8px, var(--sens-safe-bottom));
+  }
+  .sens-app-bottom-nav {
+    padding-top: 4px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sens-adaptive-touch-target,
+  .sens-adaptive-nav-item {
+    scroll-behavior: auto;
+    transition-duration: 0.01ms !important;
+  }
+}
