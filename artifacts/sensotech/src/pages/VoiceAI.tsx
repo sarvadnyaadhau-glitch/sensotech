@@ -1012,7 +1012,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
 
     const json = await resp.json() as {
       answer?: string;
-      dataSources?: { cropsapContext?: CropsapVoiceSource; ipmContext?: IpmVoiceSource; dbskkvAgronomy2023Recommendations?: DbskkvVoiceReference[]; gkmsContext?: GkmsVoiceSource; akolaDsaContext?: AkolaDsaVoiceSource; mahabeejContext?: MahabeejVoiceSource; hortsapContext?: HortsapVoiceSource; gsdaGroundwaterSource?: GsdaGroundwaterVoiceSource; icarBhoomiSoilReference?: IcarBhoomiVoiceSource };
+      dataSources?: { cropsapContext?: CropsapVoiceSource; ipmContext?: IpmVoiceSource; dbskkvAgronomy2023Recommendations?: DbskkvVoiceReference[]; gkmsContext?: GkmsVoiceSource; akolaDsaContext?: AkolaDsaVoiceSource; mahabeejContext?: MahabeejVoiceSource; hortsapContext?: HortsapVoiceSource; gsdaGroundwaterSource?: GsdaGroundwaterVoiceSource; icarBhoomiSoilReference?: IcarBhoomiVoiceSource; mahavedhWeatherSource?: MahavedhWeatherSource };
     };
     setCropsapSource(json.dataSources?.cropsapContext?.available ? json.dataSources.cropsapContext : null);
     setIpmSource(json.dataSources?.ipmContext?.available ? json.dataSources.ipmContext : null);
