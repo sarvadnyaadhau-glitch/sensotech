@@ -560,10 +560,7 @@ function AuthenticatedApp() {
         farmId={activeFarm || defaultFarmId}
         farmName={currentFarmName}
         lang={lang}
-        onBack={() => {
-          setActiveSidebarDestination("home");
-          setStep("home");
-        }}
+        onBack={() => handleMenuNavigate("home")}
       />
     );
   }
@@ -573,18 +570,9 @@ function AuthenticatedApp() {
       <FarmDashboard
         farmId={activeFarm || defaultFarmId}
         profile={profile}
-        onBack={() => {
-          setActiveSidebarDestination("home");
-          setStep("home");
-        }}
-        onAIAdvisor={() => {
-          setActiveSidebarDestination("ai");
-          setStep("ai");
-        }}
-        onVoiceAI={() => {
-          setActiveSidebarDestination("voice");
-          setStep("voiceai");
-        }}
+        onBack={() => handleMenuNavigate("home")}
+        onAIAdvisor={() => handleMenuNavigate("ai")}
+        onVoiceAI={() => handleMenuNavigate("voice")}
         lang={lang}
         currentFarmName={currentFarmName}
         allowLegacyMauliFeed={isAdmin}
@@ -599,10 +587,7 @@ function AuthenticatedApp() {
         currentFarmName={currentFarmName}
         farmId={activeFarm || defaultFarmId}
         lang={lang}
-        onBack={() => {
-          setActiveSidebarDestination("home");
-          setStep("home");
-        }}
+        onBack={() => handleMenuNavigate("home")}
         onMenuNavigate={handleMenuNavigate}
       />
     );
@@ -618,10 +603,7 @@ function AuthenticatedApp() {
         farmerLocation={getSavedWeatherLocation() || AKOLA_WEATHER_LOCATION}
         farmerCrop={profile.crop ?? ""}
         onFarmerContextChange={updateFarmerContext}
-        onBack={() => {
-          setActiveSidebarDestination("home");
-          setStep("home");
-        }}
+        onBack={() => handleMenuNavigate("home")}
         onMenuNavigate={handleMenuNavigate}
       />
     );
@@ -631,10 +613,7 @@ function AuthenticatedApp() {
     return withSidebar(
       <AIAdvisor
         farmId={activeFarm || defaultFarmId}
-        onBack={() => {
-          setActiveSidebarDestination("farms");
-          setStep("dashboard");
-        }}
+        onBack={() => handleMenuNavigate("farms")}
         lang={lang}
         currentFarmName={currentFarmName}
         allowLegacyMauliFeed={isAdmin}
@@ -649,10 +628,7 @@ function AuthenticatedApp() {
   return withSidebar(
     <VoiceAI
       farmId={activeFarm || defaultFarmId}
-      onBack={() => {
-        setActiveSidebarDestination("farms");
-        setStep("dashboard");
-      }}
+      onBack={() => handleMenuNavigate("farms")}
       currentFarmName={currentFarmName}
       farmLocation={AKOLA_WEATHER_LOCATION}
       allowLegacyMauliFeed={isAdmin}
