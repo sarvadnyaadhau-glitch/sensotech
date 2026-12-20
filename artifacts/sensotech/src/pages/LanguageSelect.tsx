@@ -54,5 +54,4 @@ export default function LanguageSelect({ onSelect }: LanguageSelectProps) {
       </div>
     </div>
   );
-}  );
 }
