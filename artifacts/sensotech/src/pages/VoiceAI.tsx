@@ -303,6 +303,50 @@ type MahavedhWeatherSource = {
   notice: string;
 };
 
+type MarketPriceSources = {
+  registered: boolean;
+  dataIngested: boolean;
+  liveApiVerified: boolean;
+  apiCredentialsOrDataSharingTermsVerified: boolean;
+  recommendationReady: boolean;
+  agency: string;
+  msambDailyReportUrl: string;
+  msambArrivalPriceInformationUrl: string;
+  msamb: {
+    reportFrequency: string;
+    priceStatistic: string;
+    reportDateObserved: string;
+    publicReportReadTested: boolean;
+    machineReadableFeedVerified: boolean;
+    note: string;
+  };
+  agmarknetUrl: string;
+  ogdMandiPriceCatalogueUrl: string;
+  ogdVarietyWiseDailyPricesUrl: string;
+  ogdCurrentDailyPriceResourceUrl: string;
+  ogdCatalogApiDirectoryUrl: string;
+  agmarknet: {
+    priceStatistic: string;
+    granularity: string;
+    catalogApiListed: boolean;
+    exactAuthorizedResourceEndpointVerified: boolean;
+    projectApiCredentialsVerified: boolean;
+    note: string;
+  };
+  enamLivePriceDashboardUrl: string;
+  enamTradeDetailsUrl: string;
+  enam: {
+    tradeDetailsPagePublic: boolean;
+    nationalCoverageOnly: boolean;
+    maharashtraMandiCoverageVerifiedForEveryApmc: boolean;
+    note: string;
+  };
+  marketIntelligenceCellMethodologyUrl: string;
+  statisticSemantics: { msambAveragePriceIsNotAgmarknetModalPrice: boolean; note: string };
+  qualityAndDecisionSafeguards: { notice: string };
+  notice: string;
+};
+
 type Phase = "idle" | "listening" | "processing" | "speaking";
 
 type CropFlowState =
@@ -753,6 +797,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
   const [gsdaGroundwaterSource, setGsdaGroundwaterSource] = useState<GsdaGroundwaterVoiceSource | null>(null);
   const [icarBhoomiSoilReference, setIcarBhoomiSoilReference] = useState<IcarBhoomiVoiceSource | null>(null);
   const [mahavedhWeatherSource, setMahavedhWeatherSource] = useState<MahavedhWeatherSource | null>(null);
+  const [marketPriceSources, setMarketPriceSources] = useState<MarketPriceSources | null>(null);
   const [selectedCrop, setSelectedCrop] = useState<string>("");
 
   const recognitionRef = useRef<SpeechRecognition | null>(null);
@@ -1012,7 +1057,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
 
     const json = await resp.json() as {
       answer?: string;
-      dataSources?: { cropsapContext?: CropsapVoiceSource; ipmContext?: IpmVoiceSource; dbskkvAgronomy2023Recommendations?: DbskkvVoiceReference[]; gkmsContext?: GkmsVoiceSource; akolaDsaContext?: AkolaDsaVoiceSource; mahabeejContext?: MahabeejVoiceSource; hortsapContext?: HortsapVoiceSource; gsdaGroundwaterSource?: GsdaGroundwaterVoiceSource; icarBhoomiSoilReference?: IcarBhoomiVoiceSource; mahavedhWeatherSource?: MahavedhWeatherSource };
+      dataSources?: { cropsapContext?: CropsapVoiceSource; ipmContext?: IpmVoiceSource; dbskkvAgronomy2023Recommendations?: DbskkvVoiceReference[]; gkmsContext?: GkmsVoiceSource; akolaDsaContext?: AkolaDsaVoiceSource; mahabeejContext?: MahabeejVoiceSource; hortsapContext?: HortsapVoiceSource; gsdaGroundwaterSource?: GsdaGroundwaterVoiceSource; icarBhoomiSoilReference?: IcarBhoomiVoiceSource; mahavedhWeatherSource?: MahavedhWeatherSource; marketPriceSources?: MarketPriceSources };
     };
     setCropsapSource(json.dataSources?.cropsapContext?.available ? json.dataSources.cropsapContext : null);
     setIpmSource(json.dataSources?.ipmContext?.available ? json.dataSources.ipmContext : null);
@@ -1024,6 +1069,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
     setGsdaGroundwaterSource(json.dataSources?.gsdaGroundwaterSource?.registered ? json.dataSources.gsdaGroundwaterSource : null);
     setIcarBhoomiSoilReference(json.dataSources?.icarBhoomiSoilReference?.registered ? json.dataSources.icarBhoomiSoilReference : null);
     setMahavedhWeatherSource(json.dataSources?.mahavedhWeatherSource?.registered ? json.dataSources.mahavedhWeatherSource : null);
+    setMarketPriceSources(json.dataSources?.marketPriceSources?.registered ? json.dataSources.marketPriceSources : null);
     return json.answer || ui.errAI;
   };
 
@@ -1043,6 +1089,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
     setGsdaGroundwaterSource(null);
     setIcarBhoomiSoilReference(null);
     setMahavedhWeatherSource(null);
+    setMarketPriceSources(null);
     addMessage("user", question);
     setPhase("processing");
     setError("");
@@ -2017,6 +2064,25 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
                   <p className="mt-2 text-sky-100/70 text-[10px] leading-relaxed">{mahavedhWeatherSource.publicRainfallSummary.notice}</p>
                   <p className="mt-1 text-amber-100/70 text-[10px] leading-relaxed">{mahavedhWeatherSource.qualityControls.notice}</p>
                   <p className="mt-1 text-white/60 text-[10px] leading-relaxed">{mahavedhWeatherSource.notice}</p>
+                </div>
+              )}
+
+              {marketPriceSources?.registered && (
+                <div className="ml-9 rounded-2xl px-4 py-3" style={{ background: "rgba(146,64,14,0.12)", border: "1px solid rgba(251,191,36,0.22)" }}>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-amber-200 text-xs font-bold">Maharashtra mandi prices · source registry</p>
+                    <span className="text-amber-200 text-[10px]">Registered · not ingested</span>
+                  </div>
+                  <p className="mt-1 text-white/65 text-[10px]">MSAMB average price and AGMARKNET modal price are different measures. Daily prices remain specific to the APMC, variety/grade, date and unit.</p>
+                  <div className="mt-2 flex flex-wrap gap-3 text-xs">
+                    <a href={marketPriceSources.msambDailyReportUrl} target="_blank" rel="noopener noreferrer" className="text-amber-200 underline">MSAMB daily report ↗</a>
+                    <a href={marketPriceSources.msambArrivalPriceInformationUrl} target="_blank" rel="noopener noreferrer" className="text-amber-200 underline">MSAMB APMC prices ↗</a>
+                    <a href={marketPriceSources.ogdMandiPriceCatalogueUrl} target="_blank" rel="noopener noreferrer" className="text-amber-200 underline">AGMARKNET data ↗</a>
+                    <a href={marketPriceSources.enamLivePriceDashboardUrl} target="_blank" rel="noopener noreferrer" className="text-amber-200 underline">e-NAM prices ↗</a>
+                  </div>
+                  <p className="mt-2 text-amber-100/70 text-[10px] leading-relaxed">{marketPriceSources.statisticSemantics.note}</p>
+                  <p className="mt-1 text-amber-100/70 text-[10px] leading-relaxed">{marketPriceSources.qualityAndDecisionSafeguards.notice}</p>
+                  <p className="mt-1 text-white/60 text-[10px] leading-relaxed">{marketPriceSources.notice}</p>
                 </div>
               )}
 

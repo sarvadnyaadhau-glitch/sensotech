@@ -22,6 +22,7 @@ const base = {
   gsdaGroundwaterSource: { registered: true, ingested: false, liveTelemetryValidated: false },
   icarBhoomiSoilReference: { registered: true, dataIngested: false, recommendationReady: false },
   mahavedhWeatherSource: { registered: true, dataIngested: false, stationLevelFeedVerified: false, recommendationReady: false },
+  marketPriceSources: { registered: true, dataIngested: false, recommendationReady: false },
 };
 
 test("includes VNMKV variety references in action-plan source metadata", () => {
@@ -149,4 +150,20 @@ test("includes MAHAvedh weather provenance without claiming live observations", 
   };
   const sources = buildFarmAiActionPlanSourceMetadata({ ...base, mahavedhWeatherSource: mahavedh });
   assert.deepEqual(sources.mahavedhWeatherSource, mahavedh);
+});
+
+
+test("includes MSAMB and AGMARKNET source provenance without claiming price ingestion", () => {
+  const market = {
+    registered: true,
+    dataIngested: false,
+    liveApiVerified: false,
+    apiCredentialsOrDataSharingTermsVerified: false,
+    recommendationReady: false,
+    msamb: { priceStatistic: "averagePrice", machineReadableFeedVerified: false },
+    agmarknet: { priceStatistic: "modalPrice", projectApiCredentialsVerified: false },
+    statisticSemantics: { msambAveragePriceIsNotAgmarknetModalPrice: true },
+  };
+  const sources = buildFarmAiActionPlanSourceMetadata({ ...base, marketPriceSources: market });
+  assert.deepEqual(sources.marketPriceSources, market);
 });

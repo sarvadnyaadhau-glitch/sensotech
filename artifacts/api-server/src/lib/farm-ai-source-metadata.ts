@@ -18,6 +18,7 @@ export type FarmAiActionPlanSourceMetadataInput = {
   gsdaGroundwaterSource: unknown;
   icarBhoomiSoilReference: unknown;
   mahavedhWeatherSource: unknown;
+  marketPriceSources: unknown;
   fallback?: boolean;
 };
 
@@ -49,6 +50,7 @@ export function buildFarmAiActionPlanSourceMetadata(
     gsdaGroundwaterSource: input.gsdaGroundwaterSource,
     icarBhoomiSoilReference: input.icarBhoomiSoilReference,
     mahavedhWeatherSource: input.mahavedhWeatherSource,
+    marketPriceSources: input.marketPriceSources,
     ...(input.fallback === true ? { fallback: true } : {}),
   };
 }
