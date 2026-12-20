@@ -61,6 +61,15 @@ const OWNER_EMAILS = new Set([
   "vanshalmadhau@gmail.com",
 ]);
 const AKOLA_WEATHER_LOCATION = "Akola, Maharashtra, India";
+const WEATHER_LOCATION_STORAGE_KEY = "sensotech-weather-location-v1";
+
+function getSavedWeatherLocation(): string {
+  try {
+    return window.localStorage.getItem(WEATHER_LOCATION_STORAGE_KEY)?.trim() ?? "";
+  } catch {
+    return "";
+  }
+}
 
 if (!clerkPubKey) {
   throw new Error("Missing VITE_CLERK_PUBLISHABLE_KEY.");
@@ -359,7 +368,7 @@ function AuthenticatedApp() {
       "",
     mobile: storedProfile?.mobile ?? user?.primaryPhoneNumber?.phoneNumber ?? "",
     address: storedProfile?.address ?? "",
-    marketLocation: storedProfile?.marketLocation ?? storedProfile?.address ?? "",
+    marketLocation: storedProfile?.marketLocation ?? "",
     crop: storedProfile?.crop ?? "",
   };
   const [step, setStep] = useState<Step>(storedProfile ? "home" : "language");
@@ -550,7 +559,7 @@ function AuthenticatedApp() {
         currentFarmName={currentFarmName}
         farmId={activeFarm || defaultFarmId}
         allowLegacyMauliFeed={isAdmin}
-        farmerLocation={profile.marketLocation || profile.address}
+        farmerLocation={profile.marketLocation || getSavedWeatherLocation() || profile.address}
         farmerCrop={profile.crop ?? ""}
         onFarmerContextChange={updateFarmerContext}
         onBack={() => setStep("home")}
@@ -604,7 +613,7 @@ function getStoredProfile(value: unknown): StoredProfile | null {
     name: record.name,
     mobile: record.mobile,
     address: record.address,
-    marketLocation: typeof record.marketLocation === "string" ? record.marketLocation : record.address,
+    marketLocation: typeof record.marketLocation === "string" ? record.marketLocation : "",
     crop: typeof record.crop === "string" ? record.crop : "",
   };
 }
