@@ -24,7 +24,7 @@ import VoiceAI from "@/pages/VoiceAI";
 import SatelliteView from "@/pages/SatelliteView";
 import CameraAI from "@/pages/CameraAI";
 import MarketPrices from "@/pages/MarketPrices";
-import { type SidebarDestination } from "@/components/AppSidebar";
+import { SidebarDestinationProvider, type SidebarDestination } from "@/components/AppSidebar";
 import { type Language } from "@/lib/translations";
 import { setApiAuthTokenGetter } from "@/lib/api-url";
 import { setAuthTokenGetter } from "@workspace/api-client-react";
@@ -400,6 +400,7 @@ function AuthenticatedApp() {
   const defaultFarmId = isAdmin ? "mauli" : "mauli-training";
   const [activeFarm, setActiveFarm] = useState<string>("");
   const [activeNav, setActiveNav] = useState<NavTab>("home");
+  const [activeSidebarDestination, setActiveSidebarDestination] = useState<SidebarDestination>("home");
   const [profileModalRequest, setProfileModalRequest] = useState(false);
   const selectedFarmId = activeFarm || defaultFarmId;
   const currentFarmName =
@@ -456,6 +457,7 @@ function AuthenticatedApp() {
   };
 
   const handleMenuNavigate = (destination: SidebarDestination) => {
+    setActiveSidebarDestination(destination);
     switch (destination) {
       case "home":
       case "farms":
@@ -493,6 +495,12 @@ function AuthenticatedApp() {
     }
   };
 
+  const withSidebar = (content: ReactNode) => (
+    <SidebarDestinationProvider value={activeSidebarDestination}>
+      {content}
+    </SidebarDestinationProvider>
+  );
+
   if (step === "language") {
     return (
       <LanguageSelect
@@ -518,14 +526,18 @@ function AuthenticatedApp() {
   }
 
   if (step === "home") {
-    return (
+    return withSidebar(
       <HomeScreen
         profile={profile}
         onFarmClick={(farmId) => {
           setActiveFarm(farmId);
+          setActiveSidebarDestination("farms");
           setStep("dashboard");
         }}
-        onNav={(tab) => setActiveNav(tab)}
+        onNav={(tab) => {
+          setActiveNav(tab);
+          setActiveSidebarDestination(tab === "news" ? "news" : "home");
+        }}
         activeNav={activeNav}
         lang={lang}
         onLogout={handleLogout}
@@ -534,7 +546,10 @@ function AuthenticatedApp() {
         profileModalRequest={profileModalRequest}
         onProfileModalHandled={() => setProfileModalRequest(false)}
         onMenuNavigate={handleMenuNavigate}
-        onOpenCamera={() => setStep("camera")}
+        onOpenCamera={() => {
+          setActiveSidebarDestination("home");
+          setStep("camera");
+        }}
       />
     );
   }
@@ -545,19 +560,31 @@ function AuthenticatedApp() {
         farmId={activeFarm || defaultFarmId}
         farmName={currentFarmName}
         lang={lang}
-        onBack={() => setStep("home")}
+        onBack={() => {
+          setActiveSidebarDestination("home");
+          setStep("home");
+        }}
       />
     );
   }
 
   if (step === "dashboard") {
-    return (
+    return withSidebar(
       <FarmDashboard
         farmId={activeFarm || defaultFarmId}
         profile={profile}
-        onBack={() => setStep("home")}
-        onAIAdvisor={() => setStep("ai")}
-        onVoiceAI={() => setStep("voiceai")}
+        onBack={() => {
+          setActiveSidebarDestination("home");
+          setStep("home");
+        }}
+        onAIAdvisor={() => {
+          setActiveSidebarDestination("ai");
+          setStep("ai");
+        }}
+        onVoiceAI={() => {
+          setActiveSidebarDestination("voice");
+          setStep("voiceai");
+        }
         lang={lang}
         currentFarmName={currentFarmName}
         allowLegacyMauliFeed={isAdmin}
@@ -567,19 +594,22 @@ function AuthenticatedApp() {
   }
 
   if (step === "satellite") {
-    return (
+    return withSidebar(
       <SatelliteView
         currentFarmName={currentFarmName}
         farmId={activeFarm || defaultFarmId}
         lang={lang}
-        onBack={() => setStep("home")}
+        onBack={() => {
+          setActiveSidebarDestination("home");
+          setStep("home");
+        }}
         onMenuNavigate={handleMenuNavigate}
       />
     );
   }
 
   if (step === "marketPrices") {
-    return (
+    return withSidebar(
       <MarketPrices
         lang={lang}
         currentFarmName={currentFarmName}
@@ -588,17 +618,23 @@ function AuthenticatedApp() {
         farmerLocation={getSavedWeatherLocation() || AKOLA_WEATHER_LOCATION}
         farmerCrop={profile.crop ?? ""}
         onFarmerContextChange={updateFarmerContext}
-        onBack={() => setStep("home")}
+        onBack={() => {
+          setActiveSidebarDestination("home");
+          setStep("home");
+        }}
         onMenuNavigate={handleMenuNavigate}
       />
     );
   }
 
   if (step === "ai") {
-    return (
+    return withSidebar(
       <AIAdvisor
         farmId={activeFarm || defaultFarmId}
-        onBack={() => setStep("dashboard")}
+        onBack={() => {
+          setActiveSidebarDestination("farms");
+          setStep("dashboard");
+        }}
         lang={lang}
         currentFarmName={currentFarmName}
         allowLegacyMauliFeed={isAdmin}
@@ -610,10 +646,13 @@ function AuthenticatedApp() {
     );
   }
 
-  return (
+  return withSidebar(
     <VoiceAI
       farmId={activeFarm || defaultFarmId}
-      onBack={() => setStep("dashboard")}
+      onBack={() => {
+        setActiveSidebarDestination("farms");
+        setStep("dashboard");
+      }}
       currentFarmName={currentFarmName}
       farmLocation={AKOLA_WEATHER_LOCATION}
       allowLegacyMauliFeed={isAdmin}
