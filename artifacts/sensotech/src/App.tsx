@@ -23,12 +23,13 @@ import AIAdvisor from "@/pages/AIAdvisor";
 import VoiceAI from "@/pages/VoiceAI";
 import SatelliteView from "@/pages/SatelliteView";
 import CameraAI from "@/pages/CameraAI";
+import MarketPrices from "@/pages/MarketPrices";
 import { type SidebarDestination } from "@/components/AppSidebar";
 import { type Language } from "@/lib/translations";
 import { setApiAuthTokenGetter } from "@/lib/api-url";
 import { setAuthTokenGetter } from "@workspace/api-client-react";
 
-type Step = "language" | "profile" | "home" | "dashboard" | "ai" | "voiceai" | "satellite" | "camera";
+type Step = "language" | "profile" | "home" | "dashboard" | "ai" | "voiceai" | "satellite" | "camera" | "marketPrices";
 type NavTab = "home" | "chat" | "news";
 
 interface Profile {
@@ -415,6 +416,9 @@ function AuthenticatedApp() {
         if (!activeFarm) setActiveFarm(defaultFarmId);
         setStep("voiceai");
         break;
+      case "market-prices":
+        setStep("marketPrices");
+        break;
       case "news":
         setActiveNav("news");
         setStep("home");
@@ -505,6 +509,16 @@ function AuthenticatedApp() {
       <SatelliteView
         currentFarmName={currentFarmName}
         farmId={activeFarm || defaultFarmId}
+        lang={lang}
+        onBack={() => setStep("home")}
+        onMenuNavigate={handleMenuNavigate}
+      />
+    );
+  }
+
+  if (step === "marketPrices") {
+    return (
+      <MarketPrices
         lang={lang}
         onBack={() => setStep("home")}
         onMenuNavigate={handleMenuNavigate}
