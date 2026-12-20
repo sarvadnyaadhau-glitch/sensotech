@@ -515,6 +515,19 @@ export default function MarketPrices({
         .market-input::placeholder { color: #668071; }
         .market-input.pl-10 { padding-left: 40px; }
         .market-input:focus, .market-select:focus { border-color: rgba(52,211,153,.65); box-shadow: 0 0 0 3px rgba(16,185,129,.1); background: rgba(2,10,7,.68); }
+        .market-select {
+          appearance: none; padding-right: 42px; cursor: pointer; color-scheme: dark;
+          background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2386efac' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+          background-repeat: no-repeat; background-position: right 14px center; background-size: 14px 14px;
+        }
+        .market-select:hover:not(:disabled) {
+          border-color: rgba(110,231,183,.42); background-color: rgba(16,185,129,.055);
+        }
+        .market-select:focus-visible {
+          outline: none; border-color: rgba(110,231,183,.72);
+          box-shadow: 0 0 0 3px rgba(16,185,129,.13), 0 8px 24px rgba(16,185,129,.06);
+        }
+        .market-select:disabled { opacity: .55; cursor: not-allowed; }
         .market-select option { background: #102017; color: #e8f7ed; }
         .market-stat {
           min-width: 0; position: relative; isolation: isolate; overflow: hidden; border-radius: 18px; padding: 18px;
@@ -581,7 +594,7 @@ export default function MarketPrices({
               <p className="truncate text-[10px] tracking-wide text-emerald-100/45">ECONOMICS & MARKET INTELLIGENCE</p>
             </div>
           </div>
-          <button type="button" onClick={() => void loadReport(true)} disabled={loading || refreshing} className="market-button shrink-0">
+          <button type="button" onClick={() => void loadReport(true)} disabled={loading || refreshing} className="sens-secondary-button sens-secondary-button--compact market-button shrink-0">
             <RefreshCw size={14} className={refreshing ? "animate-spin" : ""} />
             <span className="hidden sm:inline">{copy.refresh}</span>
           </button>
@@ -619,7 +632,7 @@ export default function MarketPrices({
               <p className="text-sm font-bold text-red-200">{copy.errorTitle}</p>
               <p className="mt-1 text-xs text-red-100/70">{error}</p>
             </div>
-            <button type="button" onClick={() => void loadReport(true)} className="market-button">{copy.retry}</button>
+            <button type="button" onClick={() => void loadReport(true)} className="sens-secondary-button sens-secondary-button--compact market-button">{copy.retry}</button>
           </div>
         )}
 
@@ -642,7 +655,7 @@ export default function MarketPrices({
                   <p className="market-panel-label">{copy.locationLabel}</p>
                   {!editingLocation && (
                     <button type="button" onClick={() => { setLocationDraft(marketLocation); setEditingLocation(true); setContextSaveError(""); }}
-                      className="text-[11px] font-bold text-emerald-300 transition hover:text-emerald-100">{copy.change}</button>
+                      className="sens-secondary-button sens-secondary-button--text text-[11px] font-bold">{copy.change}</button>
                   )}
                 </div>
                 {editingLocation ? (
@@ -650,8 +663,8 @@ export default function MarketPrices({
                     <input value={locationDraft} onChange={(event) => setLocationDraft(event.target.value)} placeholder={copy.locationPlaceholder}
                       maxLength={180} className="market-input" />
                     <div className="mt-3 flex gap-2">
-                      <button type="button" onClick={() => void saveLocation()} disabled={savingContext || !locationDraft.trim()} className="market-button">{copy.save}</button>
-                      <button type="button" onClick={() => { setEditingLocation(false); setLocationDraft(marketLocation); }} className="rounded-xl px-3 text-xs font-semibold text-slate-400 transition hover:text-white">{copy.cancel}</button>
+                      <button type="button" onClick={() => void saveLocation()} disabled={savingContext || !locationDraft.trim()} aria-busy={savingContext} className="market-button">{copy.save}</button>
+                      <button type="button" onClick={() => { setEditingLocation(false); setLocationDraft(marketLocation); }} className="sens-secondary-button sens-secondary-button--compact rounded-xl px-3 text-xs font-semibold">{copy.cancel}</button>
                     </div>
                   </div>
                 ) : (
@@ -664,7 +677,7 @@ export default function MarketPrices({
                   <p className="market-panel-label">{copy.cropLabel}</p>
                   {!editingCrop && (
                     <button type="button" onClick={() => { setCropDraft(crop); setEditingCrop(true); setContextSaveError(""); }}
-                      className="text-[11px] font-bold text-emerald-300 transition hover:text-emerald-100">{copy.change}</button>
+                      className="sens-secondary-button sens-secondary-button--text text-[11px] font-bold">{copy.change}</button>
                   )}
                 </div>
                 {editingCrop ? (
@@ -672,8 +685,8 @@ export default function MarketPrices({
                     <input value={cropDraft} onChange={(event) => setCropDraft(event.target.value)} placeholder={copy.cropPlaceholder}
                       maxLength={80} className="market-input" />
                     <div className="mt-3 flex gap-2">
-                      <button type="button" onClick={() => void saveCrop()} disabled={savingContext} className="market-button">{copy.save}</button>
-                      <button type="button" onClick={() => { setEditingCrop(false); setCropDraft(crop); }} className="rounded-xl px-3 text-xs font-semibold text-slate-400 transition hover:text-white">{copy.cancel}</button>
+                      <button type="button" onClick={() => void saveCrop()} disabled={savingContext} aria-busy={savingContext} className="market-button">{copy.save}</button>
+                      <button type="button" onClick={() => { setEditingCrop(false); setCropDraft(crop); }} className="sens-secondary-button sens-secondary-button--compact rounded-xl px-3 text-xs font-semibold">{copy.cancel}</button>
                     </div>
                   </div>
                 ) : (
