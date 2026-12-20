@@ -43,6 +43,7 @@ type MarketPriceSnapshot = {
 
 interface MarketPricesProps {
   lang: Language;
+  currentFarmName: string;
   onBack: () => void;
   onMenuNavigate: (destination: SidebarDestination) => void;
 }
@@ -231,7 +232,7 @@ function formatInteger(value: number | null): string {
   return new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 }).format(value);
 }
 
-export default function MarketPrices({ lang, onBack, onMenuNavigate }: MarketPricesProps) {
+export default function MarketPrices({ lang, currentFarmName, onBack, onMenuNavigate }: MarketPricesProps) {
   const copy = COPY[lang];
   const locale = lang === "hi" ? "hi-IN" : lang === "mr" ? "mr-IN" : "en-IN";
   const [snapshot, setSnapshot] = useState<MarketPriceSnapshot | null>(null);
@@ -311,7 +312,7 @@ export default function MarketPrices({ lang, onBack, onMenuNavigate }: MarketPri
         <header className="sticky top-0 z-20 -mx-4 flex items-center justify-between border-b px-4 py-3 backdrop-blur-xl sm:-mx-6 sm:px-6"
           style={{ background: "color-mix(in srgb, var(--surface-page) 92%, transparent)", borderColor: "var(--hairline)" }}>
           <div className="flex min-w-0 items-center gap-2.5">
-            <AppSidebar currentFarmName="Market Intelligence" onNavigate={onMenuNavigate} />
+            <AppSidebar currentFarmName={currentFarmName} onNavigate={onMenuNavigate} />
             <button type="button" onClick={onBack} aria-label="Back to home" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition-colors hover:bg-white/5" style={{ borderColor: "var(--hairline)", color: "var(--text-2)" }}>
               <ArrowLeft size={19} />
             </button>
