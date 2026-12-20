@@ -6,6 +6,7 @@ import { getSentinel1Evalscript, isSentinel1Layer, type Sentinel1Layer } from ".
 import { getNasaGibsBounds, getNasaGibsLayer, isNasaGibsLayer, requestNasaGibsImage, type NasaGibsLayer } from "../lib/satellite-nasa";
 import { getSatelliteReportLayerCatalog } from "../lib/satellite-report";
 import { isEcostressLayer, requestEcostressPreview } from "../lib/satellite-ecostress";
+import { BHOONIDHI_COLLECTIONS, isBhoonidhiConfigured, requestBhoonidhiCollectionPreview } from "../lib/satellite-bhoonidhi";
 import {
   AppEearsTaskSubmissionError,
   getModisFarmSamplePoint,
@@ -541,7 +542,12 @@ router.get("/status", (_req, res) => {
   res.json({
     provider: "Copernicus Data Space Ecosystem",
     collection: "Sentinel-2 L2A + Sentinel-1 GRD",
-    freeProviders: ["NASA GIBS MODIS Terra/Aqua and VIIRS browse imagery"],
+    freeProviders: ["NASA GIBS MODIS Terra/Aqua and VIIRS browse imagery", "ISRO NRSC Bhoonidhi (authenticated account required)"],
+    bhoonidhi: {
+      configured: isBhoonidhiConfigured(),
+      requiredEnvironmentVariables: isBhoonidhiConfigured() ? [] : ["BHOONIDHI_USER_ID", "BHOONIDHI_PASSWORD"],
+      catalogueLayers: BHOONIDHI_COLLECTIONS.map((item) => ({ id: item.id, label: item.label, satellite: item.satellite, resolution: item.resolution })),
+    },
     configured,
     requiredEnvironmentVariables: configured
       ? []
@@ -1090,6 +1096,7 @@ router.post("/ask", async (req, res) => {
         ...catalog.filter((item) => item.mode === "sentinel-2").slice(0, 4),
         ...catalog.filter((item) => item.mode === "sentinel-1"),
         ...catalog.filter((item) => item.mode === "nasa-gibs"),
+        ...catalog.filter((item) => item.mode === "bhoonidhi"),
         ...catalog.filter((item) => item.mode === "ecostress"),
         ...catalog.filter((item) => item.mode === "sentinel-2").slice(4),
       ];
@@ -1136,6 +1143,18 @@ router.post("/ask", async (req, res) => {
               nasaBounds.maxLatitude,
             ];
             observation = "Latest NASA GIBS catalogue date on or before " + to + ": " + nasaResult.imageDate;
+          } else if (item.mode === "bhoonidhi" && item.collection) {
+            const bhoonidhiResult = await requestBhoonidhiCollectionPreview(
+              savedBoundary.geometry, from, to, item.collection,
+            );
+            imageResponse = bhoonidhiResult.response;
+            // Draw the farm boundary only when the provider supplied a verified scene bbox.
+            bounds = bhoonidhiResult.scene.bounds;
+            observation =
+              "Bhoonidhi scene " + bhoonidhiResult.scene.id +
+              "; collection " + bhoonidhiResult.scene.collection +
+              "; acquired " + bhoonidhiResult.scene.acquiredAt +
+              (bhoonidhiResult.scene.cloudCover === null ? "" : "; cloud cover " + bhoonidhiResult.scene.cloudCover + "%");
           } else {
             const ecostressResult = await requestEcostressPreview(savedBoundary.geometry, to);
             imageResponse = ecostressResult.response;
@@ -1231,9 +1250,12 @@ router.post("/ask", async (req, res) => {
         "Do not infer exact pixel values, area percentages, crop variety, growth stage, plant counts, yield, soil nutrients, pH, EC, or root-zone soil moisture from these rendered browse/index images.",
         "Sentinel-2 indices are canopy/surface proxies. Their palettes are visual ramps, not numerical pixel extraction. Red-edge and SWIR-based indices inherit 20 m source-band detail.",
         "Sentinel-1 radar is affected by vegetation structure, surface roughness, moisture, incidence angle and acquisition conditions; it is not a direct soil moisture test.",
+        "NISAR L4 Volumetric Soil Moisture is a provisional Beta v1.0.0, 100 m surface-moisture product. A rendered JPEG browse is not numerical raster extraction and this report does not receive the paired RQF raster. Do not state numeric moisture values, root-zone moisture, crop irrigation need or field pixel percentages from this preview. Mention it only as dated surface-moisture context and keep its provisional quality limitation visible.",
+        "The NISAR L4 moisture layer is not a pest predictor. It cannot identify a pest or disease. At most, date-matched moisture/environmental anomalies may help prioritise scouting when combined with crop-stage, weather, local pest surveillance and verified field observations.",
         "NASA MODIS/VIIRS layers are coarse regional context. Do not use a 250 m or 1 km image to claim a small farm has a farm-specific pattern. HLS L30 is 30 m and still only supports broad patterns.",
         "ECOSTRESS is an irregular ISS overpass and its image is a browse preview of land-surface skin temperature, not calibrated temperature values, air temperature, leaf temperature or root-zone conditions.",
         "Do not diagnose pests or diseases, confirm nutrient deficiency, or recommend pesticide/chemical use from satellite images. Do not prescribe exact fertilizer quantity or irrigation water/time. Ask for a soil test or field check where needed.",
+        "10-DAY PEST EARLY-WARNING SAFEGUARD: never invent a pest probability, outbreak date or named pest forecast from imagery or weather alone. A genuine next-10-day crop-pest forecast requires an approved crop × pest × region × stage model validated on local observations, a complete forecast horizon, recent location-matched surveillance, and verified field trap/scouting evidence. If any component is missing, return a scouting watch only and explicitly state that no validated pest forecast is issued.",
         "Use the Open-Meteo information only as forecast/model context, never as an on-field weather station or satellite measurement. Do not turn ET0 into an irrigation dose.",
         "If an image is missing, cloudy, blurry, low resolution, outside the farm, or not useful for this farm size, say so. Never pretend every layer was informative.",
         "REPORT STRUCTURE — use these section headings exactly in the selected language:",
