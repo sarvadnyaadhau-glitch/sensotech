@@ -13,6 +13,7 @@ import {
 import AppSidebar, { type SidebarDestination } from "@/components/AppSidebar";
 import { apiFetch } from "@/lib/api-url";
 import { type Language } from "@/lib/translations";
+import { useSensorData } from "@/lib/useSensorData";
 
 type MarketPriceRecord = {
   reportDate: string;
@@ -44,6 +45,11 @@ type MarketPriceSnapshot = {
 interface MarketPricesProps {
   lang: Language;
   currentFarmName: string;
+  farmId: string;
+  allowLegacyMauliFeed: boolean;
+  farmerLocation: string;
+  farmerCrop: string;
+  onFarmerContextChange: (updates: { marketLocation?: string; crop?: string }) => Promise<void>;
   onBack: () => void;
   onMenuNavigate: (destination: SidebarDestination) => void;
 }
@@ -87,6 +93,18 @@ const COPY: Record<Language, {
   reportFrom: string;
   to: string;
   allCommodities: string;
+  farmerContext: string;
+  locationLabel: string;
+  cropLabel: string;
+  change: string;
+  save: string;
+  cancel: string;
+  locationPlaceholder: string;
+  cropPlaceholder: string;
+  notSet: string;
+  locationMatchedHint: string;
+  locationFallbackHint: string;
+  saveFailed: string;
 }> = {
   en: {
     title: "Market Prices",
@@ -127,6 +145,18 @@ const COPY: Record<Language, {
     reportFrom: "Report period",
     to: "to",
     allCommodities: "All commodities",
+    farmerContext: "Your farm details",
+    locationLabel: "Farm location",
+    cropLabel: "Selected crop",
+    change: "Change",
+    save: "Save",
+    cancel: "Cancel",
+    locationPlaceholder: "Village / taluka / district",
+    cropPlaceholder: "e.g. Cotton, Soybean, Wheat",
+    notSet: "Not set",
+    locationMatchedHint: "APMC names matching this location are prioritised. This is a name match, not a distance estimate.",
+    locationFallbackHint: "No APMC name matched this location. All Maharashtra markets remain available; choose a market below.",
+    saveFailed: "Could not save these details. Please try again.",
   },
   hi: {
     title: "मंडी भाव",
@@ -167,6 +197,18 @@ const COPY: Record<Language, {
     reportFrom: "रिपोर्ट अवधि",
     to: "से",
     allCommodities: "सभी फसलें",
+    farmerContext: "आपके खेत की जानकारी",
+    locationLabel: "खेत का स्थान",
+    cropLabel: "चुनी हुई फसल",
+    change: "बदलें",
+    save: "सेव करें",
+    cancel: "रद्द करें",
+    locationPlaceholder: "गाँव / तहसील / जिला",
+    cropPlaceholder: "जैसे कपास, सोयाबीन, गेहूँ",
+    notSet: "सेट नहीं है",
+    locationMatchedHint: "इस स्थान के नाम से मेल खाने वाली APMC मंडियों को प्राथमिकता दी गई है। यह नाम का मिलान है, दूरी का अनुमान नहीं।",
+    locationFallbackHint: "इस स्थान से मेल खाने वाला APMC नाम नहीं मिला। महाराष्ट्र की सभी मंडियाँ उपलब्ध हैं; नीचे मंडी चुनें।",
+    saveFailed: "जानकारी सेव नहीं हो सकी। फिर कोशिश करें।",
   },
   mr: {
     title: "बाजारभाव",
@@ -207,6 +249,18 @@ const COPY: Record<Language, {
     reportFrom: "अहवाल कालावधी",
     to: "ते",
     allCommodities: "सर्व पिके",
+    farmerContext: "तुमच्या शेताची माहिती",
+    locationLabel: "शेताचे ठिकाण",
+    cropLabel: "निवडलेले पीक",
+    change: "बदला",
+    save: "जतन करा",
+    cancel: "रद्द करा",
+    locationPlaceholder: "गाव / तालुका / जिल्हा",
+    cropPlaceholder: "उदा. कापूस, सोयाबीन, गहू",
+    notSet: "निवडलेले नाही",
+    locationMatchedHint: "या ठिकाणाच्या नावाशी जुळणाऱ्या APMC बाजारांना प्राधान्य दिले आहे. हा नावाचा मेळ आहे, अंतराचा अंदाज नाही.",
+    locationFallbackHint: "या ठिकाणाशी जुळणारे APMC नाव मिळाले नाही. महाराष्ट्रातील सर्व बाजार उपलब्ध आहेत; खाली बाजार निवडा.",
+    saveFailed: "माहिती जतन करता आली नाही. पुन्हा प्रयत्न करा.",
   },
 };
 
@@ -232,9 +286,29 @@ function formatInteger(value: number | null): string {
   return new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 }).format(value);
 }
 
-export default function MarketPrices({ lang, currentFarmName, onBack, onMenuNavigate }: MarketPricesProps) {
+export default function MarketPrices({
+  lang,
+  currentFarmName,
+  farmId,
+  allowLegacyMauliFeed,
+  farmerLocation,
+  farmerCrop,
+  onFarmerContextChange,
+  onBack,
+  onMenuNavigate,
+}: MarketPricesProps) {
   const copy = COPY[lang];
   const locale = lang === "hi" ? "hi-IN" : lang === "mr" ? "mr-IN" : "en-IN";
+  const sensor = useSensorData(farmId, allowLegacyMauliFeed);
+  const [marketLocation, setMarketLocation] = useState(farmerLocation.trim());
+  const [crop, setCrop] = useState(farmerCrop.trim());
+  const [locationDraft, setLocationDraft] = useState(farmerLocation.trim());
+  const [cropDraft, setCropDraft] = useState(farmerCrop.trim());
+  const [editingLocation, setEditingLocation] = useState(false);
+  const [editingCrop, setEditingCrop] = useState(false);
+  const [savingContext, setSavingContext] = useState(false);
+  const [contextSaveError, setContextSaveError] = useState("");
+  const [sensorCropFallback, setSensorCropFallback] = useState(!farmerCrop.trim());
   const [snapshot, setSnapshot] = useState<MarketPriceSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -242,6 +316,48 @@ export default function MarketPrices({ lang, currentFarmName, onBack, onMenuNavi
   const [search, setSearch] = useState("");
   const [marketFilter, setMarketFilter] = useState("all");
   const [sortOrder, setSortOrder] = useState<"source" | "high" | "low">("source");
+
+  useEffect(() => {
+    if (sensorCropFallback && !crop.trim() && !sensor.isDemoFallback && sensor.data.crop?.trim()) {
+      const sensorCrop = sensor.data.crop.trim();
+      setCrop(sensorCrop);
+      setCropDraft(sensorCrop);
+    }
+  }, [sensorCropFallback, crop, sensor.isDemoFallback, sensor.data.crop]);
+
+  const saveLocation = async () => {
+    const nextLocation = locationDraft.trim();
+    if (!nextLocation || savingContext) return;
+    setSavingContext(true);
+    setContextSaveError("");
+    try {
+      await onFarmerContextChange({ marketLocation: nextLocation });
+      setMarketLocation(nextLocation);
+      setMarketFilter("all");
+      setEditingLocation(false);
+    } catch {
+      setContextSaveError(copy.saveFailed);
+    } finally {
+      setSavingContext(false);
+    }
+  };
+
+  const saveCrop = async () => {
+    const nextCrop = cropDraft.trim();
+    if (savingContext) return;
+    setSavingContext(true);
+    setContextSaveError("");
+    try {
+      await onFarmerContextChange({ crop: nextCrop });
+      setCrop(nextCrop);
+      setSensorCropFallback(false);
+      setEditingCrop(false);
+    } catch {
+      setContextSaveError(copy.saveFailed);
+    } finally {
+      setSavingContext(false);
+    }
+  };
 
   const loadReport = useCallback(async (forceRefresh = false) => {
     if (forceRefresh) setRefreshing(true);
@@ -268,20 +384,38 @@ export default function MarketPrices({ lang, currentFarmName, onBack, onMenuNavi
     void loadReport();
   }, [loadReport]);
 
+  const locationTerms = marketLocation
+    .toLocaleLowerCase(locale)
+    .split(/[,/]/)
+    .map((part) => part.replace(/\\b(?:maharashtra|india|district|taluka|tehsil|village|post|at)\\b/gi, " ").trim())
+    .filter((part) => part.length >= 3);
+
+  const locationMatchedRecords = useMemo(
+    () => (snapshot?.records ?? []).filter((record) => {
+      const marketName = record.market.toLocaleLowerCase(locale);
+      return locationTerms.some((term) => marketName.includes(term));
+    }),
+    [snapshot, locale, marketLocation],
+  );
+  const hasLocationMatch = locationTerms.length > 0 && locationMatchedRecords.length > 0;
+  const locationScopedRecords = hasLocationMatch ? locationMatchedRecords : (snapshot?.records ?? []);
+
   const marketOptions = useMemo(
-    () => [...new Set(snapshot?.records.map((record) => record.market) ?? [])]
+    () => [...new Set(locationScopedRecords.map((record) => record.market))]
       .sort((a, b) => a.localeCompare(b, locale)),
-    [snapshot, locale],
+    [locationScopedRecords, locale],
   );
 
   const filteredRecords = useMemo(() => {
     const query = search.trim().toLocaleLowerCase(locale);
-    const filtered = (snapshot?.records ?? []).filter((record) => {
+    const cropQuery = crop.trim().toLocaleLowerCase(locale);
+    const filtered = locationScopedRecords.filter((record) => {
       const matchesMarket = marketFilter === "all" || record.market === marketFilter;
+      const matchesCrop = !cropQuery || record.commodity.toLocaleLowerCase(locale).includes(cropQuery);
       const searchable = [record.commodity, record.market, record.variety ?? "", record.unit]
         .join(" ")
         .toLocaleLowerCase(locale);
-      return matchesMarket && (!query || searchable.includes(query));
+      return matchesMarket && matchesCrop && (!query || searchable.includes(query));
     });
     if (sortOrder === "high") {
       filtered.sort((a, b) => (b.averagePrice ?? -1) - (a.averagePrice ?? -1));
@@ -293,7 +427,7 @@ export default function MarketPrices({ lang, currentFarmName, onBack, onMenuNavi
       });
     }
     return filtered;
-  }, [snapshot, search, marketFilter, sortOrder, locale]);
+  }, [locationScopedRecords, search, marketFilter, sortOrder, locale, crop]);
 
   const marketCount = new Set(filteredRecords.map((record) => record.market)).size;
   const retrievedAt = snapshot?.retrievedAt
@@ -374,6 +508,49 @@ export default function MarketPrices({ lang, currentFarmName, onBack, onMenuNavi
             <button type="button" onClick={() => void loadReport(true)} className="rounded-lg border border-red-200/20 px-3 py-2 text-xs font-semibold text-red-100 hover:bg-red-200/10">{copy.retry}</button>
           </div>
         )}
+
+        <section className="mt-2 rounded-2xl border p-4 sm:p-5" style={{ borderColor: "var(--hairline)", background: "var(--surface-card)" }}>
+          <div className="mb-3 flex items-center gap-2">
+            <MapPin size={16} style={{ color: "#86efac" }} />
+            <h2 className="text-sm font-semibold">{copy.farmerContext}</h2>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="rounded-xl border p-3" style={{ borderColor: "var(--hairline)" }}>
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs" style={{ color: "var(--text-3)" }}>{copy.locationLabel}</p>
+                {!editingLocation && <button type="button" onClick={() => { setLocationDraft(marketLocation); setEditingLocation(true); setContextSaveError(""); }} className="text-xs font-semibold text-emerald-300">{copy.change}</button>}
+              </div>
+              {editingLocation ? (
+                <div className="mt-2">
+                  <input value={locationDraft} onChange={(event) => setLocationDraft(event.target.value)} placeholder={copy.locationPlaceholder} maxLength={180} className="h-10 w-full rounded-lg border bg-transparent px-3 text-sm outline-none focus:border-emerald-400/60" style={{ borderColor: "var(--hairline)", color: "var(--text-1)" }} />
+                  <div className="mt-2 flex gap-2">
+                    <button type="button" onClick={() => void saveLocation()} disabled={savingContext || !locationDraft.trim()} className="rounded-lg bg-emerald-400/15 px-3 py-1.5 text-xs font-semibold text-emerald-200 disabled:opacity-50">{copy.save}</button>
+                    <button type="button" onClick={() => { setEditingLocation(false); setLocationDraft(marketLocation); }} className="rounded-lg px-3 py-1.5 text-xs" style={{ color: "var(--text-3)" }}>{copy.cancel}</button>
+                  </div>
+                </div>
+              ) : <p className="mt-1 text-sm font-semibold">{marketLocation || copy.notSet}</p>}
+            </div>
+            <div className="rounded-xl border p-3" style={{ borderColor: "var(--hairline)" }}>
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs" style={{ color: "var(--text-3)" }}>{copy.cropLabel}</p>
+                {!editingCrop && <button type="button" onClick={() => { setCropDraft(crop); setEditingCrop(true); setContextSaveError(""); }} className="text-xs font-semibold text-emerald-300">{copy.change}</button>}
+              </div>
+              {editingCrop ? (
+                <div className="mt-2">
+                  <input value={cropDraft} onChange={(event) => setCropDraft(event.target.value)} placeholder={copy.cropPlaceholder} maxLength={80} className="h-10 w-full rounded-lg border bg-transparent px-3 text-sm outline-none focus:border-emerald-400/60" style={{ borderColor: "var(--hairline)", color: "var(--text-1)" }} />
+                  <div className="mt-2 flex gap-2">
+                    <button type="button" onClick={() => void saveCrop()} disabled={savingContext} className="rounded-lg bg-emerald-400/15 px-3 py-1.5 text-xs font-semibold text-emerald-200 disabled:opacity-50">{copy.save}</button>
+                    <button type="button" onClick={() => { setEditingCrop(false); setCropDraft(crop); }} className="rounded-lg px-3 py-1.5 text-xs" style={{ color: "var(--text-3)" }}>{copy.cancel}</button>
+                  </div>
+                </div>
+              ) : <p className="mt-1 text-sm font-semibold">{crop || copy.notSet}</p>}
+            </div>
+          </div>
+          {contextSaveError && <p role="alert" className="mt-3 text-xs text-red-300">{contextSaveError}</p>}
+          <p className="mt-3 text-[11px] leading-5" style={{ color: "var(--text-3)" }}>
+            {hasLocationMatch ? copy.locationMatchedHint : copy.locationFallbackHint}
+          </p>
+        </section>
 
         <section className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div className="rounded-2xl border p-4" style={{ borderColor: "var(--hairline)", background: "var(--surface-card)" }}>
