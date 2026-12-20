@@ -1874,7 +1874,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
                 </div>
               )}
 
-                            {gsdaGroundwaterSource?.registered && (
+              {gsdaGroundwaterSource?.registered && (
                 <div
                   className="ml-9 rounded-2xl px-4 py-3"
                   style={{
@@ -1897,7 +1897,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
                 </div>
               )}
 
-{cropsapSource?.available && (
+              {cropsapSource?.available && (
                 <div
                   className="ml-9 rounded-2xl px-4 py-3"
                   style={{
