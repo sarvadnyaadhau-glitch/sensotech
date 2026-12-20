@@ -105,6 +105,7 @@ const COPY: Record<Language, {
   locationMatchedHint: string;
   locationFallbackHint: string;
   saveFailed: string;
+  sourceNotesTitle: string;
 }> = {
   en: {
     title: "Market Prices",
@@ -157,6 +158,7 @@ const COPY: Record<Language, {
     locationMatchedHint: "APMC names matching this location are prioritised. This is a name match, not a distance estimate.",
     locationFallbackHint: "No APMC name matched this location. All Maharashtra markets remain available; choose a market below.",
     saveFailed: "Could not save these details. Please try again.",
+    sourceNotesTitle: "Price source & notes",
   },
   hi: {
     title: "मंडी भाव",
@@ -209,6 +211,7 @@ const COPY: Record<Language, {
     locationMatchedHint: "इस स्थान के नाम से मेल खाने वाली APMC मंडियों को प्राथमिकता दी गई है। यह नाम का मिलान है, दूरी का अनुमान नहीं।",
     locationFallbackHint: "इस स्थान से मेल खाने वाला APMC नाम नहीं मिला। महाराष्ट्र की सभी मंडियाँ उपलब्ध हैं; नीचे मंडी चुनें।",
     saveFailed: "जानकारी सेव नहीं हो सकी। फिर कोशिश करें।",
+    sourceNotesTitle: "भाव का स्रोत और जानकारी",
   },
   mr: {
     title: "बाजारभाव",
@@ -261,6 +264,7 @@ const COPY: Record<Language, {
     locationMatchedHint: "या ठिकाणाच्या नावाशी जुळणाऱ्या APMC बाजारांना प्राधान्य दिले आहे. हा नावाचा मेळ आहे, अंतराचा अंदाज नाही.",
     locationFallbackHint: "या ठिकाणाशी जुळणारे APMC नाव मिळाले नाही. महाराष्ट्रातील सर्व बाजार उपलब्ध आहेत; खाली बाजार निवडा.",
     saveFailed: "माहिती जतन करता आली नाही. पुन्हा प्रयत्न करा.",
+    sourceNotesTitle: "दराचा स्रोत आणि माहिती",
   },
 };
 
@@ -565,7 +569,7 @@ export default function MarketPrices({
         <section className="market-hero">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-3">
-              <span className="market-eyebrow">FIELD-TO-MARKET INTELLIGENCE</span>
+              <span className="market-eyebrow">SENSOTECH · {copy.source}</span>
               <span className="inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[10px] font-bold text-emerald-200"
                 style={{ borderColor: "rgba(52,211,153,.24)", background: "rgba(16,185,129,.09)" }}>
                 <span className="market-live-dot" /> {copy.report}
@@ -602,7 +606,7 @@ export default function MarketPrices({
           <div className="relative z-[1]">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <div>
-                <p className="market-section-kicker">PERSONALIZED FOR YOUR FARM</p>
+                <p className="market-section-kicker">{copy.farmerContext}</p>
                 <h2 className="mt-1 text-base font-bold text-emerald-50">{copy.farmerContext}</h2>
               </div>
               <span className="rounded-full border px-3 py-1.5 text-[10px] font-semibold text-emerald-100/70"
@@ -670,7 +674,7 @@ export default function MarketPrices({
               <BarChart3 size={18} className="text-emerald-300" />
             </div>
             <p className="mt-3 text-3xl font-extrabold tracking-tight text-emerald-50 tabular-nums">{loading ? "—" : filteredRecords.length.toLocaleString("en-IN")}</p>
-            <p className="mt-1 text-[10px] text-emerald-100/40">MSAMB observations</p>
+            <p className="mt-1 text-[10px] text-emerald-100/40">MSAMB</p>
           </div>
           <div className="market-stat">
             <div className="flex items-center justify-between gap-3">
@@ -678,7 +682,7 @@ export default function MarketPrices({
               <MapPin size={18} className="text-emerald-300" />
             </div>
             <p className="mt-3 text-3xl font-extrabold tracking-tight text-emerald-50 tabular-nums">{loading ? "—" : marketCount.toLocaleString("en-IN")}</p>
-            <p className="mt-1 text-[10px] text-emerald-100/40">Within current filters</p>
+            <p className="mt-1 text-[10px] text-emerald-100/40">{copy.market}</p>
           </div>
           <div className="market-stat">
             <div className="flex items-center justify-between gap-3">
@@ -686,19 +690,19 @@ export default function MarketPrices({
               <Clock3 size={18} className="text-emerald-300" />
             </div>
             <p className="mt-3 text-xl font-extrabold tracking-tight text-emerald-50 tabular-nums">{loading ? "—" : retrievedAt}</p>
-            <p className="mt-1 text-[10px] text-emerald-100/40">{snapshot?.cacheStatus === "stale" ? copy.stale : snapshot?.cacheStatus === "cached" ? copy.cached : "MSAMB · India time"}</p>
+            <p className="mt-1 text-[10px] text-emerald-100/40">{snapshot?.cacheStatus === "stale" ? copy.stale : snapshot?.cacheStatus === "cached" ? copy.cached : "MSAMB"}</p>
           </div>
         </section>
 
         <section className="market-glass rounded-[22px] p-4 sm:p-5">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="market-section-kicker">FIND YOUR BEST MARKET</p>
+              <p className="market-section-kicker">{copy.search}</p>
               <h2 className="mt-1 text-base font-bold text-emerald-50">{copy.search}</h2>
             </div>
             <span className="rounded-full border px-3 py-1.5 text-[10px] font-semibold text-emerald-100/55"
               style={{ borderColor: "rgba(148,163,184,.13)", background: "rgba(255,255,255,.025)" }}>
-              {crop ? `Crop · ${crop}` : copy.allCommodities}
+              {crop || copy.allCommodities}
             </span>
           </div>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1.25fr)_minmax(180px,.8fr)_minmax(180px,.8fr)]">
@@ -730,7 +734,7 @@ export default function MarketPrices({
 
         <div className="mt-8 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="market-section-kicker">OFFICIAL MARKET FEED</p>
+            <p className="market-section-kicker">{copy.source}</p>
             <h2 className="mt-1 text-xl font-extrabold tracking-tight text-emerald-50">{copy.report}</h2>
           </div>
           {snapshot && (
@@ -807,7 +811,7 @@ export default function MarketPrices({
         <section className="market-glass mt-8 rounded-[22px] p-5 sm:p-6">
           <div className="flex items-center gap-2">
             <TrendingUp size={18} className="text-emerald-300" />
-            <h2 className="text-sm font-bold text-emerald-50">Price source & notes</h2>
+            <h2 className="text-sm font-bold text-emerald-50">{copy.sourceNotesTitle}</h2>
           </div>
           <p className="mt-3 text-xs leading-6 text-emerald-100/60">{copy.sourceNote}</p>
           <p className="mt-2 text-xs leading-6 text-emerald-100/60">{copy.averageNote}</p>
