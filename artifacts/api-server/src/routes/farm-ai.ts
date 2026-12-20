@@ -362,11 +362,16 @@ async function getCameraScanContext(userId: string, farmId: string): Promise<str
   }
 }
 
-async function getWeatherContext(location: string): Promise<{ summary: string; available: boolean }> {
+async function getWeatherContext(location: string): Promise<{
+  summary: string;
+  available: boolean;
+  source: { provider: string; fetchedAt: string; location: string } | null;
+}> {
   if (!location) {
     return {
       summary: "Weather forecast unavailable: farm location was not supplied.",
       available: false,
+      source: null,
     };
   }
 
@@ -375,7 +380,7 @@ async function getWeatherContext(location: string): Promise<{ summary: string; a
     return {
       summary: formatOpenMeteoFarmContext(forecast),
       available: true,
-    };
+      source: { provider: forecast.provider, fetchedAt: forecast.fetchedAt, location: forecast.location.name },
   } catch {
     return {
       summary: "Weather providers are unavailable right now. Do not make a weather-based irrigation claim.",
@@ -438,6 +443,7 @@ function buildFarmContext(input: Record<string, unknown>) {
 async function createActionPlan(context: ReturnType<typeof buildFarmContext>, language: unknown, userId: string): Promise<{
   plan: FarmActionPlan;
   weatherAvailable: boolean;
+  weatherSource: { provider: string; fetchedAt: string; location: string } | null;
   satelliteAvailable: boolean;
   cameraScanAvailable: boolean;
   pdkvAdvisories: ReturnType<typeof buildPdkvAdvisoryContext>["matchedAdvisories"];
@@ -673,6 +679,7 @@ async function createActionPlan(context: ReturnType<typeof buildFarmContext>, la
           : value.important.slice(0, 350),
     },
     weatherAvailable: weather.available,
+    weatherSource: weather.source,
     satelliteAvailable: satellite.startsWith("Latest saved satellite") ,
     cameraScanAvailable: cameraScan.startsWith("Latest saved SENSOTECH Camera AI"),
     pdkvAdvisories: pdkv.matchedAdvisories,
@@ -905,6 +912,7 @@ router.post("/action-plan", async (req, res) => {
       sources: buildFarmAiActionPlanSourceMetadata({
         sensorFresh: context.fresh,
         weatherAvailable: result.weatherAvailable,
+        weatherSource: result.weatherSource,
         satelliteAvailable: result.satelliteAvailable,
         cameraScanAvailable: result.cameraScanAvailable,
         pdkvAdvisories: result.pdkvAdvisories,
