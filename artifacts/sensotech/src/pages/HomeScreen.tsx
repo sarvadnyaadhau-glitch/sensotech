@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { ArrowLeft, Bot, Camera, ChevronRight, ExternalLink, Home, MessageCircle, Newspaper, RefreshCw, Send, X } from "lucide-react";
+import { ArrowLeft, Bot, Camera, ExternalLink, Leaf, RefreshCw, Send, Sparkles } from "lucide-react";
 import { t, type Language } from "@/lib/translations";
 import { apiFetch } from "@/lib/api-url";
 import AppSidebar, { type SidebarDestination } from "@/components/AppSidebar";
@@ -23,18 +23,21 @@ const farms = [
   {
     id: "mauli",
     name: "Mauli Farm",
+    emoji: "🍋",
     isDemo: false,
     image: "https://images.unsplash.com/photo-1587132137056-bfbf0166836e?w=800&q=80",
   },
   {
     id: "sarvadnya",
     name: "Sarvadnya Farm",
+    emoji: "🍄",
     isDemo: true,
     image: "https://images.unsplash.com/photo-1504545102780-26774c1bb073?w=800&q=80",
   },
   {
     id: "kranti",
     name: "Kranti Farm",
+    emoji: "🍎",
     isDemo: true,
     image: "https://images.unsplash.com/photo-1570913149827-d2ac84ab3f9a?w=800&q=80",
   },
@@ -47,6 +50,7 @@ export default function HomeScreen({ profile, onFarmClick, onNav, activeNav, lan
     : [{
         id: "mauli-training",
         name: "Mauli Training Farm",
+        emoji: "🌱",
         isDemo: true,
         image: "https://images.unsplash.com/photo-1500382017468-9049fed747ef?w=800&q=80",
       }];
@@ -59,61 +63,141 @@ export default function HomeScreen({ profile, onFarmClick, onNav, activeNav, lan
   }, [profileModalRequest, onProfileModalHandled]);
 
   return (
-    <div className="sens-app-screen sens-app-home relative min-h-screen flex flex-col" style={{ background: "var(--surface-page)" }}>
+    <div
+      className="sens-app-screen sens-app-home relative min-h-screen flex flex-col"
+      style={{
+        backgroundImage: `url('https://images.unsplash.com/photo-1500382017468-9049fed747ef?w=1920&q=80')`,
+        backgroundSize: "cover",
+        backgroundPosition: "center",
+              }}
+    >
+      <div className="absolute inset-0" style={{ background: "rgba(0, 10, 0, 0.65)" }} />
+
       <div className="sens-app-inner relative z-10 flex flex-col min-h-screen">
-        <div className="sens-app-header px-5 pt-5 pb-3" style={{ borderBottom: "1px solid var(--hairline)" }}>
+        {/* Professional Header */}
+        <div
+          className="sens-app-header px-5 pt-5 pb-3"
+          style={{ borderBottom: "1px solid rgba(74, 222, 128, 0.15)" }}
+        >
           <div className="flex items-center justify-between mb-1">
             <div className="flex items-center gap-3">
               <AppSidebar currentFarmName={currentFarmName} onNavigate={onMenuNavigate} />
+              {/* Logo + Name */}
               <div className="flex items-center gap-2">
-                <img src={`${import.meta.env.BASE_URL}logo.svg`} alt="" className="h-8 w-8" />
-                <span className="whitespace-nowrap text-lg font-semibold leading-none" style={{ color: "var(--text-1)" }}>SENSOTECH</span>
+              <div
+                className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0"
+                style={{ background: "rgba(74, 222, 128, 0.15)", border: "1.5px solid rgba(74, 222, 128, 0.4)" }}
+              >
+                <Leaf size={18} color="#4ade80" />
+              </div>
+              <span
+                className="text-xl font-black tracking-widest whitespace-nowrap"
+                style={{
+                  background: "linear-gradient(135deg, #4ade80, #fde047)",
+                  WebkitBackgroundClip: "text",
+                  WebkitTextFillColor: "transparent",
+                  letterSpacing: "0.18em",
+                }}
+              >
+                SENSOTECH
+              </span>
               </div>
             </div>
+
+            {/* Profile Icon */}
             <div className="flex items-center gap-2">
-              {isAdmin && <span className="hidden text-xs sm:inline-flex" style={{ color: "var(--text-3)" }}>Admin</span>}
-              <button type="button" onClick={onOpenCamera} aria-label="Open SENSOTECH Camera AI" title="Camera AI" className="flex h-10 w-10 items-center justify-center rounded-lg transition-colors hover:bg-white/5" style={{ border: "1px solid var(--hairline)", color: "var(--text-2)" }}>
-                <Camera size={18} strokeWidth={1.5} />
+
+              {isAdmin && (
+                <span
+                  className="hidden sm:inline-flex rounded-full px-2 py-1 text-[10px] font-black uppercase tracking-wide text-yellow-200"
+                  style={{ background: "rgba(250, 204, 21, 0.14)", border: "1px solid rgba(250, 204, 21, 0.35)" }}
+                >
+                  Admin
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={onOpenCamera}
+                aria-label="Open SENSOTECH Camera AI"
+                title="Camera AI"
+                className="relative flex h-10 w-10 items-center justify-center rounded-full border border-emerald-300/50 bg-emerald-400/15 text-emerald-200 shadow-[0_0_18px_rgba(52,211,153,0.16)] transition hover:bg-emerald-400/25 active:scale-95"
+              >
+                <Camera size={20} />
+                <span className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-lime-300 ring-2 ring-[#061a0b]" />
               </button>
-              <button onClick={() => setShowProfile(true)} aria-label="Profile" className="w-10 h-10 rounded-full flex items-center justify-center text-base font-medium" style={{ background: "var(--surface-raised)", border: "1px solid var(--hairline)", color: "var(--text-1)" }}>
+              <button
+                onClick={() => setShowProfile(true)}
+                className="w-11 h-11 rounded-full flex items-center justify-center font-bold text-lg relative"
+                style={{
+                  background: "linear-gradient(135deg, #16a34a, #4ade80)",
+                  boxShadow: "0 0 0 2px rgba(74, 222, 128, 0.4)",
+                }}
+              >
                 {profile.name.charAt(0).toUpperCase()}
               </button>
             </div>
           </div>
         </div>
 
+        {/* Content */}
         <div className="sens-app-content sens-app-content--bottom-nav flex-1 px-4 pt-5 pb-24 overflow-y-auto">
           {activeNav === "home" && (
             <>
               <div className="flex items-center justify-between mb-4">
-                <h2 className="text-2xl font-medium leading-8 text-white">{t(lang, "myFarms")}</h2>
-                <span className="num text-xs" style={{ color: "var(--text-3)" }}>
+                <h2 className="text-white font-black text-2xl">{t(lang, "myFarms")}</h2>
+                <span className="text-white/40 text-xs">
                   {new Date().toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" })}
                 </span>
               </div>
               <div className="sens-home-farms-grid flex flex-col gap-4">
                 {visibleFarms.map((farm) => (
-                  <button key={farm.id} onClick={() => onFarmClick(farm.id)} className="farm-card w-full rounded-2xl overflow-hidden text-left" style={{ height: "200px", position: "relative", border: "1px solid var(--hairline)" }}>
-                    <div style={{ position: "absolute", inset: 0, backgroundImage: `url('${farm.image}')`, backgroundSize: "cover", backgroundPosition: "center" }} />
-                    <div style={{ position: "absolute", inset: 0, background: "linear-gradient(to top, rgba(0,0,0,0.8) 0%, rgba(0,0,0,0.2) 60%, transparent 100%)" }} />
+                  <button
+                    key={farm.id}
+                    onClick={() => onFarmClick(farm.id)}
+                    className="farm-card w-full rounded-2xl overflow-hidden text-left"
+                    style={{ height: "200px", position: "relative", border: "1px solid rgba(74, 222, 128, 0.2)" }}
+                  >
+                    <div
+                      style={{
+                        position: "absolute",
+                        inset: 0,
+                        backgroundImage: `url('${farm.image}')`,
+                        backgroundSize: "cover",
+                        backgroundPosition: "center",
+                      }}
+                    />
+                    <div style={{ position: "absolute", inset: 0, background: "linear-gradient(to top, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.2) 60%, transparent 100%)" }} />
                     <div className="absolute inset-0 flex flex-col justify-end p-4">
                       <div className="flex items-center justify-between">
                         <div>
                           <div className="flex items-center gap-2 mb-1">
-                            <span className="text-xs text-white/80">
+                            <span className="text-2xl">{farm.emoji}</span>
+                            <span
+                              className="text-xs px-2 py-0.5 rounded-full font-bold text-white/90"
+                              style={{ background: "rgba(0,0,0,0.5)", border: "1px solid rgba(255,255,255,0.2)" }}
+                            >
                               {farm.isDemo
                                 ? lang === "hi" ? "डेमो खेत" : lang === "mr" ? "डेमो शेत" : "Demo farm"
                                 : lang === "hi" ? "मुख्य खेत" : lang === "mr" ? "मुख्य शेत" : "Primary farm"}
                             </span>
                           </div>
-                          <h3 className="text-xl font-medium text-white">{farm.name}</h3>
+                          <h3 className="text-white font-black text-xl" style={{ textShadow: "0 2px 10px rgba(0,0,0,0.8)" }}>
+                            {farm.name}
+                          </h3>
                           <p className="text-white/70 text-sm">
                             {farm.isDemo
                               ? lang === "hi" ? "डेमो खेत — लाइव सेंसर नहीं जुड़ा" : lang === "mr" ? "डेमो शेत — थेट सेन्सर जोडलेला नाही" : "Demo farm — no live sensor assigned"
                               : lang === "hi" ? "सेंसर रीडिंग केवल ताज़ा होने पर दिखाई जाएगी" : lang === "mr" ? "सेन्सर रीडिंग नवीन असल्यावरच दाखवली जाईल" : "Sensor readings appear only when recent and verified"}
                           </p>
                         </div>
-                        <ChevronRight size={20} strokeWidth={1.5} className="flex-shrink-0 text-white/70" />
+                        <div
+                          className="w-10 h-10 rounded-full flex items-center justify-center"
+                          style={{ background: "rgba(74, 222, 128, 0.2)", border: "1px solid rgba(74, 222, 128, 0.5)" }}
+                        >
+                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4ade80" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                            <polyline points="9 18 15 12 9 6" />
+                          </svg>
+                        </div>
                       </div>
                     </div>
                   </button>
@@ -125,66 +209,79 @@ export default function HomeScreen({ profile, onFarmClick, onNav, activeNav, lan
           {activeNav === "news" && <FarmingNews lang={lang} />}
         </div>
 
-        <div className="sens-app-bottom-nav bottom-nav fixed bottom-0 left-0 right-0 flex items-center justify-around px-6 py-3" style={{ background: "var(--surface-deep)", borderTop: "1px solid var(--hairline)" }}>
-          {([
-            { id: "chat", Icon: MessageCircle, label: t(lang, "community") },
-            { id: "home", Icon: Home, label: t(lang, "home") },
-            { id: "news", Icon: Newspaper, label: t(lang, "news") },
-          ] as const).map(({ id, Icon, label }) => {
-            const active = activeNav === id;
-            return (
-              <button key={id} onClick={() => onNav(id)} aria-current={active ? "page" : undefined} className="flex min-w-[72px] flex-col items-center gap-1 rounded-lg px-4 py-2 transition-colors hover:bg-white/5">
-                <Icon size={20} strokeWidth={1.5} style={{ color: active ? "var(--accent-solid)" : "var(--text-3)" }} />
-                <span className="text-xs" style={{ color: active ? "var(--text-1)" : "var(--text-3)" }}>{label}</span>
-              </button>
-            );
-          })}
+        {/* Bottom Navigation */}
+        <div
+          className="sens-app-bottom-nav bottom-nav fixed bottom-0 left-0 right-0 flex items-center justify-around px-6 py-3"
+          style={{ background: "rgba(0, 10, 0, 0.88)", border: "1px solid rgba(74, 222, 128, 0.15)", borderBottom: "none" }}
+        >
+          <button onClick={() => onNav("chat")} className="flex flex-col items-center gap-1 py-2 px-4">
+            <span className="text-2xl" style={{ opacity: activeNav === "chat" ? 1 : 0.4, transform: activeNav === "chat" ? "scale(1.15)" : "scale(1)", transition: "all 0.2s" }}>💬</span>
+            <span className="text-xs font-medium" style={{ color: activeNav === "chat" ? "#4ade80" : "rgba(255,255,255,0.4)" }}>{t(lang, "community")}</span>
+          </button>
+          <button onClick={() => onNav("home")} className="flex flex-col items-center gap-1 py-2 px-4">
+            <div
+              className="w-12 h-12 rounded-full flex items-center justify-center"
+              style={{ background: activeNav === "home" ? "linear-gradient(135deg, #16a34a, #4ade80)" : "rgba(74, 222, 128, 0.1)", border: "2px solid rgba(74, 222, 128, 0.4)", transition: "all 0.2s" }}
+            >
+              <span className="text-xl">🏠</span>
+            </div>
+            <span className="text-xs font-medium" style={{ color: activeNav === "home" ? "#4ade80" : "rgba(255,255,255,0.4)" }}>{t(lang, "home")}</span>
+          </button>
+          <button onClick={() => onNav("news")} className="flex flex-col items-center gap-1 py-2 px-4">
+            <span className="text-2xl" style={{ opacity: activeNav === "news" ? 1 : 0.4, transform: activeNav === "news" ? "scale(1.15)" : "scale(1)", transition: "all 0.2s" }}>📰</span>
+            <span className="text-xs font-medium" style={{ color: activeNav === "news" ? "#4ade80" : "rgba(255,255,255,0.4)" }}>{t(lang, "news")}</span>
+          </button>
         </div>
       </div>
+
       {/* Profile Popup */}
       {showProfile && (
         <div className="fixed inset-0 z-50 flex items-center justify-center px-4">
-          <div className="absolute inset-0 bg-black/70" onClick={() => setShowProfile(false)} />
-          <div className="relative w-full max-w-sm rounded-2xl p-6" style={{ background: "var(--surface-card)", border: "1px solid var(--hairline)" }}>
-            <button onClick={() => setShowProfile(false)} aria-label="Close" className="absolute top-4 right-4 w-8 h-8 rounded-lg flex items-center justify-center text-white/60 transition-colors hover:bg-white/5 hover:text-white"><X size={16} strokeWidth={1.5} /></button>
+          <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setShowProfile(false)} />
+          <div className="relative w-full max-w-sm rounded-2xl p-6" style={{ background: "rgba(5, 20, 5, 0.95)", border: "1px solid rgba(74, 222, 128, 0.3)" }}>
+            <button onClick={() => setShowProfile(false)} className="absolute top-4 right-4 w-8 h-8 rounded-full flex items-center justify-center text-white/60 hover:text-white" style={{ background: "rgba(255,255,255,0.05)" }}>✕</button>
             <div className="flex flex-col items-center mb-6">
-              <div className="w-16 h-16 rounded-full flex items-center justify-center text-2xl font-medium text-white mb-3" style={{ background: "var(--surface-raised)", border: "1px solid var(--hairline)" }}>
+              <div className="w-20 h-20 rounded-full flex items-center justify-center text-3xl font-black text-white mb-3" style={{ background: "linear-gradient(135deg, #16a34a, #4ade80)" }}>
                 {profile.name.charAt(0).toUpperCase()}
               </div>
-              <h3 className="text-xl font-medium text-white">{profile.name}</h3>
-              <p className="num text-sm text-white/60">{profile.mobile}</p>
+              <h3 className="text-white font-bold text-xl">{profile.name}</h3>
+              <p className="text-green-300 text-sm">{profile.mobile}</p>
             </div>
             <div className="flex flex-col gap-3 mb-5">
               {[
                 { label: t(lang, "address"), value: profile.address || "Add your farm location" },
-                { label: "Serial No", value: "001" },
-                { label: "Status", value: "Active", valueColor: "#4cc38a" },
-                ...(isAdmin ? [{ label: "Role", value: "Administrator" }] : []),
+                { label: "Serial No", value: "001", valueColor: "#4ade80" },
+                { label: "Status", value: "Active ●", valueColor: "#4ade80" },
+                  ...(isAdmin ? [{ label: "Role", value: "Administrator", valueColor: "#fde047" }] : []),
               ].map((row) => (
-                <div key={row.label} className="flex items-center justify-between rounded-xl p-3" style={{ background: "var(--surface-raised)" }}>
-                  <span className="text-white/55 text-sm">{row.label}</span>
+                <div key={row.label} className="flex items-center justify-between rounded-xl p-3" style={{ background: "rgba(74, 222, 128, 0.05)", border: "1px solid rgba(74, 222, 128, 0.1)" }}>
+                  <span className="text-white/50 text-sm">{row.label}</span>
                   <span className="text-sm font-medium" style={{ color: row.valueColor ?? "white" }}>{row.value}</span>
                 </div>
               ))}
             </div>
-            <button className="w-full py-3 rounded-[10px] font-medium text-white/80 text-sm transition-colors hover:text-white hover:bg-white/5" style={{ border: "1px solid var(--hairline)" }}>
+            <button className="w-full py-3 rounded-xl font-bold text-white/70 text-sm transition-all hover:text-white" style={{ background: "rgba(74, 222, 128, 0.08)", border: "1px solid rgba(74, 222, 128, 0.2)" }}>
               {t(lang, "editProfile")}
             </button>
-            <button type="button" onClick={onLogout} className="mt-2 w-full py-3 rounded-[10px] font-medium text-sm transition-colors hover:bg-white/5" style={{ color: "#e5484d", border: "1px solid var(--hairline)" }}>
+            <button
+              type="button"
+              onClick={onLogout}
+              className="w-full py-3 rounded-xl font-bold text-red-200/80 text-sm transition-all hover:text-red-100"
+              style={{ background: "rgba(239, 68, 68, 0.08)", border: "1px solid rgba(239, 68, 68, 0.2)" }}
+            >
               Sign out
             </button>
           </div>
         </div>
       )}
-
     </div>
   );
 }
 
 function CommunityChat({ lang }: { lang: Language }) {
   return (
-    <div className="rounded-2xl border border-white/10 bg-[#19191b] p-5">
-      <h2 className="mb-2 text-white font-medium text-xl">{t(lang, "communityFeed")}</h2>
+    <div className="rounded-2xl border border-green-800/40 bg-green-950/20 p-5">
+      <h2 className="mb-2 text-white font-black text-xl">{t(lang, "communityFeed")}</h2>
       <p className="text-sm leading-6 text-white/60">
         {lang === "hi"
           ? "अभी कोई सत्यापित किसान पोस्ट उपलब्ध नहीं है। किसान पोस्ट आने पर वे यहाँ दिखाई देंगी।"
@@ -337,35 +434,36 @@ function FarmingNews({ lang }: { lang: Language }) {
       <button
         type="button"
         onClick={() => setShowBriefing(true)}
-        className="w-full rounded-2xl p-4 mb-4 text-left transition-colors hover:border-white/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4cc38a]"
+        className="w-full rounded-2xl p-4 mb-4 text-left transition-all hover:border-green-300/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-green-300"
         style={{
-          background: "var(--surface-card)",
-          border: "1px solid var(--hairline)",
+          background: "linear-gradient(135deg, rgba(12, 74, 35, 0.88), rgba(3, 35, 18, 0.9))",
+          border: "1px solid rgba(74, 222, 128, 0.38)",
+          boxShadow: "0 12px 30px rgba(0, 0, 0, 0.18)",
         }}
       >
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <span className="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: "var(--surface-raised)", border: "1px solid var(--hairline)" }}>
-              <Bot size={21} className="text-white/70" />
+            <span className="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: "rgba(74, 222, 128, 0.16)", border: "1px solid rgba(74, 222, 128, 0.28)" }}>
+              <Sparkles size={21} className="text-green-300" />
             </span>
             <span className="min-w-0">
-              <span className="block text-white font-medium text-base">
+              <span className="block text-white font-black text-base">
                 {lang === "hi" ? "आज की खबरों का AI सारांश" : lang === "mr" ? "आजच्या बातम्यांचा AI सारांश" : "Summarize Today's News"}
               </span>
-              <span className="block text-white/70 text-xs mt-1">
+              <span className="block text-green-100/65 text-xs mt-1">
                 {lang === "hi" ? "आज की किसान उपयोगी खबरें और AI से सवाल पूछें" : lang === "mr" ? "आजच्या शेतकरी उपयोगी बातम्या आणि AI ला प्रश्न विचारा" : "Today's farmer updates, summarized by AI. Ask follow-up questions."}
               </span>
             </span>
           </div>
-          <span className="text-white/70 flex-shrink-0"><ArrowLeft size={19} className="rotate-180" /></span>
+          <span className="text-green-200 flex-shrink-0"><ArrowLeft size={19} className="rotate-180" /></span>
         </div>
       </button>
       <div className="flex items-start justify-between gap-3 mb-1">
         <div>
-          <h2 className="text-white font-medium text-xl mb-1">
+          <h2 className="text-white font-black text-xl mb-1">
             {t(lang, "farmingNews")}
           </h2>
-          <p className="text-white/70 text-xs">
+          <p className="text-green-300/70 text-xs uppercase tracking-wider">
             {copy.latest}
           </p>
         </div>
@@ -373,10 +471,10 @@ function FarmingNews({ lang }: { lang: Language }) {
           type="button"
           onClick={() => void loadNews(true)}
           disabled={loading}
-          className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-white/70 disabled:opacity-50"
+          className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-green-200 disabled:opacity-50"
           style={{
-            background: "var(--surface-raised)",
-            border: "1px solid var(--hairline)",
+            background: "rgba(74, 222, 128, 0.1)",
+            border: "1px solid rgba(74, 222, 128, 0.25)",
           }}
         >
           <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
@@ -414,7 +512,7 @@ function FarmingNews({ lang }: { lang: Language }) {
           <button
             type="button"
             onClick={() => void loadNews(true)}
-            className="mt-2 font-medium text-red-200 underline underline-offset-2"
+            className="mt-2 font-bold text-red-200 underline underline-offset-2"
           >
             {copy.retry}
           </button>
@@ -425,11 +523,11 @@ function FarmingNews({ lang }: { lang: Language }) {
         <div
           className="rounded-xl p-5 text-center text-sm text-white/55"
           style={{
-            background: "var(--surface-card)",
-            border: "1px solid var(--hairline)",
+            background: "rgba(0, 15, 0, 0.65)",
+            border: "1px solid rgba(74, 222, 128, 0.15)",
           }}
         >
-          <RefreshCw size={18} className="animate-spin mx-auto mb-2 text-white/70" />
+          <RefreshCw size={18} className="animate-spin mx-auto mb-2 text-green-300" />
           {copy.loading}
         </div>
       )}
@@ -438,8 +536,8 @@ function FarmingNews({ lang }: { lang: Language }) {
         <div
           className="rounded-xl p-5 text-center text-sm text-white/55"
           style={{
-            background: "var(--surface-card)",
-            border: "1px solid var(--hairline)",
+            background: "rgba(0, 15, 0, 0.65)",
+            border: "1px solid rgba(74, 222, 128, 0.15)",
           }}
         >
           {copy.empty}
@@ -465,10 +563,10 @@ function FarmingNews({ lang }: { lang: Language }) {
               target="_blank"
               rel="noopener noreferrer"
               aria-label={item.title + " — " + copy.watchVideo}
-              className="block rounded-xl overflow-hidden group focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4cc38a]"
+              className="block rounded-xl overflow-hidden group focus:outline-none focus-visible:ring-2 focus-visible:ring-green-300"
               style={{
-                background: "var(--surface-card)",
-                border: "1px solid var(--hairline)",
+                background: "rgba(0, 15, 0, 0.72)",
+                border: "1px solid rgba(74, 222, 128, 0.2)",
               }}
             >
               <div className="relative">
@@ -497,7 +595,7 @@ function FarmingNews({ lang }: { lang: Language }) {
                     </svg>
                   </span>
                 </div>
-                <span className="absolute left-3 bottom-3 rounded px-2 py-1 text-xs font-medium text-white bg-[#e5484d]">
+                <span className="absolute left-3 bottom-3 rounded px-2 py-1 text-[10px] font-black text-white bg-red-600">
                   YouTube
                 </span>
               </div>
@@ -505,10 +603,10 @@ function FarmingNews({ lang }: { lang: Language }) {
               <div className="p-3">
                 <div className="flex items-center justify-between gap-2 mb-2">
                   <span
-                    className="rounded-full px-2.5 py-1 text-xs font-medium text-white/70"
+                    className="rounded-full px-2.5 py-1 text-[10px] font-bold text-green-200"
                     style={{
-                      background: "var(--surface-raised)",
-                      border: "1px solid var(--hairline)",
+                      background: "rgba(74, 222, 128, 0.1)",
+                      border: "1px solid rgba(74, 222, 128, 0.22)",
                     }}
                   >
                     {item.category}
@@ -518,7 +616,7 @@ function FarmingNews({ lang }: { lang: Language }) {
                   </span>
                 </div>
 
-                <h3 className="text-white font-medium text-base leading-snug mb-2 group-hover:text-white/70">
+                <h3 className="text-white font-bold text-base leading-snug mb-2 group-hover:text-green-100">
                   {item.title}
                 </h3>
 
@@ -529,10 +627,10 @@ function FarmingNews({ lang }: { lang: Language }) {
                 )}
 
                 <div className="flex items-center justify-between gap-3 pt-2 border-t border-white/10">
-                  <span className="text-white/70 text-xs font-semibold">
+                  <span className="text-green-300 text-xs font-semibold">
                     {item.source}
                   </span>
-                  <span className="inline-flex items-center gap-1.5 text-xs font-medium text-white/70">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-green-200">
                     {copy.watchVideo}
                     <ExternalLink size={13} />
                   </span>
@@ -723,28 +821,28 @@ function TodayNewsBriefing({ lang, onBack }: { lang: Language; onBack: () => voi
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-2">
-        <button type="button" onClick={onBack} className="inline-flex items-center gap-2 text-sm font-semibold text-white/70 hover:text-white/70">
+        <button type="button" onClick={onBack} className="inline-flex items-center gap-2 text-sm font-semibold text-green-200 hover:text-green-100">
           <ArrowLeft size={17} /> {copy.back}
         </button>
         <button
           type="button"
           onClick={() => void loadBriefing(true)}
           disabled={loading}
-          className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-white/70 disabled:opacity-50"
-          style={{ background: "var(--surface-raised)", border: "1px solid var(--hairline)" }}
+          className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-green-200 disabled:opacity-50"
+          style={{ background: "rgba(74, 222, 128, 0.1)", border: "1px solid rgba(74, 222, 128, 0.25)" }}
         >
           <RefreshCw size={13} className={loading ? "animate-spin" : ""} /> {copy.refresh}
         </button>
       </div>
 
-      <section className="rounded-2xl p-4 sm:p-5" style={{ background: "var(--surface-card)", border: "1px solid var(--hairline)" }}>
+      <section className="rounded-2xl p-4 sm:p-5" style={{ background: "linear-gradient(145deg, rgba(5, 42, 20, 0.96), rgba(0, 15, 8, 0.96))", border: "1px solid rgba(74, 222, 128, 0.28)" }}>
         <div className="flex items-start gap-3 mb-4">
-          <div className="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: "var(--surface-raised)" }}>
-            <Bot size={22} className="text-white/70" />
+          <div className="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: "rgba(74, 222, 128, 0.14)" }}>
+            <Bot size={22} className="text-green-300" />
           </div>
           <div className="min-w-0">
             <p className="text-green-300 text-[10px] font-black uppercase tracking-[0.18em]">SENSOTECH AI</p>
-            <h2 className="text-white font-medium text-xl mt-1">{copy.title}</h2>
+            <h2 className="text-white font-black text-xl mt-1">{copy.title}</h2>
             <p className="text-white/55 text-xs mt-1">{dateLabel || copy.subtitle}</p>
           </div>
         </div>
@@ -758,13 +856,13 @@ function TodayNewsBriefing({ lang, onBack }: { lang: Language; onBack: () => voi
 
         {loading ? (
           <div className="rounded-xl p-5 text-sm text-white/60 text-center" style={{ background: "rgba(0,0,0,0.22)" }}>
-            <RefreshCw size={19} className="animate-spin mx-auto mb-2 text-white/70" />
+            <RefreshCw size={19} className="animate-spin mx-auto mb-2 text-green-300" />
             {copy.generating}
           </div>
         ) : error && !briefing ? (
           <div className="rounded-xl p-4 text-sm text-red-100" style={{ background: "rgba(127, 29, 29, 0.18)", border: "1px solid rgba(248, 113, 113, 0.24)" }}>
             {error}
-            <button type="button" onClick={() => void loadBriefing(true)} className="block mt-2 font-medium underline underline-offset-2">{copy.refresh}</button>
+            <button type="button" onClick={() => void loadBriefing(true)} className="block mt-2 font-bold underline underline-offset-2">{copy.refresh}</button>
           </div>
         ) : briefing ? (
           <>
@@ -777,15 +875,15 @@ function TodayNewsBriefing({ lang, onBack }: { lang: Language; onBack: () => voi
             </div>
             {briefing.sources.length > 0 && (
               <div className="mt-4">
-                <h3 className="text-white/70 text-xs font-medium mb-2">{copy.sources}</h3>
+                <h3 className="text-green-200 text-xs font-bold mb-2">{copy.sources}</h3>
                 <div className="flex flex-col gap-2">
                   {briefing.sources.map((source, index) => (
                     <a key={source.url} href={source.url} target="_blank" rel="noopener noreferrer" className="rounded-lg p-3 flex items-center justify-between gap-3 text-xs text-white/75 hover:bg-white/5" style={{ background: "rgba(255,255,255,0.035)", border: "1px solid rgba(255,255,255,0.07)" }}>
                       <span className="min-w-0">
-                        <span className="block text-white/70 mb-1">{source.category} · {source.source}</span>
+                        <span className="block text-green-200/70 mb-1">{source.category} · {source.source}</span>
                         <span className="block line-clamp-2">{index + 1}. {source.title}</span>
                       </span>
-                      <ExternalLink size={14} className="flex-shrink-0 text-white/70" />
+                      <ExternalLink size={14} className="flex-shrink-0 text-green-300" />
                     </a>
                   ))}
                 </div>
@@ -795,23 +893,23 @@ function TodayNewsBriefing({ lang, onBack }: { lang: Language; onBack: () => voi
         ) : null}
       </section>
 
-      <section className="rounded-2xl p-4" style={{ background: "var(--surface-card)", border: "1px solid var(--hairline)" }}>
+      <section className="rounded-2xl p-4" style={{ background: "rgba(0, 15, 0, 0.78)", border: "1px solid rgba(74, 222, 128, 0.2)" }}>
         <div className="flex items-center gap-2 mb-3">
-          <Bot size={18} className="text-white/70" />
-          <h3 className="text-white font-medium text-base">{copy.askTitle}</h3>
+          <Sparkles size={18} className="text-green-300" />
+          <h3 className="text-white font-bold text-base">{copy.askTitle}</h3>
         </div>
         {messages.length > 0 && (
           <div className="flex flex-col gap-3 mb-4">
             {messages.map((message, index) => (
-              <div key={index} className={`max-w-[92%] rounded-xl p-3 text-sm leading-6 whitespace-pre-wrap ${message.role === "user" ? "self-end bg-[#232325] text-white" : "self-start bg-white/5 text-white/85 border border-white/10"}`}>
-                {message.role === "model" && <Bot size={15} className="inline mr-2 text-white/70" />}
+              <div key={index} className={`max-w-[92%] rounded-xl p-3 text-sm leading-6 whitespace-pre-wrap ${message.role === "user" ? "self-end bg-green-800/70 text-white" : "self-start bg-white/5 text-white/85 border border-white/10"}`}>
+                {message.role === "model" && <Bot size={15} className="inline mr-2 text-green-300" />}
                 {message.text}
               </div>
             ))}
           </div>
         )}
         {error && briefing && <p className="text-red-200 text-xs mb-3">{error}</p>}
-        {asking && <p className="text-white/70 text-xs mb-3 inline-flex items-center gap-2"><RefreshCw size={13} className="animate-spin" /> {copy.thinking}</p>}
+        {asking && <p className="text-green-200/70 text-xs mb-3 inline-flex items-center gap-2"><RefreshCw size={13} className="animate-spin" /> {copy.thinking}</p>}
         <form onSubmit={askQuestion} className="flex items-end gap-2">
           <textarea
             value={question}
@@ -819,10 +917,10 @@ function TodayNewsBriefing({ lang, onBack }: { lang: Language; onBack: () => voi
             rows={2}
             maxLength={800}
             placeholder={copy.placeholder}
-            className="flex-1 resize-none rounded-xl px-3 py-3 text-sm text-white placeholder:text-white/35 outline-none focus:ring-2 focus:ring-[#4cc38a]/60"
-            style={{ background: "rgba(255,255,255,0.06)", border: "1px solid var(--hairline)" }}
+            className="flex-1 resize-none rounded-xl px-3 py-3 text-sm text-white placeholder:text-white/35 outline-none focus:ring-2 focus:ring-green-500/60"
+            style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(74, 222, 128, 0.18)" }}
           />
-          <button type="submit" disabled={asking || !question.trim()} aria-label={copy.send} className="w-11 h-11 rounded-xl flex items-center justify-center text-black disabled:opacity-40" style={{ background: "var(--accent-solid)" }}>
+          <button type="submit" disabled={asking || !question.trim()} aria-label={copy.send} className="w-11 h-11 rounded-xl flex items-center justify-center text-black disabled:opacity-40" style={{ background: "linear-gradient(135deg, #4ade80, #86efac)" }}>
             <Send size={17} />
           </button>
         </form>
