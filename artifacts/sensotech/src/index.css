@@ -1165,6 +1165,7 @@ input, textarea, select {
 /* SENSOTECH shared button interaction states */
 .sens-app-screen button {
   -webkit-tap-highlight-color: transparent;
+  transition-property: color, background-color, border-color, box-shadow, filter, opacity, transform;
   transition-duration: 160ms;
   transition-timing-function: cubic-bezier(.2, .75, .25, 1);
 }
