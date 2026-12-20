@@ -143,7 +143,7 @@ export async function geocodeOpenMeteoLocation(location: string): Promise<{
   const response = await fetch(url, { signal: AbortSignal.timeout(10_000) });
   if (!response.ok) {
     const upstreamBody = (await response.text().catch(() => ""))
-      .replace(/\\s+/g, " ")
+      .replace(/\s+/g, " ")
       .slice(0, 500);
     throw new Error(
       `OPEN_METEO_GEOCODING_FAILED: HTTP ${response.status}; ${upstreamBody || "empty response body"}`,
@@ -241,7 +241,7 @@ export async function fetchOpenMeteoForecast(
   const response = await fetch(url, { signal: AbortSignal.timeout(12_000) });
   if (!response.ok) {
     const upstreamBody = (await response.text().catch(() => ""))
-      .replace(/\\s+/g, " ")
+      .replace(/\s+/g, " ")
       .slice(0, 500);
     throw new Error(
       `OPEN_METEO_FORECAST_FAILED: HTTP ${response.status}; ${upstreamBody || "empty response body"}`,
