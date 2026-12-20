@@ -249,7 +249,8 @@ export default function AppSidebar({
                       />
                     </button>
                   );
-                })}              </div>
+                })}
+              </div>
             </nav>
 
             <div className="border-t px-3 pb-5 pt-3" style={{ borderColor: "rgba(74, 222, 128, 0.15)" }}>
