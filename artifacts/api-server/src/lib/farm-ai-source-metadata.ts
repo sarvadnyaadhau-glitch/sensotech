@@ -16,6 +16,7 @@ export type FarmAiActionPlanSourceMetadataInput = {
   mahabeejContext: unknown;
   hortsapContext: unknown;
   gsdaGroundwaterSource: unknown;
+  icarBhoomiSoilReference: unknown;
   fallback?: boolean;
 };
 
@@ -45,6 +46,7 @@ export function buildFarmAiActionPlanSourceMetadata(
     mahabeejContext: input.mahabeejContext,
     hortsapContext: input.hortsapContext,
     gsdaGroundwaterSource: input.gsdaGroundwaterSource,
+    icarBhoomiSoilReference: input.icarBhoomiSoilReference,
     ...(input.fallback === true ? { fallback: true } : {}),
   };
 }
