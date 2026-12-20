@@ -387,7 +387,7 @@ export default function MarketPrices({
   const locationTerms = marketLocation
     .toLocaleLowerCase(locale)
     .split(/[,/]/)
-    .map((part) => part.replace(/\\b(?:maharashtra|india|district|taluka|tehsil|village|post|at)\\b/gi, " ").trim())
+    .map((part) => part.replace(/\b(?:maharashtra|india|district|taluka|tehsil|village|post|at)\b/gi, " ").trim())
     .filter((part) => part.length >= 3);
 
   const locationMatchedRecords = useMemo(
