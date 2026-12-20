@@ -252,12 +252,14 @@ Official Bhoonidhi portal and API documentation:
 
 ## Ten-day pest early-warning workflow
 
-SENSOTECH's primary satellite/agronomy objective is early warning for crop-pest risk up to 10 days ahead. The Farm AI 10-day Pest Watch currently assembles:
+SENSOTECH's primary satellite/agronomy objective is early warning for crop-pest risk up to 10 days ahead. The Farm AI 10-day Pest Watch now requests a targeted, fresh satellite image time-series before combining it with the forecast and surveillance data:
 
+- A 30-day image comparison is split into two adjacent 15-day windows: an earlier baseline and a recent window. Each uses the same five layers in both windows: Sentinel-2 true colour, NDVI, NDRE, NDMI and Sentinel-1 VH radar backscatter. The API uses best-cloud mosaicking within each time window; these are window composites, not guaranteed single-scene acquisitions.
+- The baseline and recent image for each layer are returned as a side-by-side pair. Gemini vision compares the previews and can flag possible spatially coherent canopy/vegetation-structure anomalies for field scouting. Missing, cloudy or unusable layers are explicitly reported.
+- Image anomalies are not pest-specific. Crop stage, drought, waterlogging, nutrient stress, weeds, harvest/tillage, cloud/shadow and radar geometry can produce similar signals. Satellite previews cannot name a pest species or prove an infestation. A close-up Camera AI image, leaf inspection or trap observation is needed to investigate a hotspot.
 - A location-based weather forecast for up to 10 days, including daily temperature, rainfall, rainfall probability, humidity and wind fields when the provider returns them. A fallback provider may return fewer than 10 forecast days; the API reports the actual count.
 - Recent, location/crop-filtered CROPSAP village surveillance records. These are dated village observations, not a diagnosis or prediction for the selected farm.
-- The latest saved satellite report context, used only as a scouting clue. NISAR L4 surface moisture cannot identify a pest or predict an outbreak by itself.
-- Optional farmer-entered scouting/trap notes. These are farmer-reported and are not automatically treated as independently verified trap observations.
+- The latest saved satellite report context and optional farmer-entered scouting/trap notes. Farmer-reported notes are not automatically treated as independently verified trap observations. NISAR L4 surface moisture is contextual only and cannot identify a pest or predict an outbreak by itself.
 
 **Important model gate:** The current code intentionally does not issue a pest probability, named 10-day outbreak prediction, or outbreak date. No locally validated crop × pest × region × growth-stage model is registered in the production code, and historical research coefficients must not be copied into a commercial model without checking data rights/licensing and local validation. Until an approved model is trained/validated against suitable Maharashtra field observations and live trap/scouting evidence, the UI shows a scouting watch only and states that no pest forecast is issued.
 
