@@ -961,8 +961,9 @@ input, textarea, select {
 }
 
 @media (min-width: 1200px) and (hover: hover) and (pointer: fine) {
-  .sens-sidebar-trigger { display: none !important; }
-  .sens-sidebar-layer {
+  /* Most pages use a pinned desktop rail; Market Prices opts into a dismissible drawer. */
+  .sens-sidebar-trigger:not(.sens-sidebar-trigger--drawer) { display: none !important; }
+  .sens-sidebar-layer:not(.sens-sidebar-layer--drawer) {
     position: fixed;
     inset: 0 auto 0 0;
     z-index: 90;
@@ -971,8 +972,8 @@ input, textarea, select {
     visibility: visible;
     pointer-events: auto;
   }
-  .sens-sidebar-backdrop { display: none !important; }
-  .sens-sidebar-panel {
+  .sens-sidebar-layer:not(.sens-sidebar-layer--drawer) .sens-sidebar-backdrop { display: none !important; }
+  .sens-sidebar-layer:not(.sens-sidebar-layer--drawer) .sens-sidebar-panel {
     position: relative;
     width: var(--sens-sidebar-width);
     max-width: none;
@@ -983,7 +984,7 @@ input, textarea, select {
     border-right: 1px solid rgba(74, 222, 128, .22);
     box-shadow: 12px 0 42px rgba(0, 0, 0, .24);
   }
-  .sens-sidebar-close { display: none !important; }
+  .sens-sidebar-layer:not(.sens-sidebar-layer--drawer) .sens-sidebar-close { display: none !important; }
   .sens-app-screen { padding-left: var(--sens-sidebar-width); }
   .sens-app-inner { min-height: var(--sens-viewport-height, 100dvh); }
   .sens-app-header { padding: 22px clamp(24px, 3vw, 48px); }

@@ -31,6 +31,8 @@ export type SidebarDestination =
 interface AppSidebarProps {
   currentFarmName?: string;
   onNavigate: (destination: SidebarDestination) => void;
+  /** Keep the navigation as a dismissible drawer on wide desktop layouts. */
+  drawerOnDesktop?: boolean;
 }
 
 const navigationItems = [
@@ -48,6 +50,7 @@ const navigationItems = [
 export default function AppSidebar({
   currentFarmName = "Mauli Farm",
   onNavigate,
+  drawerOnDesktop = false,
 }: AppSidebarProps) {
   const [isOpen, setIsOpen] = useState(false);
 
@@ -78,7 +81,7 @@ export default function AppSidebar({
         aria-haspopup="dialog"
         aria-expanded={isOpen}
         onClick={() => setIsOpen(true)}
-        className="sens-sidebar-trigger w-10 h-10 flex-shrink-0 rounded-xl flex items-center justify-center transition-colors hover:bg-green-400/15"
+        className={`sens-sidebar-trigger${drawerOnDesktop ? " sens-sidebar-trigger--drawer" : ""} w-10 h-10 flex-shrink-0 rounded-xl flex items-center justify-center transition-colors hover:bg-green-400/15`}
         style={{
           background: "rgba(74, 222, 128, 0.1)",
           border: "1px solid rgba(74, 222, 128, 0.28)",
@@ -87,7 +90,7 @@ export default function AppSidebar({
         <Menu size={21} color="#4ade80" />
       </button>
 
-      <div className={`sens-sidebar-layer${isOpen ? " is-open" : ""}`}>
+      <div className={`sens-sidebar-layer${isOpen ? " is-open" : ""}${drawerOnDesktop ? " sens-sidebar-layer--drawer" : ""}`}>
         {isOpen && (
           <button
             type="button"

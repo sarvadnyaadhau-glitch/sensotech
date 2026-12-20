@@ -446,7 +446,7 @@ export default function MarketPrices({
         <header className="sticky top-0 z-20 -mx-4 flex items-center justify-between border-b px-4 py-3 backdrop-blur-xl sm:-mx-6 sm:px-6"
           style={{ background: "color-mix(in srgb, var(--surface-page) 92%, transparent)", borderColor: "var(--hairline)" }}>
           <div className="flex min-w-0 items-center gap-2.5">
-            <AppSidebar currentFarmName={currentFarmName} onNavigate={onMenuNavigate} />
+            <AppSidebar currentFarmName={currentFarmName} onNavigate={onMenuNavigate} drawerOnDesktop />
             <button type="button" onClick={onBack} aria-label="Back to home" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition-colors hover:bg-white/5" style={{ borderColor: "var(--hairline)", color: "var(--text-2)" }}>
               <ArrowLeft size={19} />
             </button>
