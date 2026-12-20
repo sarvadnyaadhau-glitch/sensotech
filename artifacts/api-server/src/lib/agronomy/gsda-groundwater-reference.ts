@@ -48,6 +48,6 @@ export function buildGsdaGroundwaterReference() {
     nationalHydrologyProjectUrl: GSDA_GROUNDWATER_SOURCES.nationalHydrologyProjectUrl,
     telemetry: { ...GSDA_GROUNDWATER_SOURCES.telemetry },
     notice:
-      "GSDA groundwater source registry only. Historical manual readings are monitoring-station records dated 1970-2025, not this farm's borewell or soil-moisture readings. The CSV has not been ingested. Telemetry is excluded until producer attribution is verified. Never derive irrigation quantities, timing, pump actions, groundwater status for this farm, or soil NPK/pH/EC from this registry.",
+      "GSDA groundwater source registry only. Historical manual readings are monitoring-station records dated 1970-2025, not this farm's borewell or soil-moisture readings. The catalogue title says monthly while the linked CSV filename says quarterly; the CSV schema and rows have not been inspected or ingested. Telemetry is excluded until producer attribution is verified. Never derive irrigation quantities, timing, pump actions, groundwater status for this farm, or soil NPK/pH/EC from this registry.",
   };
 }
