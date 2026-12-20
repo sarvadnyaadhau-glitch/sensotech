@@ -109,6 +109,9 @@ jobs:
       - name: Test HORTSAP 2025 historical surveillance matching and safeguards
         run: node --experimental-strip-types --test artifacts/api-server/src/lib/agronomy/hortsap-historical-2025.test.mjs
 
+      - name: Test GSDA groundwater source registry and attribution safeguards
+        run: node --experimental-strip-types --test artifacts/api-server/src/lib/agronomy/gsda-groundwater-reference.test.mjs
+
       - name: Test Farm AI action-plan source provenance
         run: node --experimental-strip-types --test artifacts/api-server/src/lib/farm-ai-source-metadata.test.mjs
 
