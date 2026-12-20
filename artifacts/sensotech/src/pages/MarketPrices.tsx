@@ -650,7 +650,7 @@ export default function MarketPrices({
                     <input value={locationDraft} onChange={(event) => setLocationDraft(event.target.value)} placeholder={copy.locationPlaceholder}
                       maxLength={180} className="market-input" />
                     <div className="mt-3 flex gap-2">
-                      <button type="button" onClick={() => void saveLocation()} disabled={savingContext || !locationDraft.trim()} className="market-button">{copy.save}</button>
+                      <button type="button" onClick={() => void saveLocation()} disabled={savingContext || !locationDraft.trim()} aria-busy={savingContext} className="market-button">{copy.save}</button>
                       <button type="button" onClick={() => { setEditingLocation(false); setLocationDraft(marketLocation); }} className="sens-secondary-button sens-secondary-button--compact rounded-xl px-3 text-xs font-semibold">{copy.cancel}</button>
                     </div>
                   </div>
@@ -672,7 +672,7 @@ export default function MarketPrices({
                     <input value={cropDraft} onChange={(event) => setCropDraft(event.target.value)} placeholder={copy.cropPlaceholder}
                       maxLength={80} className="market-input" />
                     <div className="mt-3 flex gap-2">
-                      <button type="button" onClick={() => void saveCrop()} disabled={savingContext} className="market-button">{copy.save}</button>
+                      <button type="button" onClick={() => void saveCrop()} disabled={savingContext} aria-busy={savingContext} className="market-button">{copy.save}</button>
                       <button type="button" onClick={() => { setEditingCrop(false); setCropDraft(crop); }} className="sens-secondary-button sens-secondary-button--compact rounded-xl px-3 text-xs font-semibold">{copy.cancel}</button>
                     </div>
                   </div>
