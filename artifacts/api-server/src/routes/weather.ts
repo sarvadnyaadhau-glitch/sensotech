@@ -66,7 +66,7 @@ router.get("/forecast", async (req, res) => {
       res.status(400).json({ error: "The weather location or request is invalid." });
     } else if (message === "OPEN_METEO_LOCATION_NOT_FOUND") {
       res.status(404).json({ error: "The farm location could not be found." });
-    } else if (message === "OPEN_METEO_FORECAST_FAILED" || message === "OPEN_METEO_EMPTY_FORECAST") {
+    } else if (message.startsWith("OPEN_METEO_FORECAST_FAILED") || message === "OPEN_METEO_EMPTY_FORECAST") {
       res.status(502).json({ error: "Open-Meteo forecast is temporarily unavailable." });
     } else {
       res.status(502).json({ error: "Weather data is temporarily unavailable." });
