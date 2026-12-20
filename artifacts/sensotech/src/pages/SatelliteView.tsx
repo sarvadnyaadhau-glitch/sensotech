@@ -1560,7 +1560,7 @@ export default function SatelliteView({
                 Choose Sentinel optical, Sentinel radar, or NASA open imagery including Landsat, MODIS, VIIRS and ECOSTRESS. ECOSTRESS uses NASA Earthdata granule discovery and a public browse preview.
               </p>
 
-              <div className="mt-4 grid grid-cols-2 gap-2">
+              <div className="satellite-mode-switch mt-4" role="group" aria-label="Satellite imagery source">
                 <button
                   type="button"
                   onClick={() => {
@@ -1570,14 +1570,10 @@ export default function SatelliteView({
                     setImageryError(null);
                   }}
                   aria-pressed={satelliteMode === "sentinel-2"}
-                  className="rounded-xl border px-3 py-3 text-xs font-bold transition"
-                  style={{
-                    borderColor: satelliteMode === "sentinel-2" ? "rgba(74,222,128,0.65)" : "rgba(255,255,255,0.12)",
-                    background: satelliteMode === "sentinel-2" ? "rgba(74,222,128,0.12)" : "rgba(0,0,0,0.18)",
-                    color: satelliteMode === "sentinel-2" ? "#bbf7d0" : "rgba(255,255,255,0.62)",
-                  }}
+                  className="satellite-mode-option" data-selected={satelliteMode === "sentinel-2"}
                 >
-                  Sentinel-2 · Optical
+                  <span className="satellite-mode-title">Sentinel-2</span>
+                  <span className="satellite-mode-caption">Optical</span>
                 </button>
                 <button
                   type="button"
@@ -1588,14 +1584,10 @@ export default function SatelliteView({
                     setImageryError(null);
                   }}
                   aria-pressed={satelliteMode === "sentinel-1"}
-                  className="rounded-xl border px-3 py-3 text-xs font-bold transition"
-                  style={{
-                    borderColor: satelliteMode === "sentinel-1" ? "rgba(74,222,128,0.65)" : "rgba(255,255,255,0.12)",
-                    background: satelliteMode === "sentinel-1" ? "rgba(74,222,128,0.12)" : "rgba(0,0,0,0.18)",
-                    color: satelliteMode === "sentinel-1" ? "#bbf7d0" : "rgba(255,255,255,0.62)",
-                  }}
+                  className="satellite-mode-option" data-selected={satelliteMode === "sentinel-1"}
                 >
-                  Sentinel-1 · Radar
+                  <span className="satellite-mode-title">Sentinel-1</span>
+                  <span className="satellite-mode-caption">Radar</span>
                 </button>
                 <button
                   type="button"
@@ -1606,14 +1598,10 @@ export default function SatelliteView({
                     setImageryError(null);
                   }}
                   aria-pressed={satelliteMode === "nasa-gibs"}
-                  className="rounded-xl border px-3 py-3 text-xs font-bold transition"
-                  style={{
-                    borderColor: satelliteMode === "nasa-gibs" ? "rgba(74,222,128,0.65)" : "rgba(255,255,255,0.12)",
-                    background: satelliteMode === "nasa-gibs" ? "rgba(74,222,128,0.12)" : "rgba(0,0,0,0.18)",
-                    color: satelliteMode === "nasa-gibs" ? "#bbf7d0" : "rgba(255,255,255,0.62)",
-                  }}
+                  className="satellite-mode-option" data-selected={satelliteMode === "nasa-gibs"}
                 >
-                  NASA · Landsat / MODIS / VIIRS / ECOSTRESS
+                  <span className="satellite-mode-title">NASA</span>
+                  <span className="satellite-mode-caption">Landsat · MODIS · VIIRS · ECOSTRESS</span>
                 </button>
               </div>
 
@@ -1627,7 +1615,7 @@ export default function SatelliteView({
                         const active = layer === option.id;
                         return (
                           <button key={option.id} type="button" onClick={() => { setLayer(option.id); setImageryUrl(null);
-      setImageryBounds(null); setImageryError(null); }} aria-pressed={active} title={option.note} className="rounded-xl border p-3 text-left transition" style={{ borderColor: active ? "rgba(74,222,128,0.6)" : "rgba(255,255,255,0.1)", background: active ? "rgba(74,222,128,0.1)" : "rgba(0,0,0,0.18)" }}>
+      setImageryBounds(null); setImageryError(null); }} aria-pressed={active} title={option.note} className="satellite-layer-option" data-selected={active}>
                             <span className="block text-xs font-bold text-white">{option.label}</span>
                             <span className="mt-1 block text-[10px] leading-relaxed text-white/45">{option.description}</span>
                           </button>
@@ -1645,7 +1633,7 @@ export default function SatelliteView({
         const active = sentinel1Layer === option.id;
         return (
           <button key={option.id} type="button" onClick={() => { setSentinel1Layer(option.id); setImageryUrl(null);
-      setImageryBounds(null); setImageryError(null); }} aria-pressed={active} title={option.note} className="rounded-xl border p-3 text-left transition" style={{ borderColor: active ? "rgba(74,222,128,0.6)" : "rgba(255,255,255,0.1)", background: active ? "rgba(74,222,128,0.1)" : "rgba(0,0,0,0.18)" }}>
+      setImageryBounds(null); setImageryError(null); }} aria-pressed={active} title={option.note} className="satellite-layer-option" data-selected={active}>
             <span className="block text-xs font-bold text-white">{option.label}</span>
             <span className="mt-1 block text-[10px] leading-relaxed text-white/45">{option.description}</span>
           </button>
@@ -1661,7 +1649,7 @@ export default function SatelliteView({
         const active = nasaOpenLayer === option.id;
         return (
           <button key={option.id} type="button" onClick={() => { setNasaOpenLayer(option.id); setImageryUrl(null);
-      setImageryBounds(null); setImageryError(null); }} aria-pressed={active} title={option.note} className="rounded-xl border p-3 text-left transition" style={{ borderColor: active ? "rgba(74,222,128,0.6)" : "rgba(255,255,255,0.1)", background: active ? "rgba(74,222,128,0.1)" : "rgba(0,0,0,0.18)" }}>
+      setImageryBounds(null); setImageryError(null); }} aria-pressed={active} title={option.note} className="satellite-layer-option" data-selected={active}>
             <span className="block text-xs font-bold text-white">{option.label}</span>
             <span className="mt-1 block text-[10px] leading-relaxed text-white/45">{option.description}</span>
           </button>
