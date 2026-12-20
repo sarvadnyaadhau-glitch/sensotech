@@ -444,6 +444,14 @@ function AuthenticatedApp() {
         },
       },
     });
+    if (typeof updates.marketLocation === "string") {
+      try {
+        // Market Prices location is the app's active farm location, not a separate market-only default.
+        window.localStorage.setItem(WEATHER_LOCATION_STORAGE_KEY, updates.marketLocation.trim());
+      } catch {
+        // The saved farmer profile remains the fallback when local storage is unavailable.
+      }
+    }
     setProfile((current) => ({ ...current, ...updates }));
   };
 
@@ -577,7 +585,7 @@ function AuthenticatedApp() {
         currentFarmName={currentFarmName}
         farmId={activeFarm || defaultFarmId}
         allowLegacyMauliFeed={isAdmin}
-        farmerLocation={profile.marketLocation || getSavedWeatherLocation() || profile.address}
+        farmerLocation={getSavedWeatherLocation() || AKOLA_WEATHER_LOCATION}
         farmerCrop={profile.crop ?? ""}
         onFarmerContextChange={updateFarmerContext}
         onBack={() => setStep("home")}
