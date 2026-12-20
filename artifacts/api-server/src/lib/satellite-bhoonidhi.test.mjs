@@ -10,7 +10,7 @@ import {
 
 test("registers NISAR and Resourcesat open-data collections", () => {
   assert.equal(BHOONIDHI_COLLECTIONS.length, 8);
-  assert.equal(new Set(BHOONIDHI_COLLECTIONS.map((item) => item.collection)).size, 7);
+  assert.equal(new Set(BHOONIDHI_COLLECTIONS.map((item) => item.collection)).size, 8);
   assert.equal(isBhoonidhiCollectionId("nisar-gslc"), true);
   assert.equal(isBhoonidhiCollectionId("resourcesat-liss4"), true);
   assert.equal(isBhoonidhiCollectionId("nisar-rslc"), true);
