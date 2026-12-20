@@ -1415,7 +1415,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
           <AppSidebar currentFarmName={currentFarmName} onNavigate={onMenuNavigate} />
           <button
             onClick={onBack}
-            className="w-9 h-9 rounded-full flex items-center justify-center"
+            className="sens-adaptive-touch-target w-9 h-9 rounded-full flex items-center justify-center"
             style={{
               background: "rgba(74,222,128,0.1)",
               border: "1px solid rgba(74,222,128,0.28)",
@@ -1476,7 +1476,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
           {phase === "idle" && lastAIText && (
             <button
               onClick={handleReplay}
-              className="w-9 h-9 rounded-full flex items-center justify-center transition-all"
+              className="sens-adaptive-touch-target w-9 h-9 rounded-full flex items-center justify-center transition-all"
               style={{
                 background: "rgba(96,165,250,0.1)",
                 border: "1px solid rgba(96,165,250,0.28)",
@@ -1493,7 +1493,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
                 stopSpeech();
                 setPhase("idle");
               }}
-              className="w-9 h-9 rounded-full flex items-center justify-center transition-all"
+              className="sens-adaptive-touch-target w-9 h-9 rounded-full flex items-center justify-center transition-all"
               style={{
                 background: "rgba(96,165,250,0.15)",
                 border: "1px solid rgba(96,165,250,0.5)",
@@ -1512,7 +1512,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
                 setLastAIText("");
                 setCropFlow("idle");
               }}
-              className="w-9 h-9 rounded-full flex items-center justify-center"
+              className="sens-adaptive-touch-target w-9 h-9 rounded-full flex items-center justify-center"
               style={{
                 background: "rgba(255,255,255,0.05)",
                 border: "1px solid rgba(255,255,255,0.09)",
@@ -1528,7 +1528,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
         <div className="relative flex-shrink-0 mx-4 mt-2">
           <button
             onClick={() => setShowLangDropdown((s) => !s)}
-            className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium transition-all"
+            className="sens-adaptive-touch-target flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium transition-all"
             style={{
               background: "rgba(74,222,128,0.08)",
               border: "1px solid rgba(74,222,128,0.2)",
@@ -2222,7 +2222,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
             <button
               onClick={startListening}
               disabled={phase === "processing" || isSending}
-              className="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0"
+              className="sens-adaptive-touch-target w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0"
               style={{
                 background: "rgba(74,222,128,0.1)",
                 border: "1px solid rgba(74,222,128,0.28)",
@@ -2251,7 +2251,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
             <button
               onClick={handleTextSend}
               disabled={!textInput.trim() || isbusy}
-              className="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 transition-all duration-200"
+              className="sens-adaptive-touch-target w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 transition-all duration-200"
               style={{
                 background:
                   textInput.trim() && !isbusy
@@ -2288,7 +2288,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
                 setLastAIText(msg);
                 speakText(msg);
               }}
-              className="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 transition-all duration-300 hover:scale-105 active:scale-95"
+              className="sens-adaptive-touch-target w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 transition-all duration-300 hover:scale-105 active:scale-95"
               style={{
                 background: "linear-gradient(135deg, rgba(21,128,61,0.28), rgba(74,222,128,0.16))",
                 border: "1px solid rgba(74,222,128,0.42)",
