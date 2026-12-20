@@ -888,7 +888,13 @@ export default function CameraAI({ farmId, farmName, lang, onBack }: CameraAIPro
                 <div key={photo.id} className="group relative aspect-square overflow-hidden rounded-2xl border border-white/10 bg-black/30">
                   <img src={photo.previewUrl} alt={"Selected crop photo " + (index + 1)} className="h-full w-full object-cover" />
                   <span className="absolute bottom-2 left-2 rounded-full bg-black/60 px-2 py-1 text-[10px] text-white">{index + 1}</span>
-                  <button onClick={() => removePhoto(photo.id)} className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-black/65 text-white hover:bg-red-500/90" aria-label={copy.remove}>
+                  <button
+                    type="button"
+                    onClick={() => removePhoto(photo.id)}
+                    className="sens-destructive-icon absolute right-2 top-2 h-8 w-8"
+                    aria-label={copy.remove}
+                    title={copy.remove}
+                  >
                     <X size={16} />
                   </button>
                 </div>
