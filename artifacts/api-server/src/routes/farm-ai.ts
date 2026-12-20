@@ -353,7 +353,7 @@ async function getWeatherContext(location: string): Promise<{ summary: string; a
     };
   } catch {
     return {
-      summary: "Open-Meteo forecast unavailable right now. Do not make a weather-based irrigation claim.",
+      summary: "Weather providers are unavailable right now. Do not make a weather-based irrigation claim.",
       available: false,
     };
   }
@@ -494,7 +494,7 @@ async function createActionPlan(context: ReturnType<typeof buildFarmContext>, la
     "Watering card: use recent device moisture only as an uncalibrated indicator; ask the farmer to check soil at root depth. Do not give a fixed schedule, time, minutes, litres, or pump command.",
     "Never claim an NPK deficiency from raw device numbers. Do not calculate or prescribe fertilizer/chemical/pesticide doses, concentrations, litres per plant, irrigation duration, or pump schedules from uncalibrated data.",
     "If the farmer asks for fertilizer amount, explain that a lab soil test, crop, area, crop stage and locally approved recommendation are required before an exact dose.",
-    "Use the Open-Meteo forecast only as a planning clue. A forecast is not proof that rain will fall on the farm.",
+    "Use the available weather-provider forecast only as a planning clue. A forecast is not proof that rain will fall on the farm.",
     "Open-Meteo shallow-soil moisture and soil temperature are gridded model estimates, not measurements from this field or confirmed root-zone moisture. Never override a fresh SENSOTECH sensor reading with them.",
     "ET0 is FAO reference evapotranspiration, not actual crop evapotranspiration or a direct irrigation prescription. Do not convert it into irrigation litres or runtime without crop coefficient, crop stage, area, irrigation efficiency and field validation.",
     "Satellite information is an earlier AI interpretation for the selected farm. It is not a current image or confirmed diagnosis. Mention the observation date. Never infer plant-level pests, diseases, NPK, or root-zone moisture from it.",

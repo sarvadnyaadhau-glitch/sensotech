@@ -185,3 +185,116 @@ test("uses the public Open-Meteo endpoint in production when no commercial key i
   assert.equal(urls[0].hostname, "api.open-meteo.com");
   assert.equal(result.current.windDirectionDeg, 225);
 });
+
+
+test("falls back to MET Norway when Open-Meteo daily quota is exhausted and caches the fallback", async (t) => {
+  delete process.env.OPEN_METEO_API_KEY;
+  const urls = [];
+  let openMeteoCalls = 0;
+  let metNorwayCalls = 0;
+  const now = Date.now();
+  const start = Math.floor(now / 3_600_000) * 3_600_000;
+  const timeseries = Array.from({ length: 72 }, (_, index) => ({
+    time: new Date(start + index * 3_600_000).toISOString(),
+    data: {
+      instant: {
+        details: {
+          air_temperature: 20 + (index % 10),
+          apparent_air_temperature: 19 + (index % 10),
+          relative_humidity: 55,
+          wind_speed: 2.5,
+          wind_from_direction: 240,
+          wind_speed_of_gust: 4,
+          cloud_area_fraction: 30,
+          air_pressure_at_sea_level: 1010,
+        },
+      },
+      next_1_hours: {
+        summary: { symbol_code: "lightrain" },
+        details: {
+          precipitation_amount: 0.2,
+          probability_of_precipitation: 60,
+          ultraviolet_index_clear_sky_max: 3,
+        },
+      },
+    },
+  }));
+
+  globalThis.fetch = async (input, init) => {
+    const url = new URL(String(input));
+    urls.push({ url, init });
+    if (url.hostname === "api.open-meteo.com") {
+      openMeteoCalls += 1;
+      return {
+        ok: false,
+        status: 429,
+        text: async () => JSON.stringify({
+          error: true,
+          reason: "Daily API request limit exceeded. Please try again tomorrow.",
+        }),
+      };
+    }
+    if (url.hostname === "api.met.no") {
+      metNorwayCalls += 1;
+      return {
+        ok: true,
+        status: 200,
+        headers: {
+          get: (name) => {
+            if (name.toLowerCase() === "expires") {
+              return new Date(Date.now() + 4 * 60 * 60 * 1000).toUTCString();
+            }
+            if (name.toLowerCase() === "last-modified") {
+              return new Date().toUTCString();
+            }
+            return null;
+          },
+        },
+        json: async () => ({
+          properties: {
+            meta: { updated_at: new Date().toISOString() },
+            timeseries,
+          },
+        }),
+      };
+    }
+    throw new Error("Unexpected weather host: " + url.hostname);
+  };
+
+  t.after(() => {
+    globalThis.fetch = originalFetch;
+    if (originalApiKey === undefined) delete process.env.OPEN_METEO_API_KEY;
+    else process.env.OPEN_METEO_API_KEY = originalApiKey;
+  });
+
+  const result = await fetchOpenMeteoForecast(
+    22.1357,
+    77.2468,
+    5,
+    "Test field, Maharashtra",
+    "Asia/Kolkata",
+  );
+
+  assert.equal(openMeteoCalls, 1);
+  assert.equal(metNorwayCalls, 1);
+  assert.equal(result.provider, "MET Norway");
+  assert.equal(result.current.temperatureC, 20);
+  assert.equal(result.current.windSpeedKmh, 9);
+  assert.equal(result.soilEstimate.moisture0to1cm, null);
+  assert.equal(result.daily[0].et0Mm, null);
+  assert.ok(Date.parse(result.cacheExpiresAt) >= now + 3 * 60 * 60 * 1000);
+  assert.equal(urls[1].url.searchParams.get("lat"), "22.1357");
+  assert.equal(urls[1].url.searchParams.get("lon"), "77.2468");
+  assert.match(urls[1].init.headers["User-Agent"], /SENSOTECH/);
+
+  const cached = await fetchOpenMeteoForecast(
+    22.1357,
+    77.2468,
+    5,
+    "Test field, Maharashtra",
+    "Asia/Kolkata",
+  );
+  assert.equal(cached.provider, "MET Norway");
+  assert.equal(openMeteoCalls, 1);
+  assert.equal(metNorwayCalls, 1);
+});

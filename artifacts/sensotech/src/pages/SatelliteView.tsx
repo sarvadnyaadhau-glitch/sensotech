@@ -1931,6 +1931,10 @@ export default function SatelliteView({
 
             {farmWeather && (
               <>
+                <p className="mt-2 text-[10px] leading-relaxed text-white/45">
+                  {farmWeather.provider} forecast · {farmWeather.isStale ? "saved data; live refresh unavailable" : "retrieved " + new Date(farmWeather.fetchedAt).toLocaleString("en-IN")}.
+                  {farmWeather.provider === "MET Norway" ? <> Data licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer" className="underline">CC BY 4.0</a>; ET₀ and shallow-soil model values are not supplied by this fallback source.</> : ""}
+                </p>
                 <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
                   {[
                     {
@@ -1963,24 +1967,28 @@ export default function SatelliteView({
                       detail: "Today's maximum",
                       icon: <CloudSun size={14} />,
                     },
-                    {
-                      label: "Reference ET₀",
-                      value: formatWeatherNumber(farmWeather.daily[0]?.et0Mm ?? null, " mm"),
-                      detail: "FAO reference · daily",
-                      icon: <Droplets size={14} />,
-                    },
-                    {
-                      label: "Surface soil temp",
-                      value: formatWeatherNumber(farmWeather.soilEstimate.temperature0cmC, "°C"),
-                      detail: "Model estimate · 0 cm",
-                      icon: <ThermometerSun size={14} />,
-                    },
-                    {
-                      label: "Near-surface soil moisture",
-                      value: formatWeatherNumber(farmWeather.soilEstimate.moisture0to1cm, " m³/m³"),
-                      detail: "Model estimate · 0–1 cm",
-                      icon: <Droplets size={14} />,
-                    },
+                    ...(farmWeather.provider === "Open-Meteo"
+                      ? [
+                          {
+                            label: "Reference ET₀",
+                            value: formatWeatherNumber(farmWeather.daily[0]?.et0Mm ?? null, " mm"),
+                            detail: "FAO reference · daily",
+                            icon: <Droplets size={14} />,
+                          },
+                          {
+                            label: "Surface soil temp",
+                            value: formatWeatherNumber(farmWeather.soilEstimate.temperature0cmC, "°C"),
+                            detail: "Model estimate · 0 cm",
+                            icon: <ThermometerSun size={14} />,
+                          },
+                          {
+                            label: "Near-surface soil moisture",
+                            value: formatWeatherNumber(farmWeather.soilEstimate.moisture0to1cm, " m³/m³"),
+                            detail: "Model estimate · 0–1 cm",
+                            icon: <Droplets size={14} />,
+                          },
+                        ]
+                      : []),
                   ].map((metric) => (
                     <div key={metric.label} className="rounded-xl border border-white/10 bg-black/20 px-3 py-2.5">
                       <div className="flex items-center gap-1.5 text-sky-200/60">
