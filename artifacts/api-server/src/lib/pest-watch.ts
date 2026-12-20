@@ -17,7 +17,7 @@ export function buildTenDayPestWatchReadiness(input: PestWatchReadinessInput) {
   const crop = input.crop.trim();
   const cropStage = input.cropStage.trim();
   const cropKnown = Boolean(crop) && !/^(not confirmed|unknown|not supplied|not sure)$/i.test(crop);
-  const cropStageKnown = Boolean(cropStage) && !/^(not supplied|not sure|unknown)$/i.test(cropStage);
+  const cropStageKnown = Boolean(cropStage) && !/^(not supplied|not sure|not-sure|not-specified|unknown)$/i.test(cropStage);
   const forecastDays = Math.max(0, Math.min(10, Math.floor(input.availableForecastDays)));
 
   const missingEvidence: string[] = [];
