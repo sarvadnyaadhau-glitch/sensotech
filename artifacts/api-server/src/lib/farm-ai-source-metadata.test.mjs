@@ -20,6 +20,7 @@ const base = {
   mahabeejContext: { available: false, districtOrState: null },
   hortsapContext: { available: false, crop: null, district: null, reportYear: 2025 },
   gsdaGroundwaterSource: { registered: true, ingested: false, liveTelemetryValidated: false },
+  icarBhoomiSoilReference: { registered: true, dataIngested: false, recommendationReady: false },
 };
 
 test("includes VNMKV variety references in action-plan source metadata", () => {
@@ -116,4 +117,19 @@ test("includes GSDA groundwater registry provenance without claiming data ingest
   };
   const sources = buildFarmAiActionPlanSourceMetadata({ ...base, gsdaGroundwaterSource: gsda });
   assert.deepEqual(sources.gsdaGroundwaterSource, gsda);
+});
+
+
+test("includes ICAR-NBSS&LUP BHOOMI map provenance without claiming farm-specific data", () => {
+  const bhoomi = {
+    registered: true,
+    dataIngested: false,
+    directApiVerified: false,
+    farmSpecificValuesAvailable: false,
+    recommendationReady: false,
+    fertilityLayers: [{ id: "soil-ph-2025", year: 2025 }],
+    catalogueGaps: { layerSpecificMaharashtraCoverageUnverified: true },
+  };
+  const sources = buildFarmAiActionPlanSourceMetadata({ ...base, icarBhoomiSoilReference: bhoomi });
+  assert.deepEqual(sources.icarBhoomiSoilReference, bhoomi);
 });
