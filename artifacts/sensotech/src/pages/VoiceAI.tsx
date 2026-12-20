@@ -2228,6 +2228,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
             <button
               onClick={startListening}
               disabled={phase === "processing" || isSending}
+              aria-busy={phase === "processing" || isSending}
               className="sens-adaptive-touch-target sens-icon-button w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0"
               aria-label={lang === "mr" ? "आवाजाने प्रश्न विचारा" : lang === "hi" ? "आवाज़ से सवाल पूछें" : "Start voice input"}
               title={lang === "mr" ? "आवाजाने प्रश्न विचारा" : lang === "hi" ? "आवाज़ से सवाल पूछें" : "Start voice input"}
@@ -2260,6 +2261,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
             <button
               onClick={handleTextSend}
               disabled={!textInput.trim() || isbusy}
+              aria-busy={isbusy}
               className="sens-adaptive-touch-target sens-icon-button w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 transition-all duration-200"
               aria-label={lang === "mr" ? "संदेश पाठवा" : lang === "hi" ? "संदेश भेजें" : "Send message"}
               title={lang === "mr" ? "संदेश पाठवा" : lang === "hi" ? "संदेश भेजें" : "Send message"}
