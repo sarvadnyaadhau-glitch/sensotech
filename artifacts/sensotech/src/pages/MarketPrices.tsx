@@ -515,6 +515,19 @@ export default function MarketPrices({
         .market-input::placeholder { color: #668071; }
         .market-input.pl-10 { padding-left: 40px; }
         .market-input:focus, .market-select:focus { border-color: rgba(52,211,153,.65); box-shadow: 0 0 0 3px rgba(16,185,129,.1); background: rgba(2,10,7,.68); }
+        .market-select {
+          appearance: none; padding-right: 42px; cursor: pointer; color-scheme: dark;
+          background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2386efac' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+          background-repeat: no-repeat; background-position: right 14px center; background-size: 14px 14px;
+        }
+        .market-select:hover:not(:disabled) {
+          border-color: rgba(110,231,183,.42); background-color: rgba(16,185,129,.055);
+        }
+        .market-select:focus-visible {
+          outline: none; border-color: rgba(110,231,183,.72);
+          box-shadow: 0 0 0 3px rgba(16,185,129,.13), 0 8px 24px rgba(16,185,129,.06);
+        }
+        .market-select:disabled { opacity: .55; cursor: not-allowed; }
         .market-select option { background: #102017; color: #e8f7ed; }
         .market-stat {
           min-width: 0; position: relative; isolation: isolate; overflow: hidden; border-radius: 18px; padding: 18px;
