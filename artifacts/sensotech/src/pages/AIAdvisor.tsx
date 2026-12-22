@@ -391,11 +391,13 @@ type TenDayPestWatchResponse = {
     savedSatelliteContextAvailable: boolean;
     farmerScoutingNotesProvided: boolean;
   };
+  researchCandidates?: Array<{ id: string; title: string; sourceUrl: string; status: string; reportedLeadTime: string; note: string }>;
   forecast: {
     provider: string | null;
     fetchedAt: string | null;
     requestedDays: number;
     availableDays: number;
+    missingDates?: string[];
     days: Array<{
       date: string;
       temperatureMaxC: number | null;
@@ -1478,6 +1480,7 @@ export default function AIAdvisor({
                       ))}
                     </div>
                     <p className="mt-2 text-[10px] leading-4 text-white/45">{pestWatch.forecast.notice}</p>
+                    {!!pestWatch.forecast.missingDates?.length && <p className="mt-1 text-xs text-amber-100">Missing forecast dates: {pestWatch.forecast.missingDates.join(", ")}</p>}
                   </div>
                 )}
                 {pestWatch.surveillance.records.length > 0 && (
@@ -1535,6 +1538,18 @@ export default function AIAdvisor({
                   <p className="rounded-lg border border-amber-500/20 bg-amber-950/15 p-2 text-[10px] leading-4 text-amber-100/80">
                     A usable multi-layer satellite comparison was unavailable for this run. The watch uses weather and surveillance only; it does not claim image-based hotspot detection.
                   </p>
+                )}
+                {!!pestWatch.researchCandidates?.length && (
+                  <details className="rounded-xl border border-white/10 p-3 text-xs text-white/70">
+                    <summary className="cursor-pointer font-semibold">{lang === "mr" ? "संशोधन मॉडेल (अंदाज नाही)" : lang === "hi" ? "शोध मॉडल (पूर्वानुमान नहीं)" : "Research models — not your farm forecast"}</summary>
+                    {pestWatch.researchCandidates.map((model) => (
+                      <div key={model.id} className="mt-3 border-t border-white/10 pt-2">
+                        <a href={model.sourceUrl} target="_blank" rel="noreferrer" className="font-semibold text-emerald-200 underline">{model.title}</a>
+                        <p className="mt-1">{model.reportedLeadTime}</p>
+                        <p className="mt-1 text-white/50">{model.note}</p>
+                      </div>
+                    ))}
+                  </details>
                 )}
                 <p className="text-[10px] leading-4 text-white/50">{pestWatch.satellite.use} {pestWatch.scouting.note}</p>
               </div>

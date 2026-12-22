@@ -12,7 +12,7 @@ import { buildIpmContext } from "../lib/agronomy/icar-nriipm-ipm";
 import { buildDbskkvAgronomy2023Context } from "../lib/agronomy/dbskkv-agronomy-2023";
 import { buildCameraScanContext } from "../lib/camera-ai-context";
 import { buildFarmAiActionPlanSourceMetadata } from "../lib/farm-ai-source-metadata";
-import { fetchImdGkmsBulletin, type ImdGkmsSource } from "../lib/agronomy/imd-gkms-bulletins";
+import { fetchImdGkmsBulletin, matchMaharashtraDistrict, type ImdGkmsSource } from "../lib/agronomy/imd-gkms-bulletins";
 import { buildAkolaDsa2025_26Context } from "../lib/agronomy/maharashtra-dsa-akola-2025-26";
 import { buildMahabeejContext } from "../lib/agronomy/mahabeej-seed-portfolio";
 import { buildHortsapHistoricalContext } from "../lib/agronomy/hortsap-historical-2025";
@@ -22,7 +22,7 @@ import { buildMahavedhWeatherSourceReference } from "../lib/agronomy/mahavedh-we
 import { buildMaharashtraMarketPriceSourceReference } from "../lib/agronomy/msamb-agmarknet-market-reference";
 import { fetchMsambDailyMarketPriceSnapshot } from "../lib/agronomy/msamb-market-prices";
 import { buildFarmRecommendationEvidenceContext } from "../lib/agronomy/farm-recommendation-evidence";
-import { buildTenDayPestWatchReadiness } from "../lib/pest-watch";
+import { buildTenDayPestWatchReadiness, selectFuturePestWatchDays, buildPestForecastResearchCandidates } from "../lib/pest-watch";
 
 const router = Router();
 const gsdaGroundwaterSource = buildGsdaGroundwaterReference();
@@ -739,7 +739,7 @@ router.post("/pest-watch/10-day", async (req, res) => {
   const satelliteImageFrom = cleanText(input.satelliteImageFrom, 20);
   const satelliteImageTo = cleanText(input.satelliteImageTo, 20);
   const [weatherResult, cropsapResult, satelliteResult] = await Promise.allSettled([
-    fetchOpenMeteoForecastForLocation(context.location, 10),
+    fetchOpenMeteoForecastForLocation(context.location, 11),
     buildCropsapContext({
       farmLocation: context.location,
       crop: context.crop,
@@ -752,7 +752,8 @@ router.post("/pest-watch/10-day", async (req, res) => {
   const weather = weatherResult.status === "fulfilled" ? weatherResult.value : null;
   const cropsap = cropsapResult.status === "fulfilled" ? cropsapResult.value : null;
   const satelliteText = satelliteResult.status === "fulfilled" ? satelliteResult.value : "";
-  const weatherDays = (weather?.daily ?? []).slice(0, 10).map((day) => ({
+  const futureWindow = selectFuturePestWatchDays(weather?.daily ?? []);
+  const weatherDays = futureWindow.days.map((day) => ({
     date: day.date,
     weatherCode: day.weatherCode,
     temperatureMaxC: day.temperatureMaxC,
@@ -808,12 +809,14 @@ router.post("/pest-watch/10-day", async (req, res) => {
     cropStage: context.cropStage,
     summary,
     assessment,
+    researchCandidates: buildPestForecastResearchCandidates({ crop: context.crop, district: matchMaharashtraDistrict(context.location), futureDays: weatherDays }),
     forecast: {
       provider: weather?.provider ?? null,
       location: weather?.location ?? null,
       fetchedAt: weather?.fetchedAt ?? null,
       requestedDays: 10,
       availableDays: weatherDays.length,
+      missingDates: futureWindow.missingDates,
       days: weatherDays,
       notice: weather
         ? "Weather is forecast/model context for the farm location, not an on-field weather station. A provider fallback may return fewer than 10 calendar days."

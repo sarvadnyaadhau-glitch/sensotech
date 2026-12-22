@@ -93,22 +93,22 @@ test("requests weather, reference ET0 and shallow soil estimates and normalizes 
 });
 
 
-test("requests and normalizes a complete ten-day forecast for pest-watch use", async (t) => {
+test("requests and normalizes a complete eleven-date forecast for pest-watch use", async (t) => {
   delete process.env.OPEN_METEO_API_KEY;
   const base = fixture();
   const daily = {
-    time: Array.from({ length: 10 }, (_, index) => "2026-12-" + String(17 + index).padStart(2, "0")),
-    weather_code: Array(10).fill(1),
-    temperature_2m_max: Array(10).fill(31),
-    temperature_2m_min: Array(10).fill(19),
-    precipitation_sum: Array(10).fill(0),
-    precipitation_probability_max: Array(10).fill(10),
-    relative_humidity_2m_max: Array(10).fill(78),
-    relative_humidity_2m_min: Array(10).fill(32),
-    wind_speed_10m_max: Array(10).fill(16),
-    sunshine_duration: Array(10).fill(32000),
-    precipitation_hours: Array(10).fill(0),
-    et0_fao_evapotranspiration: Array(10).fill(4),
+    time: Array.from({ length: 11 }, (_, index) => "2026-12-" + String(17 + index).padStart(2, "0")),
+    weather_code: Array(11).fill(1),
+    temperature_2m_max: Array(11).fill(31),
+    temperature_2m_min: Array(11).fill(19),
+    precipitation_sum: Array(11).fill(0),
+    precipitation_probability_max: Array(11).fill(10),
+    relative_humidity_2m_max: Array(11).fill(78),
+    relative_humidity_2m_min: Array(11).fill(32),
+    wind_speed_10m_max: Array(11).fill(16),
+    sunshine_duration: Array(11).fill(32000),
+    precipitation_hours: Array(11).fill(0),
+    et0_fao_evapotranspiration: Array(11).fill(4),
   };
   const urls = [];
   globalThis.fetch = async (input) => {
@@ -121,11 +121,11 @@ test("requests and normalizes a complete ten-day forecast for pest-watch use", a
     else process.env.OPEN_METEO_API_KEY = originalApiKey;
   });
 
-  const result = await fetchOpenMeteoForecast(20.701, 77.042, 10, "Akola, Maharashtra");
-  assert.equal(urls[0].searchParams.get("forecast_days"), "10");
-  assert.equal(result.daily.length, 10);
-  assert.equal(result.daily[9].relativeHumidityMaxPercent, 78);
-  assert.equal(result.daily[9].windSpeedMaxKmh, 16);
+  const result = await fetchOpenMeteoForecast(20.701, 77.042, 11, "Akola, Maharashtra");
+  assert.equal(urls[0].searchParams.get("forecast_days"), "11");
+  assert.equal(result.daily.length, 11);
+  assert.equal(result.daily[10].relativeHumidityMaxPercent, 78);
+  assert.equal(result.daily[10].windSpeedMaxKmh, 16);
 });
 
 test("records the upstream HTTP status and bounded response body for forecast failures", async (t) => {
@@ -208,7 +208,7 @@ test("rejects invalid coordinates without making a request", async (t) => {
     /OPEN_METEO_INVALID_COORDINATES/,
   );
   await assert.rejects(
-    () => fetchOpenMeteoForecast(20.7, 77.0, 11),
+    () => fetchOpenMeteoForecast(20.7, 77.0, 12),
     /OPEN_METEO_INVALID_FORECAST_DAYS/,
   );
   assert.equal(requestCount, 0);

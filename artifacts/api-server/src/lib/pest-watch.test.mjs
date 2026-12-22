@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildTenDayPestWatchReadiness } from "./pest-watch.ts";
+import { buildTenDayPestWatchReadiness, selectFuturePestWatchDays, buildPestForecastResearchCandidates } from "./pest-watch.ts";
 
 test("never emits a pest probability when no validated crop-pest model is registered", () => {
   const result = buildTenDayPestWatchReadiness({
@@ -40,4 +40,33 @@ test("marks missing crop context and incomplete weather horizon", () => {
   assert.ok(result.missingEvidence.includes("crop-stage"));
   assert.ok(result.missingEvidence.includes("complete-10-day-weather-window"));
   assert.equal(result.pestRisk, null);
+});
+
+test("counts tomorrow through day ten in India, excluding today and duplicate dates", () => {
+  const now = new Date("2026-12-22T20:00:00Z"); // Dec 23 IST
+  const daily = Array.from({ length: 11 }, (_, i) => ({ date: new Date(Date.UTC(2026, 11, 23 + i)).toISOString().slice(0, 10) }));
+  const full = selectFuturePestWatchDays(daily, now);
+  assert.equal(full.days.length, 10);
+  assert.equal(full.expectedDates[0], "2026-12-24");
+  assert.equal(full.expectedDates[9], "2027-01-02");
+  const gap = selectFuturePestWatchDays([...daily.slice(0, -1), daily[1]], now);
+  assert.equal(gap.days.length, 8);
+  assert.deepEqual(gap.missingDates, ["2026-12-24", "2027-01-02"]);
+});
+test("shows only research candidates matching cotton and Maharashtra district scope", () => {
+  const futureDays = Array.from({ length: 10 }, () => ({
+    temperatureMaxC: 31, temperatureMinC: 19, precipitationMm: 0,
+    relativeHumidityMaxPercent: 80, relativeHumidityMinPercent: 40,
+  }));
+  const candidates = buildPestForecastResearchCandidates({ crop: "Cotton", district: "Akola", futureDays });
+  assert.equal(candidates.length, 2);
+  assert.equal(candidates[0].status, "research-only");
+  assert.deepEqual(candidates[0].rawWeatherAvailable, ["Max_T", "Min_T", "RF"]);
+  assert.equal(candidates[0].modelInputsUnverified.length, 8);
+  assert.ok(candidates[0].modelInputsUnverified.includes("SMI"));
+  assert.ok(candidates[0].modelInputsUnverified.includes("RH"));
+  assert.equal(buildPestForecastResearchCandidates({ crop: "Soybean", district: "Akola", futureDays }).length, 0);
+  assert.equal(buildPestForecastResearchCandidates({ crop: "Cotton", district: null, futureDays }).length, 0);
+  assert.equal(buildPestForecastResearchCandidates({ crop: "Cotton", district: "Nanded", futureDays }).length, 1);
+  assert.deepEqual(buildPestForecastResearchCandidates({ crop: "Cotton", district: "Akola", futureDays: futureDays.slice(0, 9) })[0].rawWeatherAvailable, []);
 });

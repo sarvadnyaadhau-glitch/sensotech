@@ -582,7 +582,7 @@ export async function fetchOpenMeteoForecast(
   locationTimezone = "Asia/Kolkata",
 ): Promise<OpenMeteoForecast> {
   validateCoordinates(latitude, longitude);
-  if (!Number.isInteger(forecastDays) || forecastDays < 3 || forecastDays > 10) {
+  if (!Number.isInteger(forecastDays) || forecastDays < 3 || forecastDays > 11) {
     throw new Error("OPEN_METEO_INVALID_FORECAST_DAYS");
   }
 
