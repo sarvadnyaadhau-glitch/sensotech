@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   SATELLITE_PEST_WATCH_LAYER_IDS,
   buildSatellitePestWatchWindows,
+  getCompletePestWatchPairs,
 } from "./satellite-pest-watch.ts";
 
 test("builds adjacent non-overlapping 15-day baseline and recent windows for a 30-day range", () => {
@@ -53,4 +54,14 @@ test("rejects invalid dates and reversed ranges", () => {
     () => buildSatellitePestWatchWindows("2026-12-20", "2026-12-01"),
     /SATELLITE_PEST_WATCH_INVALID_RANGE/,
   );
+});
+
+
+test("counts only matching baseline and recent layers, ignoring duplicates and unrelated IDs", () => {
+  assert.deepEqual(getCompletePestWatchPairs([
+    "baseline-ndvi", "recent-ndvi", "recent-ndvi", "baseline-ndre",
+    "recent-ndmi", "baseline-vh-backscatter", "recent-vh-backscatter", "unknown",
+  ]), ["ndvi", "vh-backscatter"]);
+  assert.deepEqual(getCompletePestWatchPairs(["baseline-ndvi", "recent-ndre"]), []);
+  assert.deepEqual(getCompletePestWatchPairs([]), []);
 });

@@ -52,3 +52,11 @@ export function buildSatellitePestWatchWindows(
     { id: "recent", label: "Recent composite", from: recentStart, to },
   ];
 }
+
+/** Counts only same-layer baseline/recent pairs, never unmatched images or duplicates. */
+export function getCompletePestWatchPairs(imageIds: readonly string[]) {
+  const ids = new Set(imageIds);
+  return SATELLITE_PEST_WATCH_LAYER_IDS.filter(
+    (layer) => ids.has("baseline-" + layer) && ids.has("recent-" + layer),
+  );
+}

@@ -441,6 +441,7 @@ type TenDayPestWatchResponse = {
       bounds: [number, number, number, number] | null;
     }>;
     unavailableLayers?: string[];
+    completePestWatchPairs?: string[];
     use: string;
   };
   scouting: { farmerNotesProvided: boolean; note: string };
@@ -694,6 +695,7 @@ export default function AIAdvisor({
         generatedAt?: string;
         images?: TenDayPestWatchResponse["satellite"]["images"];
         unavailableLayers?: string[];
+        completePestWatchPairs?: string[];
       } | null = null;
       try {
         const satelliteResponse = await apiFetch("/api/satellite/ask", {
@@ -709,7 +711,7 @@ export default function AIAdvisor({
             from: satelliteFrom,
             to: satelliteTo,
             question: [
-              "Crop: " + (cropTypeInput.trim() || sensor.data.crop || "not confirmed"),
+              "Crop: " + (cropTypeInput.trim() || (!sensor.isDemoFallback ? sensor.data.crop : null) || "not confirmed"),
               "Growth stage: " + cropStage,
               "Farmer scouting notes: " + (scoutingNotes || "none supplied"),
               "Compare the earlier baseline and recent field image composites. Flag only possible canopy or vegetation-structure changes for early pest scouting. Do not diagnose or name a pest.",
@@ -765,8 +767,9 @@ export default function AIAdvisor({
             : null,
           images: satellitePayload?.images ?? [],
           unavailableLayers: satellitePayload?.unavailableLayers ?? [],
+          completePestWatchPairs: satellitePayload?.completePestWatchPairs ?? [],
           use: satellitePayload
-            ? "Fresh Sentinel-2 baseline/recent optical composites and Sentinel-1 VH radar were analysed together for possible vegetation anomalies. These signals guide field scouting; they do not identify a pest species. " + baseWatch.satellite.use
+            ? "Available matched baseline/recent layers were compared for possible vegetation anomalies. Missing layers are not evidence. These signals guide field scouting; they do not identify a pest species. " + baseWatch.satellite.use
             : "Fresh satellite image comparison was unavailable for this request. No image-based stress hotspot analysis was completed. " + baseWatch.satellite.use,
         },
       });
@@ -1500,7 +1503,9 @@ export default function AIAdvisor({
                       <p className="text-xs font-semibold text-emerald-100">Satellite image comparison · {pestWatch.satellite.images.length} images</p>
                       {pestWatch.satellite.imageWindow && <span className="text-[10px] text-white/50">{pestWatch.satellite.imageWindow.from} – {pestWatch.satellite.imageWindow.to}</span>}
                     </div>
-                    <p className="mt-1 text-[10px] leading-4 text-white/50">Each pair compares an earlier baseline composite with a recent composite. Colours are index visualisations, not measured pest counts.</p>
+                    <p className="mt-1 text-[10px] leading-4 text-white/50">Only matching earlier and recent layers support change comparison. Colours are index visualisations, not measured pest counts.</p>
+                    <p className="mt-1 text-xs text-white/70">Complete layer pairs: {pestWatch.satellite.completePestWatchPairs?.length ?? "—"}/5</p>
+                    {!!pestWatch.satellite.unavailableLayers?.length && <p role="status" className="mt-2 text-xs text-amber-100">Missing images (not analysed): {pestWatch.satellite.unavailableLayers.join(", ")}</p>}
                     <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
                       {pestWatch.satellite.images.map((image) => (
                         <figure key={image.id} className="overflow-hidden rounded-lg border border-white/10 bg-black/25">
@@ -1528,7 +1533,7 @@ export default function AIAdvisor({
                 )}
                 {!pestWatch.satellite.imageAnalysisAvailable && (
                   <p className="rounded-lg border border-amber-500/20 bg-amber-950/15 p-2 text-[10px] leading-4 text-amber-100/80">
-                    Fresh satellite images could not be retrieved for this run. The watch uses weather and surveillance only; it does not claim image-based hotspot detection.
+                    A usable multi-layer satellite comparison was unavailable for this run. The watch uses weather and surveillance only; it does not claim image-based hotspot detection.
                   </p>
                 )}
                 <p className="text-[10px] leading-4 text-white/50">{pestWatch.satellite.use} {pestWatch.scouting.note}</p>

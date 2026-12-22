@@ -5,7 +5,7 @@ import { getSatelliteEvalscript, isSatelliteLayer, type SatelliteLayer } from ".
 import { getSentinel1Evalscript, isSentinel1Layer, type Sentinel1Layer } from "../lib/satellite-sar";
 import { getNasaGibsBounds, getNasaGibsLayer, isNasaGibsLayer, requestNasaGibsImage, type NasaGibsLayer } from "../lib/satellite-nasa";
 import { getSatelliteReportLayerCatalog } from "../lib/satellite-report";
-import { buildSatellitePestWatchWindows, SATELLITE_PEST_WATCH_LAYER_IDS } from "../lib/satellite-pest-watch";
+import { buildSatellitePestWatchWindows, getCompletePestWatchPairs, SATELLITE_PEST_WATCH_LAYER_IDS } from "../lib/satellite-pest-watch";
 import { isEcostressLayer, requestEcostressPreview } from "../lib/satellite-ecostress";
 import { BHOONIDHI_COLLECTIONS, isBhoonidhiConfigured, requestBhoonidhiCollectionPreview } from "../lib/satellite-bhoonidhi";
 import { getNasaHlsLayer, isNasaHlsLayer, requestNasaHlsPreview } from "../lib/satellite-hls";
@@ -1277,6 +1277,18 @@ router.post("/ask", async (req, res) => {
         return;
       }
 
+      const completePestWatchPairs = pestWatchMode
+        ? getCompletePestWatchPairs(reportImages.map((image) => image.id))
+        : [];
+      if (pestWatchMode && completePestWatchPairs.length < 2) {
+        res.status(502).json({
+          error: "Not enough matching baseline/recent satellite layers for multi-signal scouting. At least two complete layer pairs are required; weather and surveillance remain available.",
+          completePestWatchPairs,
+          unavailableLayers,
+        });
+        return;
+      }
+
       const farmWeatherContext = await weatherContextPromise;
       const answerLanguage =
         language === "hi" ? "simple Hindi" : language === "mr" ? "simple Marathi" : "simple English";
@@ -1343,6 +1355,7 @@ router.post("/ask", async (req, res) => {
         layerInventory,
         ...(pestWatchMode ? [
           "This is a targeted pest-scouting time-series, not the full satellite catalogue.",
+          "Complete matched layer pairs: " + completePestWatchPairs.join(", ") + ". A returned pair is not proof of valid cloud-free field pixels or a usable signal. Do not use unmatched images as change evidence.",
           "The two image windows are explicitly labelled baseline (older) and recent. Compare like-for-like layers only and state when a pair is missing.",
           "Crop, growth stage and farmer scouting context: " + question,
           "The images are rendered preview composites. Do not infer exact index values, pixel-level pest counts or disease identity."
@@ -1381,7 +1394,7 @@ router.post("/ask", async (req, res) => {
       const generatedAt = new Date().toISOString();
       const sourceName = [...new Set(reportImages.map((image) => image.source))].join(" + ");
       const layerName = pestWatchMode
-        ? reportImages.length + " of " + reportJobs.length + " paired pest-scouting image composites"
+        ? completePestWatchPairs.length + " of " + pestLayerIds.length + " complete pest-scouting layer pairs; " + reportImages.length + " images returned"
         : reportImages.length + " of " + catalog.length + " available satellite image layers";
       const advisorContextSaved = await saveSatelliteReportContext(userId, farmId, {
         farmName,
@@ -1419,6 +1432,7 @@ router.post("/ask", async (req, res) => {
         requestedImageCount: reportJobs.length,
         availableImageCount: reportImages.length,
         unavailableLayers,
+        ...(pestWatchMode ? { completePestWatchPairs } : {}),
         images: reportImages,
         advisorContextSaved,
       });

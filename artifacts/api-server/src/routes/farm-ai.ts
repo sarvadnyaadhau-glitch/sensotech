@@ -774,7 +774,7 @@ router.post("/pest-watch/10-day", async (req, res) => {
     availableForecastDays: weatherDays.length,
     recentCropsapRecords: cropMatchedAdvisories.length,
     hasFarmerScoutingNotes: Boolean(scoutingNotes),
-    hasSavedSatelliteContext: satelliteText.startsWith("Latest saved satellite") || Boolean(satelliteImageAnalysis),
+    hasSavedSatelliteContext: satelliteText.startsWith("Latest saved satellite"),
   });
 
   const language = input.language;
@@ -833,7 +833,7 @@ router.post("/pest-watch/10-day", async (req, res) => {
       imageAnalysisAvailable: Boolean(satelliteImageAnalysis),
       imageAnalysis: satelliteImageAnalysis || null,
       imageWindow: satelliteImageAnalysis ? { from: satelliteImageFrom, to: satelliteImageTo } : null,
-      use: "Fresh Sentinel-2 baseline-vs-recent composites and Sentinel-1 radar are used only to flag possible canopy/structure anomalies for field scouting. They cannot identify a pest species or prove a future outbreak. NISAR L4 is a provisional 100 m surface-moisture context layer, not a pest predictor.",
+      use: "Available matched Sentinel-2 baseline-vs-recent composites and Sentinel-1 radar, if returned, are used only to flag possible canopy/structure anomalies for field scouting. They cannot identify a pest species or prove a future outbreak. NISAR L4 is a provisional 100 m surface-moisture context layer, not a pest predictor.",
     },
     scouting: {
       farmerNotesProvided: Boolean(scoutingNotes),
