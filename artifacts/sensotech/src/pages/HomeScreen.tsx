@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { ArrowLeft, Bot, Camera, ExternalLink, Leaf, RefreshCw, Send, Sparkles } from "lucide-react";
+import { ArrowLeft, Bot, Camera, ExternalLink, Home as HomeIcon, Leaf, MessageCircle, Newspaper, RefreshCw, Send, Sparkles } from "lucide-react";
 import { t, type Language } from "@/lib/translations";
 import { apiFetch } from "@/lib/api-url";
 import AppSidebar, { type SidebarDestination } from "@/components/AppSidebar";
@@ -120,14 +120,14 @@ export default function HomeScreen({ profile, onFarmClick, onNav, activeNav, lan
                 onClick={onOpenCamera}
                 aria-label="Open SENSOTECH Camera AI"
                 title="Camera AI"
-                className="relative flex h-10 w-10 items-center justify-center rounded-full border border-emerald-300/50 bg-emerald-400/15 text-emerald-200 shadow-[0_0_18px_rgba(52,211,153,0.16)] transition hover:bg-emerald-400/25 active:scale-95"
+                className="sens-adaptive-touch-target sens-icon-button relative flex h-10 w-10 items-center justify-center rounded-full border border-emerald-300/50 bg-emerald-400/15 text-emerald-200 shadow-[0_0_18px_rgba(52,211,153,0.16)] transition hover:bg-emerald-400/25 active:scale-95"
               >
                 <Camera size={20} />
                 <span className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-lime-300 ring-2 ring-[#061a0b]" />
               </button>
               <button
                 onClick={() => setShowProfile(true)}
-                className="w-11 h-11 rounded-full flex items-center justify-center font-bold text-lg relative"
+                className="sens-adaptive-touch-target w-11 h-11 rounded-full flex items-center justify-center font-bold text-lg relative"
                 style={{
                   background: "linear-gradient(135deg, #16a34a, #4ade80)",
                   boxShadow: "0 0 0 2px rgba(74, 222, 128, 0.4)",
@@ -210,28 +210,38 @@ export default function HomeScreen({ profile, onFarmClick, onNav, activeNav, lan
         </div>
 
         {/* Bottom Navigation */}
-        <div
-          className="sens-app-bottom-nav bottom-nav fixed bottom-0 left-0 right-0 flex items-center justify-around px-6 py-3"
-          style={{ background: "rgba(0, 10, 0, 0.88)", border: "1px solid rgba(74, 222, 128, 0.15)", borderBottom: "none" }}
+        <nav
+          aria-label="Home sections"
+          className="sens-app-bottom-nav sens-home-bottom-nav fixed bottom-0 left-0 right-0"
         >
-          <button onClick={() => onNav("chat")} className="flex flex-col items-center gap-1 py-2 px-4">
-            <span className="text-2xl" style={{ opacity: activeNav === "chat" ? 1 : 0.4, transform: activeNav === "chat" ? "scale(1.15)" : "scale(1)", transition: "all 0.2s" }}>💬</span>
-            <span className="text-xs font-medium" style={{ color: activeNav === "chat" ? "#4ade80" : "rgba(255,255,255,0.4)" }}>{t(lang, "community")}</span>
+          <button
+            type="button"
+            onClick={() => onNav("chat")}
+            aria-pressed={activeNav === "chat"}
+            className={"sens-adaptive-nav-item sens-bottom-nav-item" + (activeNav === "chat" ? " is-active" : "")}
+          >
+            <span className="sens-bottom-nav-icon"><MessageCircle size={19} strokeWidth={1.9} aria-hidden="true" /></span>
+            <span className="sens-bottom-nav-label">{t(lang, "community")}</span>
           </button>
-          <button onClick={() => onNav("home")} className="flex flex-col items-center gap-1 py-2 px-4">
-            <div
-              className="w-12 h-12 rounded-full flex items-center justify-center"
-              style={{ background: activeNav === "home" ? "linear-gradient(135deg, #16a34a, #4ade80)" : "rgba(74, 222, 128, 0.1)", border: "2px solid rgba(74, 222, 128, 0.4)", transition: "all 0.2s" }}
-            >
-              <span className="text-xl">🏠</span>
-            </div>
-            <span className="text-xs font-medium" style={{ color: activeNav === "home" ? "#4ade80" : "rgba(255,255,255,0.4)" }}>{t(lang, "home")}</span>
+          <button
+            type="button"
+            onClick={() => onNav("home")}
+            aria-pressed={activeNav === "home"}
+            className={"sens-adaptive-nav-item sens-bottom-nav-item" + (activeNav === "home" ? " is-active" : "")}
+          >
+            <span className="sens-bottom-nav-icon"><HomeIcon size={19} strokeWidth={1.9} aria-hidden="true" /></span>
+            <span className="sens-bottom-nav-label">{t(lang, "home")}</span>
           </button>
-          <button onClick={() => onNav("news")} className="flex flex-col items-center gap-1 py-2 px-4">
-            <span className="text-2xl" style={{ opacity: activeNav === "news" ? 1 : 0.4, transform: activeNav === "news" ? "scale(1.15)" : "scale(1)", transition: "all 0.2s" }}>📰</span>
-            <span className="text-xs font-medium" style={{ color: activeNav === "news" ? "#4ade80" : "rgba(255,255,255,0.4)" }}>{t(lang, "news")}</span>
+          <button
+            type="button"
+            onClick={() => onNav("news")}
+            aria-pressed={activeNav === "news"}
+            className={"sens-adaptive-nav-item sens-bottom-nav-item" + (activeNav === "news" ? " is-active" : "")}
+          >
+            <span className="sens-bottom-nav-icon"><Newspaper size={19} strokeWidth={1.9} aria-hidden="true" /></span>
+            <span className="sens-bottom-nav-label">{t(lang, "news")}</span>
           </button>
-        </div>
+        </nav>
       </div>
 
       {/* Profile Popup */}
@@ -239,7 +249,7 @@ export default function HomeScreen({ profile, onFarmClick, onNav, activeNav, lan
         <div className="fixed inset-0 z-50 flex items-center justify-center px-4">
           <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setShowProfile(false)} />
           <div className="relative w-full max-w-sm rounded-2xl p-6" style={{ background: "rgba(5, 20, 5, 0.95)", border: "1px solid rgba(74, 222, 128, 0.3)" }}>
-            <button onClick={() => setShowProfile(false)} className="absolute top-4 right-4 w-8 h-8 rounded-full flex items-center justify-center text-white/60 hover:text-white" style={{ background: "rgba(255,255,255,0.05)" }}>✕</button>
+            <button onClick={() => setShowProfile(false)} className="sens-adaptive-touch-target sens-icon-button absolute top-4 right-4 w-8 h-8 rounded-full flex items-center justify-center text-white/60 hover:text-white" style={{ background: "rgba(255,255,255,0.05)" }}>✕</button>
             <div className="flex flex-col items-center mb-6">
               <div className="w-20 h-20 rounded-full flex items-center justify-center text-3xl font-black text-white mb-3" style={{ background: "linear-gradient(135deg, #16a34a, #4ade80)" }}>
                 {profile.name.charAt(0).toUpperCase()}
@@ -260,7 +270,7 @@ export default function HomeScreen({ profile, onFarmClick, onNav, activeNav, lan
                 </div>
               ))}
             </div>
-            <button className="w-full py-3 rounded-xl font-bold text-white/70 text-sm transition-all hover:text-white" style={{ background: "rgba(74, 222, 128, 0.08)", border: "1px solid rgba(74, 222, 128, 0.2)" }}>
+            <button className="sens-secondary-button w-full py-3 rounded-xl font-bold text-sm transition-all" style={{ background: "rgba(74, 222, 128, 0.08)", border: "1px solid rgba(74, 222, 128, 0.2)" }}>
               {t(lang, "editProfile")}
             </button>
             <button
@@ -434,7 +444,7 @@ function FarmingNews({ lang }: { lang: Language }) {
       <button
         type="button"
         onClick={() => setShowBriefing(true)}
-        className="w-full rounded-2xl p-4 mb-4 text-left transition-all hover:border-green-300/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-green-300"
+        className="sens-primary-button w-full rounded-2xl p-4 mb-4 text-left transition-all hover:border-green-300/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-green-300"
         style={{
           background: "linear-gradient(135deg, rgba(12, 74, 35, 0.88), rgba(3, 35, 18, 0.9))",
           border: "1px solid rgba(74, 222, 128, 0.38)",
@@ -471,7 +481,8 @@ function FarmingNews({ lang }: { lang: Language }) {
           type="button"
           onClick={() => void loadNews(true)}
           disabled={loading}
-          className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-green-200 disabled:opacity-50"
+          aria-busy={loading}
+          className="sens-secondary-button sens-secondary-button--compact flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold disabled:opacity-50"
           style={{
             background: "rgba(74, 222, 128, 0.1)",
             border: "1px solid rgba(74, 222, 128, 0.25)",
@@ -512,7 +523,7 @@ function FarmingNews({ lang }: { lang: Language }) {
           <button
             type="button"
             onClick={() => void loadNews(true)}
-            className="mt-2 font-bold text-red-200 underline underline-offset-2"
+            className="sens-secondary-button sens-secondary-button--text mt-2 font-bold underline underline-offset-2"
           >
             {copy.retry}
           </button>
@@ -828,7 +839,8 @@ function TodayNewsBriefing({ lang, onBack }: { lang: Language; onBack: () => voi
           type="button"
           onClick={() => void loadBriefing(true)}
           disabled={loading}
-          className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-green-200 disabled:opacity-50"
+          aria-busy={loading}
+          className="sens-secondary-button sens-secondary-button--compact inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold disabled:opacity-50"
           style={{ background: "rgba(74, 222, 128, 0.1)", border: "1px solid rgba(74, 222, 128, 0.25)" }}
         >
           <RefreshCw size={13} className={loading ? "animate-spin" : ""} /> {copy.refresh}
@@ -862,7 +874,7 @@ function TodayNewsBriefing({ lang, onBack }: { lang: Language; onBack: () => voi
         ) : error && !briefing ? (
           <div className="rounded-xl p-4 text-sm text-red-100" style={{ background: "rgba(127, 29, 29, 0.18)", border: "1px solid rgba(248, 113, 113, 0.24)" }}>
             {error}
-            <button type="button" onClick={() => void loadBriefing(true)} className="block mt-2 font-bold underline underline-offset-2">{copy.refresh}</button>
+            <button type="button" onClick={() => void loadBriefing(true)} className="sens-secondary-button sens-secondary-button--text block mt-2 font-bold underline underline-offset-2">{copy.refresh}</button>
           </div>
         ) : briefing ? (
           <>
@@ -920,7 +932,7 @@ function TodayNewsBriefing({ lang, onBack }: { lang: Language; onBack: () => voi
             className="flex-1 resize-none rounded-xl px-3 py-3 text-sm text-white placeholder:text-white/35 outline-none focus:ring-2 focus:ring-green-500/60"
             style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(74, 222, 128, 0.18)" }}
           />
-          <button type="submit" disabled={asking || !question.trim()} aria-label={copy.send} className="w-11 h-11 rounded-xl flex items-center justify-center text-black disabled:opacity-40" style={{ background: "linear-gradient(135deg, #4ade80, #86efac)" }}>
+          <button type="submit" disabled={asking || !question.trim()} aria-label={copy.send} className="sens-icon-button w-11 h-11 rounded-xl flex items-center justify-center text-black disabled:opacity-40" style={{ background: "linear-gradient(135deg, #4ade80, #86efac)" }}>
             <Send size={17} />
           </button>
         </form>

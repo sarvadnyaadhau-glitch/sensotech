@@ -14,6 +14,9 @@ import { apiFetch } from "@/lib/api-url";
 import { type Language } from "@/lib/translations";
 import { useSensorData } from "@/lib/useSensorData";
 
+// One optimized Unsplash commodity photo is reused across the page and metric cards.
+const MARKET_COMMODITY_IMAGE = "https://images.unsplash.com/photo-1709236550338-e2bcc3beee70?auto=format&fit=crop&w=1600&q=58";
+
 type MarketPriceRecord = {
   reportDate: string;
   commodity: string;
@@ -444,15 +447,18 @@ export default function MarketPrices({
     : "—";
 
   return (
-    <main className="market-prices-page min-h-screen pb-16">
+    <>
+      <link rel="preload" as="image" href={MARKET_COMMODITY_IMAGE} />
+      <main className="market-prices-page min-h-screen pb-16">
       <style>{`
         .market-prices-page {
           position: relative; isolation: isolate; min-height: 100dvh; overflow: hidden;
           color: var(--text-1, #effcf3);
           background:
-            radial-gradient(900px 520px at 82% -8%, rgba(16,185,129,.17), transparent 62%),
+            linear-gradient(180deg, rgba(4,13,9,.40) 0%, rgba(4,13,9,.66) 24%, rgba(5,14,9,.91) 55%, #07100d 100%),
+            radial-gradient(900px 520px at 82% -8%, rgba(16,185,129,.18), transparent 62%),
             radial-gradient(680px 420px at -10% 30%, rgba(34,197,94,.09), transparent 62%),
-            linear-gradient(160deg, #07110d 0%, #091710 48%, #07100d 100%);
+            url("${MARKET_COMMODITY_IMAGE}") center top / cover no-repeat fixed;
         }
         .market-prices-page::before {
           content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: .2;
@@ -509,12 +515,40 @@ export default function MarketPrices({
         .market-input::placeholder { color: #668071; }
         .market-input.pl-10 { padding-left: 40px; }
         .market-input:focus, .market-select:focus { border-color: rgba(52,211,153,.65); box-shadow: 0 0 0 3px rgba(16,185,129,.1); background: rgba(2,10,7,.68); }
+        .market-select {
+          appearance: none; padding-right: 42px; cursor: pointer; color-scheme: dark;
+          background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2386efac' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+          background-repeat: no-repeat; background-position: right 14px center; background-size: 14px 14px;
+        }
+        .market-select:hover:not(:disabled) {
+          border-color: rgba(110,231,183,.42); background-color: rgba(16,185,129,.055);
+        }
+        .market-select:focus-visible {
+          outline: none; border-color: rgba(110,231,183,.72);
+          box-shadow: 0 0 0 3px rgba(16,185,129,.13), 0 8px 24px rgba(16,185,129,.06);
+        }
+        .market-select:disabled { opacity: .55; cursor: not-allowed; }
         .market-select option { background: #102017; color: #e8f7ed; }
         .market-stat {
-          min-width: 0; position: relative; overflow: hidden; border-radius: 18px; padding: 18px;
-          border: 1px solid rgba(148,163,184,.13); background: linear-gradient(145deg, rgba(18,34,27,.82), rgba(9,20,15,.86));
-          box-shadow: inset 0 1px 0 rgba(255,255,255,.04); transition: transform .24s ease, border-color .24s ease, box-shadow .24s ease;
+          min-width: 0; position: relative; isolation: isolate; overflow: hidden; border-radius: 18px; padding: 18px;
+          border: 1px solid rgba(148,163,184,.16); background: #0a1710;
+          box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 14px 34px rgba(0,0,0,.16);
+          transition: transform .24s ease, border-color .24s ease, box-shadow .24s ease;
         }
+        .market-stat::before {
+          content: ""; position: absolute; z-index: -1; inset: 0; opacity: .94;
+          background-image:
+            linear-gradient(90deg, rgba(5,15,9,.96) 0%, rgba(5,15,9,.88) 54%, rgba(5,15,9,.67) 100%),
+            url("${MARKET_COMMODITY_IMAGE}");
+          background-position: center, var(--market-image-position, center);
+          background-size: cover, cover; background-repeat: no-repeat, no-repeat;
+          transform: scale(1); transition: transform .55s ease, opacity .25s ease;
+        }
+        .market-stat > * { position: relative; z-index: 1; }
+        .market-stat--records { --market-image-position: 13% 48%; }
+        .market-stat--markets { --market-image-position: 50% 52%; }
+        .market-stat--updated { --market-image-position: 86% 52%; }
+        .market-stat:hover::before { transform: scale(1.045); opacity: 1; }
         .market-stat::after, .market-price-card::after {
           content: ""; position: absolute; inset: -1px; pointer-events: none; opacity: 0; transform: translateX(-110%);
           background: linear-gradient(110deg, transparent 25%, rgba(167,243,208,.09) 48%, transparent 68%);
@@ -560,7 +594,7 @@ export default function MarketPrices({
               <p className="truncate text-[10px] tracking-wide text-emerald-100/45">ECONOMICS & MARKET INTELLIGENCE</p>
             </div>
           </div>
-          <button type="button" onClick={() => void loadReport(true)} disabled={loading || refreshing} className="market-button shrink-0">
+          <button type="button" onClick={() => void loadReport(true)} disabled={loading || refreshing} className="sens-secondary-button sens-secondary-button--compact market-button shrink-0">
             <RefreshCw size={14} className={refreshing ? "animate-spin" : ""} />
             <span className="hidden sm:inline">{copy.refresh}</span>
           </button>
@@ -598,7 +632,7 @@ export default function MarketPrices({
               <p className="text-sm font-bold text-red-200">{copy.errorTitle}</p>
               <p className="mt-1 text-xs text-red-100/70">{error}</p>
             </div>
-            <button type="button" onClick={() => void loadReport(true)} className="market-button">{copy.retry}</button>
+            <button type="button" onClick={() => void loadReport(true)} className="sens-secondary-button sens-secondary-button--compact market-button">{copy.retry}</button>
           </div>
         )}
 
@@ -621,7 +655,7 @@ export default function MarketPrices({
                   <p className="market-panel-label">{copy.locationLabel}</p>
                   {!editingLocation && (
                     <button type="button" onClick={() => { setLocationDraft(marketLocation); setEditingLocation(true); setContextSaveError(""); }}
-                      className="text-[11px] font-bold text-emerald-300 transition hover:text-emerald-100">{copy.change}</button>
+                      className="sens-secondary-button sens-secondary-button--text text-[11px] font-bold">{copy.change}</button>
                   )}
                 </div>
                 {editingLocation ? (
@@ -629,8 +663,8 @@ export default function MarketPrices({
                     <input value={locationDraft} onChange={(event) => setLocationDraft(event.target.value)} placeholder={copy.locationPlaceholder}
                       maxLength={180} className="market-input" />
                     <div className="mt-3 flex gap-2">
-                      <button type="button" onClick={() => void saveLocation()} disabled={savingContext || !locationDraft.trim()} className="market-button">{copy.save}</button>
-                      <button type="button" onClick={() => { setEditingLocation(false); setLocationDraft(marketLocation); }} className="rounded-xl px-3 text-xs font-semibold text-slate-400 transition hover:text-white">{copy.cancel}</button>
+                      <button type="button" onClick={() => void saveLocation()} disabled={savingContext || !locationDraft.trim()} aria-busy={savingContext} className="market-button">{copy.save}</button>
+                      <button type="button" onClick={() => { setEditingLocation(false); setLocationDraft(marketLocation); }} className="sens-secondary-button sens-secondary-button--compact rounded-xl px-3 text-xs font-semibold">{copy.cancel}</button>
                     </div>
                   </div>
                 ) : (
@@ -643,7 +677,7 @@ export default function MarketPrices({
                   <p className="market-panel-label">{copy.cropLabel}</p>
                   {!editingCrop && (
                     <button type="button" onClick={() => { setCropDraft(crop); setEditingCrop(true); setContextSaveError(""); }}
-                      className="text-[11px] font-bold text-emerald-300 transition hover:text-emerald-100">{copy.change}</button>
+                      className="sens-secondary-button sens-secondary-button--text text-[11px] font-bold">{copy.change}</button>
                   )}
                 </div>
                 {editingCrop ? (
@@ -651,8 +685,8 @@ export default function MarketPrices({
                     <input value={cropDraft} onChange={(event) => setCropDraft(event.target.value)} placeholder={copy.cropPlaceholder}
                       maxLength={80} className="market-input" />
                     <div className="mt-3 flex gap-2">
-                      <button type="button" onClick={() => void saveCrop()} disabled={savingContext} className="market-button">{copy.save}</button>
-                      <button type="button" onClick={() => { setEditingCrop(false); setCropDraft(crop); }} className="rounded-xl px-3 text-xs font-semibold text-slate-400 transition hover:text-white">{copy.cancel}</button>
+                      <button type="button" onClick={() => void saveCrop()} disabled={savingContext} aria-busy={savingContext} className="market-button">{copy.save}</button>
+                      <button type="button" onClick={() => { setEditingCrop(false); setCropDraft(crop); }} className="sens-secondary-button sens-secondary-button--compact rounded-xl px-3 text-xs font-semibold">{copy.cancel}</button>
                     </div>
                   </div>
                 ) : (
@@ -668,7 +702,7 @@ export default function MarketPrices({
         </section>
 
         <section className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <div className="market-stat">
+          <div className="market-stat market-stat--records">
             <div className="flex items-center justify-between gap-3">
               <p className="market-panel-label">{copy.records}</p>
               <BarChart3 size={18} className="text-emerald-300" />
@@ -676,7 +710,7 @@ export default function MarketPrices({
             <p className="mt-3 text-3xl font-extrabold tracking-tight text-emerald-50 tabular-nums">{loading ? "—" : filteredRecords.length.toLocaleString("en-IN")}</p>
             <p className="mt-1 text-[10px] text-emerald-100/40">MSAMB</p>
           </div>
-          <div className="market-stat">
+          <div className="market-stat market-stat--markets">
             <div className="flex items-center justify-between gap-3">
               <p className="market-panel-label">{copy.markets}</p>
               <MapPin size={18} className="text-emerald-300" />
@@ -684,7 +718,7 @@ export default function MarketPrices({
             <p className="mt-3 text-3xl font-extrabold tracking-tight text-emerald-50 tabular-nums">{loading ? "—" : marketCount.toLocaleString("en-IN")}</p>
             <p className="mt-1 text-[10px] text-emerald-100/40">{copy.market}</p>
           </div>
-          <div className="market-stat">
+          <div className="market-stat market-stat--updated">
             <div className="flex items-center justify-between gap-3">
               <p className="market-panel-label">{copy.fetchedAt}</p>
               <Clock3 size={18} className="text-emerald-300" />
@@ -824,8 +858,14 @@ export default function MarketPrices({
               {copy.agmarknetLink} <ExternalLink size={12} />
             </a>
           </div>
+          <p className="mt-5 border-t border-white/[0.07] pt-4 text-[10px] text-emerald-100/35">
+            Commodity photo: <a href="https://unsplash.com/photos/a-bunch-of-bags-filled-with-different-types-of-food-KlEQHVJ6yYY" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 transition hover:text-emerald-100/70">Bernd Dittrich / Unsplash</a>
+            <span className="mx-1.5">·</span>
+            <a href="https://unsplash.com/license" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 transition hover:text-emerald-100/70">Unsplash License</a>
+          </p>
         </section>
       </div>
-    </main>
+      </main>
+    </>
   );
 }

@@ -434,6 +434,7 @@ export default function FarmDashboard({
               <button
                 type="submit"
                 disabled={weatherLoading || !weatherLocationInput.trim()}
+                aria-busy={weatherLoading}
                 className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-emerald-400/30 bg-emerald-400/10 px-4 text-sm font-semibold text-emerald-100 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Search size={15} />
@@ -443,7 +444,7 @@ export default function FarmDashboard({
                 <button
                   type="button"
                   onClick={() => saveWeatherLocation(AKOLA_WEATHER_LOCATION)}
-                  className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-white/10 px-3 text-xs font-medium text-white/65"
+                  className="sens-secondary-button sens-secondary-button--compact inline-flex h-11 items-center justify-center gap-2 rounded-xl px-3 text-xs font-medium"
                 >
                   <RotateCcw size={13} /> Akola
                 </button>
@@ -707,7 +708,7 @@ export default function FarmDashboard({
           {/* AI Suggestions */}
           <button
             onClick={onAIAdvisor}
-            className="flex flex-col items-center gap-1 py-1 px-3"
+            className="sens-adaptive-nav-item flex flex-col items-center justify-center gap-1 py-1 px-3"
           >
             <div
               className="w-12 h-12 rounded-full flex items-center justify-center"
@@ -726,7 +727,7 @@ export default function FarmDashboard({
           {/* Voice AI Mic */}
           <button
             onClick={onVoiceAI}
-            className="flex flex-col items-center gap-1 py-1"
+            className="sens-adaptive-nav-item flex flex-col items-center justify-center gap-1 py-1"
           >
             <div
               className="w-16 h-16 rounded-full flex items-center justify-center relative"
@@ -744,7 +745,7 @@ export default function FarmDashboard({
           {/* Expert Call */}
           <button
             onClick={handleExpertCall}
-            className="flex flex-col items-center gap-1 py-1 px-3"
+            className="sens-adaptive-nav-item flex flex-col items-center justify-center gap-1 py-1 px-3"
           >
             <div
               className="w-12 h-12 rounded-full flex items-center justify-center transition-all duration-300"
@@ -813,7 +814,9 @@ export default function FarmDashboard({
               </p>
               <button
                 onClick={startListening}
-                className="mt-4 w-16 h-16 rounded-full flex items-center justify-center"
+                aria-label={lang === "mr" ? "आवाज सुरू करा" : lang === "hi" ? "आवाज़ शुरू करें" : "Start voice input"}
+                title={lang === "mr" ? "आवाज सुरू करा" : lang === "hi" ? "आवाज़ शुरू करें" : "Start voice input"}
+                className="sens-icon-button mt-4 w-16 h-16 rounded-full flex items-center justify-center"
                 style={{
                   background: "linear-gradient(135deg,#15803d,#4ade80)",
                 }}

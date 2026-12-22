@@ -16,6 +16,17 @@ import { type Language } from "@/lib/translations";
 import { useSensorData } from "@/lib/useSensorData";
 import { apiFetch } from "@/lib/api-url";
 import AppSidebar, { type SidebarDestination } from "@/components/AppSidebar";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 
 interface VoiceAIProps {
   farmId: string;
@@ -387,6 +398,32 @@ const LANG_META: {
     locale: "mr-IN",
   },
 ];
+
+const DESTRUCTIVE_ACTION_COPY: Record<Language, {
+  clearChatTitle: string;
+  clearChatDescription: string;
+  cancel: string;
+  confirmClearChat: string;
+}> = {
+  en: {
+    clearChatTitle: "Clear this conversation?",
+    clearChatDescription: "This removes the messages currently shown in this voice assistant chat. This action cannot be undone.",
+    cancel: "Cancel",
+    confirmClearChat: "Clear chat",
+  },
+  hi: {
+    clearChatTitle: "यह बातचीत साफ़ करें?",
+    clearChatDescription: "इससे इस वॉइस असिस्टेंट चैट में दिख रहे सभी संदेश हट जाएंगे। इस कार्रवाई को वापस नहीं किया जा सकता।",
+    cancel: "रद्द करें",
+    confirmClearChat: "चैट साफ़ करें",
+  },
+  mr: {
+    clearChatTitle: "हे संभाषण साफ करायचे?",
+    clearChatDescription: "यामुळे या व्हॉइस सहाय्यकातील सध्या दिसणारे सर्व संदेश हटवले जातील. ही कृती पूर्ववत करता येणार नाही.",
+    cancel: "रद्द करा",
+    confirmClearChat: "संभाषण साफ करा",
+  },
+};
 
 const UI: Record<
   Language,
@@ -1415,7 +1452,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
           <AppSidebar currentFarmName={currentFarmName} onNavigate={onMenuNavigate} />
           <button
             onClick={onBack}
-            className="w-9 h-9 rounded-full flex items-center justify-center"
+            className="sens-adaptive-touch-target w-9 h-9 rounded-full flex items-center justify-center"
             style={{
               background: "rgba(74,222,128,0.1)",
               border: "1px solid rgba(74,222,128,0.28)",
@@ -1476,12 +1513,13 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
           {phase === "idle" && lastAIText && (
             <button
               onClick={handleReplay}
-              className="w-9 h-9 rounded-full flex items-center justify-center transition-all"
+              className="sens-adaptive-touch-target sens-icon-button w-9 h-9 rounded-full flex items-center justify-center transition-all"
               style={{
                 background: "rgba(96,165,250,0.1)",
                 border: "1px solid rgba(96,165,250,0.28)",
               }}
               title={ui.replay}
+              aria-label={ui.replay}
             >
               <Volume2 size={15} color="#93c5fd" />
             </button>
@@ -1493,34 +1531,60 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
                 stopSpeech();
                 setPhase("idle");
               }}
-              className="w-9 h-9 rounded-full flex items-center justify-center transition-all"
+              className="sens-adaptive-touch-target sens-icon-button w-9 h-9 rounded-full flex items-center justify-center transition-all"
               style={{
                 background: "rgba(96,165,250,0.15)",
                 border: "1px solid rgba(96,165,250,0.5)",
               }}
               title={ui.stopSpeech}
+              aria-label={ui.stopSpeech}
             >
               <VolumeX size={15} color="#60a5fa" />
             </button>
           )}
           {/* Clear chat */}
           {messages.length > 0 && phase === "idle" && !lastAIText && (
-            <button
-              onClick={() => {
-                setMessages([]);
-                setError("");
-                setLastAIText("");
-                setCropFlow("idle");
-              }}
-              className="w-9 h-9 rounded-full flex items-center justify-center"
-              style={{
-                background: "rgba(255,255,255,0.05)",
-                border: "1px solid rgba(255,255,255,0.09)",
-              }}
-              title={ui.clearChat}
-            >
-              <Trash2 size={14} color="rgba(255,255,255,0.4)" />
-            </button>
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <button
+                  type="button"
+                  className="sens-adaptive-touch-target sens-destructive-icon h-9 w-9"
+                  aria-label={ui.clearChat}
+                  title={ui.clearChat}
+                >
+                  <Trash2 size={14} />
+                </button>
+              </AlertDialogTrigger>
+              <AlertDialogContent className="sens-destructive-dialog">
+                <div className="sens-destructive-dialog-icon">
+                  <Trash2 size={20} />
+                </div>
+                <AlertDialogHeader className="sens-destructive-dialog-header">
+                  <AlertDialogTitle className="sens-destructive-dialog-title">
+                    {DESTRUCTIVE_ACTION_COPY[lang].clearChatTitle}
+                  </AlertDialogTitle>
+                  <AlertDialogDescription className="sens-destructive-dialog-description">
+                    {DESTRUCTIVE_ACTION_COPY[lang].clearChatDescription}
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter className="sens-destructive-dialog-footer">
+                  <AlertDialogCancel className="sens-destructive-cancel">
+                    {DESTRUCTIVE_ACTION_COPY[lang].cancel}
+                  </AlertDialogCancel>
+                  <AlertDialogAction
+                    className="sens-destructive-confirm"
+                    onClick={() => {
+                      setMessages([]);
+                      setError("");
+                      setLastAIText("");
+                      setCropFlow("idle");
+                    }}
+                  >
+                    {DESTRUCTIVE_ACTION_COPY[lang].confirmClearChat}
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
           )}
         </div>
 
@@ -1528,7 +1592,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
         <div className="relative flex-shrink-0 mx-4 mt-2">
           <button
             onClick={() => setShowLangDropdown((s) => !s)}
-            className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium transition-all"
+            className="sens-adaptive-touch-target flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium transition-all"
             style={{
               background: "rgba(74,222,128,0.08)",
               border: "1px solid rgba(74,222,128,0.2)",
@@ -1626,7 +1690,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
                     key={ex}
                     onClick={() => handleExampleTap(ex)}
                     disabled={isbusy}
-                    className="text-left rounded-xl px-4 py-3 transition-all duration-150 active:scale-95"
+                    className="sens-secondary-button sens-secondary-button--pill text-left rounded-xl px-4 py-3 transition-all duration-150"
                     style={{
                       background: "rgba(74,222,128,0.06)",
                       border: "1px solid rgba(74,222,128,0.18)",
@@ -1699,7 +1763,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
                                   speakText(msg.text);
                                 }
                               }}
-                              className="ml-2 p-1 rounded-full transition-all"
+                              className="sens-icon-button ml-2 w-8 h-8 flex items-center justify-center rounded-full transition-all"
                               style={{
                                 background:
                                   isLastAI && phase === "speaking"
@@ -1712,6 +1776,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
                                   ? ui.stopSpeech
                                   : ui.replay
                               }
+                              aria-label={isLastAI && phase === "speaking" ? ui.stopSpeech : ui.replay}
                             >
                               {isLastAI && phase === "speaking" ? (
                                 <VolumeX size={11} color="#60a5fa" />
@@ -2202,7 +2267,10 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
             </p>
             <button
               onClick={() => setError("")}
-              className="text-orange-300/50 text-xs flex-shrink-0"
+              type="button"
+              aria-label="Dismiss error"
+              title="Dismiss error"
+              className="sens-icon-button inline-flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full text-orange-300/50 text-xs"
             >
               \u2715
             </button>
@@ -2222,7 +2290,10 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
             <button
               onClick={startListening}
               disabled={phase === "processing" || isSending}
-              className="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0"
+              aria-busy={phase === "processing" || isSending}
+              className="sens-adaptive-touch-target sens-icon-button w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0"
+              aria-label={lang === "mr" ? "आवाजाने प्रश्न विचारा" : lang === "hi" ? "आवाज़ से सवाल पूछें" : "Start voice input"}
+              title={lang === "mr" ? "आवाजाने प्रश्न विचारा" : lang === "hi" ? "आवाज़ से सवाल पूछें" : "Start voice input"}
               style={{
                 background: "rgba(74,222,128,0.1)",
                 border: "1px solid rgba(74,222,128,0.28)",
@@ -2235,6 +2306,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
             <input
               ref={inputRef}
               type="text"
+              aria-label={ui.typeHere}
               value={textInput}
               onChange={(e) => setTextInput(e.target.value)}
               onKeyDown={handleKeyDown}
@@ -2251,7 +2323,10 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
             <button
               onClick={handleTextSend}
               disabled={!textInput.trim() || isbusy}
-              className="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 transition-all duration-200"
+              aria-busy={isbusy}
+              className="sens-adaptive-touch-target sens-icon-button w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 transition-all duration-200"
+              aria-label={lang === "mr" ? "संदेश पाठवा" : lang === "hi" ? "संदेश भेजें" : "Send message"}
+              title={lang === "mr" ? "संदेश पाठवा" : lang === "hi" ? "संदेश भेजें" : "Send message"}
               style={{
                 background:
                   textInput.trim() && !isbusy
@@ -2288,7 +2363,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
                 setLastAIText(msg);
                 speakText(msg);
               }}
-              className="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 transition-all duration-300 hover:scale-105 active:scale-95"
+              className="sens-adaptive-touch-target sens-icon-button w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 transition-all duration-300 hover:scale-105 active:scale-95"
               style={{
                 background: "linear-gradient(135deg, rgba(21,128,61,0.28), rgba(74,222,128,0.16))",
                 border: "1px solid rgba(74,222,128,0.42)",

@@ -989,7 +989,7 @@ export default function AIAdvisor({
                 type="button"
                 disabled={asking}
                 onClick={() => void askAdvisor(item)}
-                className="rounded-full border border-green-700/50 bg-green-900/20 px-3 py-2 text-left text-xs text-green-100 transition hover:bg-green-800/40 disabled:opacity-50"
+                className="sens-adaptive-touch-target sens-secondary-button sens-secondary-button--pill rounded-full border px-3 py-2 text-left text-xs transition disabled:opacity-50"
               >
                 {item}
               </button>
@@ -1004,6 +1004,7 @@ export default function AIAdvisor({
             }}
           >
             <input
+              aria-label={lang === "hi" ? "SENSOTECH AI से अपना सवाल पूछें" : lang === "mr" ? "SENSOTECH AI ला तुमचा प्रश्न विचारा" : "Ask SENSOTECH AI a question"}
               value={question}
               onChange={(event) => setQuestion(event.target.value)}
               placeholder={lang === "hi" ? "अपना सवाल लिखें…" : lang === "mr" ? "तुमचा प्रश्न लिहा…" : "Type your question…"}
@@ -1014,7 +1015,8 @@ export default function AIAdvisor({
             <button
               type="submit"
               disabled={asking || !question.trim()}
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-green-600 text-white disabled:opacity-40"
+              aria-busy={asking}
+              className="sens-icon-button flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-green-600 text-white disabled:opacity-40"
               aria-label="Ask SENSOTECH AI"
             >
               <Send size={17} />
@@ -1534,7 +1536,7 @@ export default function AIAdvisor({
             )}
           </div>
 
-          <button type="button" onClick={() => void createActionPlan()} disabled={planning} className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-green-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-50">
+          <button type="button" onClick={() => void createActionPlan()} disabled={planning} className="sens-primary-button mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-green-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-50">
             {planning ? (lang === "hi" ? "प्लान बन रहा है…" : lang === "mr" ? "आराखडा तयार होत आहे…" : "Creating action plan…") : (lang === "hi" ? "सुझाव अपडेट करें" : lang === "mr" ? "सूचना अपडेट करा" : "Refresh recommendations")}
           </button>
           {planError && <p role="alert" className="mt-3 rounded-xl border border-red-500/30 bg-red-950/30 p-3 text-sm text-red-200">{planError}</p>}

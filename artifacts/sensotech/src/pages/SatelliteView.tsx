@@ -27,6 +27,47 @@ import ModisInsights from "@/components/ModisInsights";
 import { apiFetch } from "@/lib/api-url";
 import { formatWeatherNumber, getOpenMeteoForecastForCoordinates, type OpenMeteoForecast } from "@/lib/open-meteo";
 import { type Language } from "@/lib/translations";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+
+const BOUNDARY_CLEAR_COPY: Record<Language, {
+  title: string;
+  description: string;
+  cancel: string;
+  confirm: string;
+  triggerLabel: string;
+}> = {
+  en: {
+    title: "Remove saved farm boundary?",
+    triggerLabel: "Clear saved farm boundary",
+    description: "This removes this farm's saved satellite boundary from your account. You will need to upload or draw and save it again before generating satellite imagery. Your farm and sensor records will not be deleted.",
+    cancel: "Cancel",
+    confirm: "Remove boundary",
+  },
+  hi: {
+    title: "खेत की सेव की गई सीमा हटाएँ?",
+    triggerLabel: "सेव की गई खेत की सीमा हटाएँ",
+    description: "इससे इस खेत की सेव की गई सैटेलाइट सीमा आपके खाते से हट जाएगी। सैटेलाइट इमेजरी बनाने से पहले आपको इसे फिर से अपलोड या बनाकर सेव करना होगा। आपका खेत और सेंसर रिकॉर्ड नहीं हटेंगे।",
+    cancel: "रद्द करें",
+    confirm: "सीमा हटाएँ",
+  },
+  mr: {
+    title: "जतन केलेली शेताची सीमा काढायची?",
+    triggerLabel: "जतन केलेली शेताची सीमा काढा",
+    description: "यामुळे या शेताची जतन केलेली satellite सीमा तुमच्या खात्यातून काढली जाईल. Satellite imagery तयार करण्यापूर्वी ती पुन्हा upload करून किंवा रेखाटून save करावी लागेल. तुमचे शेत आणि sensor records हटवले जाणार नाहीत.",
+    cancel: "रद्द करा",
+    confirm: "सीमा काढा",
+  },
+};
 
 type Position = [number, number];
 type SatelliteGeometry =
@@ -1429,17 +1470,57 @@ export default function SatelliteView({
                   </div>
                   <h2 className="text-lg font-bold text-white">Set the field area</h2>
                 </div>
-                {geometry && (
+                {geometry && (boundarySaved ? (
+                  <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                      <button
+                        type="button"
+                        disabled={isDeletingBoundary || isLoadingBoundary}
+                        aria-busy={isDeletingBoundary || isLoadingBoundary}
+                        className="sens-adaptive-touch-target sens-destructive-text"
+                        aria-label={BOUNDARY_CLEAR_COPY[lang].triggerLabel}
+                      >
+                        {isDeletingBoundary ? <RefreshCw size={14} className="animate-spin" /> : <Trash2 size={14} />}
+                        Clear
+                      </button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent className="sens-destructive-dialog">
+                      <div className="sens-destructive-dialog-icon">
+                        <Trash2 size={20} />
+                      </div>
+                      <AlertDialogHeader className="sens-destructive-dialog-header">
+                        <AlertDialogTitle className="sens-destructive-dialog-title">
+                          {BOUNDARY_CLEAR_COPY[lang].title}
+                        </AlertDialogTitle>
+                        <AlertDialogDescription className="sens-destructive-dialog-description">
+                          {BOUNDARY_CLEAR_COPY[lang].description}
+                        </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter className="sens-destructive-dialog-footer">
+                        <AlertDialogCancel className="sens-destructive-cancel">
+                          {BOUNDARY_CLEAR_COPY[lang].cancel}
+                        </AlertDialogCancel>
+                        <AlertDialogAction
+                          className="sens-destructive-confirm"
+                          onClick={() => void handleRemoveBoundary()}
+                        >
+                          {BOUNDARY_CLEAR_COPY[lang].confirm}
+                        </AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
+                ) : (
                   <button
                     type="button"
                     onClick={() => void handleRemoveBoundary()}
                     disabled={isDeletingBoundary || isLoadingBoundary}
-                    className="flex items-center gap-1 rounded-lg px-2 py-2 text-xs text-red-200/70 hover:bg-red-400/10 disabled:opacity-40"
+                    aria-busy={isDeletingBoundary || isLoadingBoundary}
+                    className="sens-adaptive-touch-target sens-destructive-text"
                   >
                     {isDeletingBoundary ? <RefreshCw size={14} className="animate-spin" /> : <Trash2 size={14} />}
                     Clear
                   </button>
-                )}
+                ))}
               </div>
 
               <label
@@ -1488,7 +1569,7 @@ export default function SatelliteView({
               <button
                 type="button"
                 onClick={handleCoordinateApply}
-                className="mt-2 rounded-lg border px-3 py-2 text-xs font-semibold text-green-200 hover:bg-green-400/10"
+                className="sens-adaptive-touch-target sens-secondary-button sens-secondary-button--compact mt-2 rounded-lg px-3 py-2 text-xs font-semibold"
                 style={{ borderColor: "rgba(74,222,128,0.25)" }}
               >
                 Apply GPS coordinates
@@ -1549,6 +1630,7 @@ export default function SatelliteView({
                       type="button"
                       onClick={() => void handleSaveBoundary()}
                       disabled={isSavingBoundary || isLoadingBoundary}
+                      aria-busy={isSavingBoundary || isLoadingBoundary}
                       className="rounded-lg px-3 py-2 text-xs font-bold text-[#041208] disabled:opacity-50"
                       style={{ background: "linear-gradient(135deg,#4ade80,#86efac)" }}
                     >
@@ -1578,7 +1660,7 @@ export default function SatelliteView({
                 Choose Sentinel optical, Sentinel radar, NASA HLS L30/S30, or regional MODIS/VIIRS imagery. HLS uses CMR-STAC acquisition discovery and a matching farm-area NASA GIBS preview; ECOSTRESS uses NASA Earthdata granule discovery.
               </p>
 
-              <div className="mt-4 grid grid-cols-2 gap-2">
+              <div className="satellite-mode-switch mt-4" role="group" aria-label="Satellite imagery source">
                 <button
                   type="button"
                   onClick={() => {
@@ -1588,14 +1670,10 @@ export default function SatelliteView({
                     setImageryError(null);
                   }}
                   aria-pressed={satelliteMode === "sentinel-2"}
-                  className="rounded-xl border px-3 py-3 text-xs font-bold transition"
-                  style={{
-                    borderColor: satelliteMode === "sentinel-2" ? "rgba(74,222,128,0.65)" : "rgba(255,255,255,0.12)",
-                    background: satelliteMode === "sentinel-2" ? "rgba(74,222,128,0.12)" : "rgba(0,0,0,0.18)",
-                    color: satelliteMode === "sentinel-2" ? "#bbf7d0" : "rgba(255,255,255,0.62)",
-                  }}
+                  className="satellite-mode-option" data-selected={satelliteMode === "sentinel-2"}
                 >
-                  Sentinel-2 · Optical
+                  <span className="satellite-mode-title">Sentinel-2</span>
+                  <span className="satellite-mode-caption">Optical</span>
                 </button>
                 <button
                   type="button"
@@ -1606,14 +1684,10 @@ export default function SatelliteView({
                     setImageryError(null);
                   }}
                   aria-pressed={satelliteMode === "sentinel-1"}
-                  className="rounded-xl border px-3 py-3 text-xs font-bold transition"
-                  style={{
-                    borderColor: satelliteMode === "sentinel-1" ? "rgba(74,222,128,0.65)" : "rgba(255,255,255,0.12)",
-                    background: satelliteMode === "sentinel-1" ? "rgba(74,222,128,0.12)" : "rgba(0,0,0,0.18)",
-                    color: satelliteMode === "sentinel-1" ? "#bbf7d0" : "rgba(255,255,255,0.62)",
-                  }}
+                  className="satellite-mode-option" data-selected={satelliteMode === "sentinel-1"}
                 >
-                  Sentinel-1 · Radar
+                  <span className="satellite-mode-title">Sentinel-1</span>
+                  <span className="satellite-mode-caption">Radar</span>
                 </button>
                 <button
                   type="button"
@@ -1624,14 +1698,10 @@ export default function SatelliteView({
                     setImageryError(null);
                   }}
                   aria-pressed={satelliteMode === "nasa-gibs"}
-                  className="rounded-xl border px-3 py-3 text-xs font-bold transition"
-                  style={{
-                    borderColor: satelliteMode === "nasa-gibs" ? "rgba(74,222,128,0.65)" : "rgba(255,255,255,0.12)",
-                    background: satelliteMode === "nasa-gibs" ? "rgba(74,222,128,0.12)" : "rgba(0,0,0,0.18)",
-                    color: satelliteMode === "nasa-gibs" ? "#bbf7d0" : "rgba(255,255,255,0.62)",
-                  }}
+                  className="satellite-mode-option" data-selected={satelliteMode === "nasa-gibs"}
                 >
-                  NASA · Landsat / MODIS / VIIRS / ECOSTRESS
+                  <span className="satellite-mode-title">NASA</span>
+                  <span className="satellite-mode-caption">Landsat · MODIS · VIIRS · ECOSTRESS</span>
                 </button>
               </div>
 
@@ -1645,7 +1715,7 @@ export default function SatelliteView({
                         const active = layer === option.id;
                         return (
                           <button key={option.id} type="button" onClick={() => { setLayer(option.id); setImageryUrl(null);
-      setImageryBounds(null); setImageryError(null); }} aria-pressed={active} title={option.note} className="rounded-xl border p-3 text-left transition" style={{ borderColor: active ? "rgba(74,222,128,0.6)" : "rgba(255,255,255,0.1)", background: active ? "rgba(74,222,128,0.1)" : "rgba(0,0,0,0.18)" }}>
+      setImageryBounds(null); setImageryError(null); }} aria-pressed={active} title={option.note} className="satellite-layer-option" data-selected={active}>
                             <span className="block text-xs font-bold text-white">{option.label}</span>
                             <span className="mt-1 block text-[10px] leading-relaxed text-white/45">{option.description}</span>
                           </button>
@@ -1663,7 +1733,7 @@ export default function SatelliteView({
         const active = sentinel1Layer === option.id;
         return (
           <button key={option.id} type="button" onClick={() => { setSentinel1Layer(option.id); setImageryUrl(null);
-      setImageryBounds(null); setImageryError(null); }} aria-pressed={active} title={option.note} className="rounded-xl border p-3 text-left transition" style={{ borderColor: active ? "rgba(74,222,128,0.6)" : "rgba(255,255,255,0.1)", background: active ? "rgba(74,222,128,0.1)" : "rgba(0,0,0,0.18)" }}>
+      setImageryBounds(null); setImageryError(null); }} aria-pressed={active} title={option.note} className="satellite-layer-option" data-selected={active}>
             <span className="block text-xs font-bold text-white">{option.label}</span>
             <span className="mt-1 block text-[10px] leading-relaxed text-white/45">{option.description}</span>
           </button>
@@ -1679,7 +1749,7 @@ export default function SatelliteView({
         const active = nasaOpenLayer === option.id;
         return (
           <button key={option.id} type="button" onClick={() => { setNasaOpenLayer(option.id); setImageryUrl(null);
-      setImageryBounds(null); setImageryError(null); }} aria-pressed={active} title={option.note} className="rounded-xl border p-3 text-left transition" style={{ borderColor: active ? "rgba(74,222,128,0.6)" : "rgba(255,255,255,0.1)", background: active ? "rgba(74,222,128,0.1)" : "rgba(0,0,0,0.18)" }}>
+      setImageryBounds(null); setImageryError(null); }} aria-pressed={active} title={option.note} className="satellite-layer-option" data-selected={active}>
             <span className="block text-xs font-bold text-white">{option.label}</span>
             <span className="mt-1 block text-[10px] leading-relaxed text-white/45">{option.description}</span>
           </button>
@@ -1737,7 +1807,8 @@ export default function SatelliteView({
                 type="button"
                 onClick={() => void (satelliteMode === "sentinel-2" ? handleGenerateImagery() : satelliteMode === "sentinel-1" ? handleGenerateSentinel1Imagery() : handleGenerateNasaGibsImagery())}
                 disabled={!imageryCanBeGenerated}
-                className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-black transition disabled:cursor-not-allowed disabled:opacity-35"
+                aria-busy={isLoadingImage}
+                className="sens-primary-button mt-4 flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-black transition disabled:cursor-not-allowed disabled:opacity-35"
                 style={{ background: "linear-gradient(135deg,#16a34a,#4ade80)", color: "#031207" }}
               >
                 {isLoadingImage ? <RefreshCw size={16} className="animate-spin" /> : <Satellite size={16} />}
@@ -2077,7 +2148,8 @@ export default function SatelliteView({
                 type="button"
                 onClick={() => void handleSatelliteAI(SATELLITE_AI_COPY[lang].reportPrompt, "report")}
                 disabled={!geometry || !boundarySaved || isAskingSatelliteAI || isCreatingSatelliteReport}
-                className="flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold text-green-100 transition hover:bg-green-400/10 disabled:cursor-not-allowed disabled:opacity-40"
+                aria-busy={isCreatingSatelliteReport}
+                className="sens-primary-button flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold transition hover:bg-green-400/10 disabled:cursor-not-allowed disabled:opacity-40"
                 style={{ borderColor: "rgba(74,222,128,0.32)", background: "rgba(74,222,128,0.08)" }}
               >
                 {isCreatingSatelliteReport ? (
@@ -2125,7 +2197,7 @@ export default function SatelliteView({
                   type="button"
                   onClick={() => void handleSatelliteAI(prompt, "chat")}
                   disabled={!geometry || !boundarySaved || isAskingSatelliteAI || isCreatingSatelliteReport}
-                  className="rounded-full border px-3 py-2 text-left text-[11px] text-green-100/80 transition hover:bg-green-400/10 disabled:opacity-40"
+                  className="sens-adaptive-touch-target sens-secondary-button sens-secondary-button--pill rounded-full border px-3 py-2 text-left text-[11px] transition disabled:opacity-40"
                   style={{ borderColor: "rgba(74,222,128,0.18)", background: "rgba(74,222,128,0.04)" }}
                 >
                   {prompt}
@@ -2141,6 +2213,7 @@ export default function SatelliteView({
               }}
             >
               <textarea
+                aria-label={SATELLITE_AI_COPY[lang].inputPlaceholder}
                 value={satelliteAIQuestion}
                 onChange={(event) => setSatelliteAIQuestion(event.target.value)}
                 onKeyDown={(event) => {
@@ -2159,7 +2232,8 @@ export default function SatelliteView({
               <button
                 type="submit"
                 disabled={!satelliteAIQuestion.trim() || !geometry || !boundarySaved || isAskingSatelliteAI || isCreatingSatelliteReport}
-                className="flex h-[54px] shrink-0 items-center gap-2 rounded-xl px-4 text-xs font-black transition disabled:cursor-not-allowed disabled:opacity-35"
+                aria-busy={isAskingSatelliteAI || isCreatingSatelliteReport}
+                className="sens-primary-button flex h-[54px] shrink-0 items-center gap-2 rounded-xl px-4 text-xs font-black transition disabled:cursor-not-allowed disabled:opacity-35"
                 style={{ background: "linear-gradient(135deg,#16a34a,#4ade80)", color: "#031207" }}
               >
                 {isAskingSatelliteAI ? <RefreshCw size={15} className="animate-spin" /> : <Send size={15} />}
@@ -2184,7 +2258,7 @@ export default function SatelliteView({
                   <button
                     type="button"
                     onClick={handleDownloadSatelliteReport}
-                    className="flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold text-green-100 hover:bg-green-400/10"
+                    className="sens-secondary-button sens-secondary-button--compact flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold"
                     style={{ borderColor: "rgba(74,222,128,0.25)" }}
                   >
                     <Download size={13} />
