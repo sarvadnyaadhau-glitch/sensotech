@@ -59,7 +59,9 @@ test("shows only research candidates matching cotton and Maharashtra district sc
     relativeHumidityMaxPercent: 80, relativeHumidityMinPercent: 40,
   }));
   const candidates = buildPestForecastResearchCandidates({ crop: "Cotton", district: "Akola", futureDays });
-  assert.equal(candidates.length, 2);
+  assert.equal(candidates.length, 3);
+  assert.equal(candidates[1].id, "icar-cicr-pbw-thermal-2021");
+  assert.equal(candidates[1].status, "research-only");
   assert.equal(candidates[0].status, "research-only");
   assert.deepEqual(candidates[0].rawWeatherAvailable, ["Max_T", "Min_T", "RF"]);
   assert.equal(candidates[0].modelInputsUnverified.length, 8);
@@ -67,6 +69,6 @@ test("shows only research candidates matching cotton and Maharashtra district sc
   assert.ok(candidates[0].modelInputsUnverified.includes("RH"));
   assert.equal(buildPestForecastResearchCandidates({ crop: "Soybean", district: "Akola", futureDays }).length, 0);
   assert.equal(buildPestForecastResearchCandidates({ crop: "Cotton", district: null, futureDays }).length, 0);
-  assert.equal(buildPestForecastResearchCandidates({ crop: "Cotton", district: "Nanded", futureDays }).length, 1);
+  assert.equal(buildPestForecastResearchCandidates({ crop: "Cotton", district: "Nanded", futureDays }).length, 2);
   assert.deepEqual(buildPestForecastResearchCandidates({ crop: "Cotton", district: "Akola", futureDays: futureDays.slice(0, 9) })[0].rawWeatherAvailable, []);
 });

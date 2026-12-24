@@ -111,7 +111,20 @@ export function buildPestForecastResearchCandidates(input: {
     ],
     note: "Daily forecast values are raw context, not validated model features. Daily RH extrema are not the required RH statistic; soil sensor moisture, NDMI and NISAR moisture are not interchangeable with SMI or MAI. No external model call or pest forecast was made.",
   };
-  const candidates = [candidate];
+  const candidates = [candidate, {
+    id: "icar-cicr-pbw-thermal-2021",
+    title: "ICAR-CICR pink bollworm phenology study (2021)",
+    pests: ["Pink bollworm"],
+    scope: "Cotton; field calibration in Nagpur and research across Indian cotton zones",
+    sourceUrl: "https://doi.org/10.1038/s41598-020-80184-6",
+    methodologyUrl: "https://pmc.ncbi.nlm.nih.gov/articles/PMC7801711/",
+    reportedLeadTime: "Thermal development model for successive moth peaks; no verified SENSOTECH 8–10-day outbreak lead.",
+    status: "research-only" as const,
+    rawWeatherAvailable: rawWeatherAvailable.filter((name) => name === "Max_T" || name === "Min_T"),
+    modelInputsUnverified: ["Verified prior moth-catch peak", "Continuous observed daily min/max temperature", "Archived issue-date forecast temperatures"],
+    missingRequirements: ["Access to local trap and temperature series", "Compare date convention and calculation against original model", "Independent local prospective validation"],
+    note: "An offline experimental thermal calculation is implemented. The model does not estimate infestation probability or economic threshold crossing and does not run in the farmer-facing prediction path.",
+  }];
   if (input.district === "Akola") {
     candidates.push({
       id: "akola-cotton-sucking-pests-2018",
