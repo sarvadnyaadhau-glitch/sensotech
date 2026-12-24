@@ -5,6 +5,11 @@ export interface OpenMeteoDailyForecast {
   temperatureMinC: number | null;
   precipitationMm: number | null;
   precipitationProbabilityMax: number | null;
+  relativeHumidityMaxPercent: number | null;
+  relativeHumidityMinPercent: number | null;
+  windSpeedMaxKmh: number | null;
+  sunshineDurationSeconds: number | null;
+  precipitationHours: number | null;
   et0Mm: number | null;
 }
 
@@ -77,6 +82,11 @@ interface OpenMeteoRawResponse {
     temperature_2m_min?: number[];
     precipitation_sum?: number[];
     precipitation_probability_max?: number[];
+    relative_humidity_2m_max?: number[];
+    relative_humidity_2m_min?: number[];
+    wind_speed_10m_max?: number[];
+    sunshine_duration?: number[];
+    precipitation_hours?: number[];
     et0_fao_evapotranspiration?: number[];
   };
 }
@@ -218,7 +228,7 @@ async function fetchMetNorwayForecast(
   const roundedLatitude = Number(latitude.toFixed(4));
   const roundedLongitude = Number(longitude.toFixed(4));
   const resolvedTimezone = timezone && timezone !== "auto" ? timezone : "Asia/Kolkata";
-  const cacheKey = roundedLatitude.toFixed(4) + ":" + roundedLongitude.toFixed(4);
+  const cacheKey = roundedLatitude.toFixed(4) + ":" + roundedLongitude.toFixed(4) + ":" + forecastDays;
   const cached = metNoFallbackCache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) {
     return {
@@ -294,6 +304,9 @@ async function fetchMetNorwayForecast(
       max: number | null;
       precipitation: number | null;
       precipitationProbability: number | null;
+      humidityMin: number | null;
+      humidityMax: number | null;
+      windSpeedMaxKmh: number | null;
       weatherCode: number | null;
       weatherCodeDistance: number;
     };
@@ -307,6 +320,9 @@ async function fetchMetNorwayForecast(
           max: null,
           precipitation: null,
           precipitationProbability: null,
+          humidityMin: null,
+          humidityMax: null,
+          windSpeedMaxKmh: null,
           weatherCode: null,
           weatherCodeDistance: Number.POSITIVE_INFINITY,
         };
@@ -319,6 +335,19 @@ async function fetchMetNorwayForecast(
       if (!step.time || !step.data?.instant?.details) continue;
       const date = localDateKey(step.time, resolvedTimezone);
       const day = getDay(date);
+
+      const humidity = numberOrNull(step.data.instant.details.relative_humidity);
+      if (humidity !== null) {
+        day.humidityMin = day.humidityMin === null ? humidity : Math.min(day.humidityMin, humidity);
+        day.humidityMax = day.humidityMax === null ? humidity : Math.max(day.humidityMax, humidity);
+      }
+      const windSpeed = numberOrNull(step.data.instant.details.wind_speed);
+      if (windSpeed !== null) {
+        const windSpeedKmh = windSpeed * 3.6;
+        day.windSpeedMaxKmh = day.windSpeedMaxKmh === null
+          ? windSpeedKmh
+          : Math.max(day.windSpeedMaxKmh, windSpeedKmh);
+      }
 
       const temperature = numberOrNull(step.data.instant.details.air_temperature);
       if (temperature !== null) {
@@ -401,6 +430,11 @@ async function fetchMetNorwayForecast(
         temperatureMinC: day.min,
         precipitationMm: day.precipitation,
         precipitationProbabilityMax: day.precipitationProbability,
+        relativeHumidityMaxPercent: day.humidityMax,
+        relativeHumidityMinPercent: day.humidityMin,
+        windSpeedMaxKmh: day.windSpeedMaxKmh,
+        sunshineDurationSeconds: null,
+        precipitationHours: null,
         et0Mm: null,
       }));
 
@@ -548,7 +582,7 @@ export async function fetchOpenMeteoForecast(
   locationTimezone = "Asia/Kolkata",
 ): Promise<OpenMeteoForecast> {
   validateCoordinates(latitude, longitude);
-  if (!Number.isInteger(forecastDays) || forecastDays < 3 || forecastDays > 7) {
+  if (!Number.isInteger(forecastDays) || forecastDays < 3 || forecastDays > 11) {
     throw new Error("OPEN_METEO_INVALID_FORECAST_DAYS");
   }
 
@@ -596,6 +630,11 @@ export async function fetchOpenMeteoForecast(
       "temperature_2m_min",
       "precipitation_sum",
       "precipitation_probability_max",
+      "relative_humidity_2m_max",
+      "relative_humidity_2m_min",
+      "wind_speed_10m_max",
+      "sunshine_duration",
+      "precipitation_hours",
       "et0_fao_evapotranspiration",
     ].join(","),
   );
@@ -698,6 +737,11 @@ export async function fetchOpenMeteoForecast(
       precipitationProbabilityMax: numberOrNull(
         daily.precipitation_probability_max?.[index],
       ),
+      relativeHumidityMaxPercent: numberOrNull(daily.relative_humidity_2m_max?.[index]),
+      relativeHumidityMinPercent: numberOrNull(daily.relative_humidity_2m_min?.[index]),
+      windSpeedMaxKmh: numberOrNull(daily.wind_speed_10m_max?.[index]),
+      sunshineDurationSeconds: numberOrNull(daily.sunshine_duration?.[index]),
+      precipitationHours: numberOrNull(daily.precipitation_hours?.[index]),
       et0Mm: numberOrNull(daily.et0_fao_evapotranspiration?.[index]),
     })),
   };

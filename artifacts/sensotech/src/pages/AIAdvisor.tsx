@@ -380,6 +380,75 @@ type RecommendationCard = {
   nextStep: string;
 };
 
+type TenDayPestWatchResponse = {
+  summary: string;
+  assessment: {
+    forecastDaysAvailable: number;
+    modelStatus: string;
+    forecastStatus: string;
+    missingEvidence: string[];
+    recentCropsapRecords: number;
+    savedSatelliteContextAvailable: boolean;
+    farmerScoutingNotesProvided: boolean;
+  };
+  researchCandidates?: Array<{ id: string; title: string; sourceUrl: string; status: string; reportedLeadTime: string; note: string }>;
+  forecast: {
+    provider: string | null;
+    fetchedAt: string | null;
+    requestedDays: number;
+    availableDays: number;
+    missingDates?: string[];
+    days: Array<{
+      date: string;
+      temperatureMaxC: number | null;
+      temperatureMinC: number | null;
+      precipitationMm: number | null;
+      precipitationProbabilityMax: number | null;
+      relativeHumidityMaxPercent: number | null;
+      relativeHumidityMinPercent: number | null;
+      windSpeedMaxKmh: number | null;
+    }>;
+    notice: string;
+  };
+  surveillance: {
+    available: boolean;
+    sourceUrl: string;
+    district?: { id: string; name: string };
+    cropFilter?: { id: string; name: string };
+    records: Array<{
+      id: string;
+      advisoryDate: string;
+      crop: string;
+      pest: string;
+      incidenceStatus: string;
+      district: string;
+      taluka: string;
+      village: string;
+    }>;
+    notice: string;
+  };
+  satellite: {
+    savedAnalysisAvailable: boolean;
+    imageAnalysisAvailable?: boolean;
+    imageAnalysis?: string | null;
+    imageWindow?: { from: string; to: string } | null;
+    images?: Array<{
+      id: string;
+      label: string;
+      source: string;
+      resolution: string;
+      observation: string;
+      mimeType: string;
+      data: string;
+      bounds: [number, number, number, number] | null;
+    }>;
+    unavailableLayers?: string[];
+    completePestWatchPairs?: string[];
+    use: string;
+  };
+  scouting: { farmerNotesProvided: boolean; note: string };
+};
+
 function display(value: number | null, suffix = ""): string {
   return value === null ? "—" : `${value}${suffix}`;
 }
@@ -424,6 +493,10 @@ export default function AIAdvisor({
   } | null>(null);
   const [planning, setPlanning] = useState(false);
   const [planError, setPlanError] = useState("");
+  const [pestWatch, setPestWatch] = useState<TenDayPestWatchResponse | null>(null);
+  const [pestWatchLoading, setPestWatchLoading] = useState(false);
+  const [pestWatchError, setPestWatchError] = useState("");
+  const [scoutingNotes, setScoutingNotes] = useState("");
   const [planSources, setPlanSources] = useState<{ sensorFresh: boolean; weatherAvailable: boolean; satelliteAvailable: boolean; pdkvAdvisories?: PdkvAdvisorySource[]; pdkv2026Recommendations?: PdkvAgresco2026Source[]; mpkv2026Recommendations?: Mpkv2026Source[]; vnmkv2026VarietyReferences?: Vnmkv2026Source[]; dbskkvAgronomy2023Recommendations?: Dbskkv2023Source[]; pocraSoilContext?: PocraSoilSource; cropsapContext?: CropsapSource; ipmContext?: IpmSource; gkmsContext?: GkmsSource; akolaDsaContext?: AkolaDsaSource; mahabeejContext?: MahabeejSource; hortsapContext?: HortsapSource } | null>(null);
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState("");
@@ -604,6 +677,114 @@ export default function AIAdvisor({
       setPlanning(false);
     }
   }, [planning, farmId, currentFarmName, lang, cropTypeInput, cropStage, soilType, irrigationMethod, cropSequence, cropSeason, productionSystem, cropPurpose, farmLocation, farmerCrop, onCropSelected, pocraDistrictCode, pocraTalukaCode, pocraVillageCode, sensor.data, sensor.status, sensor.isFresh, sensor.isDemoFallback, sensor.lastUpdatedAt]);
+
+  const createTenDayPestWatch = useCallback(async () => {
+    if (pestWatchLoading) return;
+    setPestWatchLoading(true);
+    setPestWatchError("");
+    setPestWatch(null);
+    try {
+      // First run a fresh satellite image comparison: earlier baseline vs recent period.
+      const satelliteTo = new Date().toISOString().slice(0, 10);
+      const satelliteFrom = new Date(Date.parse(satelliteTo + "T00:00:00Z") - 29 * 86_400_000)
+        .toISOString()
+        .slice(0, 10);
+      let satellitePayload: {
+        answer?: string;
+        error?: string;
+        from?: string;
+        to?: string;
+        generatedAt?: string;
+        images?: TenDayPestWatchResponse["satellite"]["images"];
+        unavailableLayers?: string[];
+        completePestWatchPairs?: string[];
+      } | null = null;
+      try {
+        const satelliteResponse = await apiFetch("/api/satellite/ask", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            farmId,
+            farmName: currentFarmName,
+            language: lang,
+            intent: "pest-watch",
+            satelliteMode: "sentinel-2",
+            layer: "ndvi",
+            from: satelliteFrom,
+            to: satelliteTo,
+            question: [
+              "Crop: " + (cropTypeInput.trim() || (!sensor.isDemoFallback ? sensor.data.crop : null) || "not confirmed"),
+              "Growth stage: " + cropStage,
+              "Farmer scouting notes: " + (scoutingNotes || "none supplied"),
+              "Compare the earlier baseline and recent field image composites. Flag only possible canopy or vegetation-structure changes for early pest scouting. Do not diagnose or name a pest.",
+            ].join("\n"),
+          }),
+        });
+        const satelliteResult = await satelliteResponse.json().catch(() => ({}));
+        if (!satelliteResponse.ok || !satelliteResult.answer || !Array.isArray(satelliteResult.images) || !satelliteResult.images.length) {
+          throw new Error(satelliteResult.error || "No usable recent satellite image pair was available.");
+        }
+        satellitePayload = satelliteResult;
+      } catch {
+        // Keep weather and CROPSAP analysis usable, but mark satellite imagery unavailable.
+        satellitePayload = null;
+      }
+
+      const response = await apiFetch("/api/farm-ai/pest-watch/10-day", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          farmId,
+          farmName: currentFarmName,
+          language: lang,
+          cropType: cropTypeInput.trim() || (sensor.isDemoFallback ? null : sensor.data.crop),
+          cropStage,
+          farmLocation,
+          scoutingNotes,
+          satelliteImageAnalysis: satellitePayload?.answer ?? "",
+          satelliteImageFrom: satellitePayload?.from ?? "",
+          satelliteImageTo: satellitePayload?.to ?? "",
+          sensorData: sensor.data,
+          sensorStatus: {
+            status: sensor.status,
+            isFresh: sensor.isFresh,
+            isDemoFallback: sensor.isDemoFallback,
+            lastUpdatedAt: sensor.lastUpdatedAt?.toISOString() ?? null,
+          },
+        }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || !payload.assessment || !payload.forecast) {
+        throw new Error(payload.error || "The 10-day pest watch is temporarily unavailable.");
+      }
+      const baseWatch = payload as TenDayPestWatchResponse;
+      setPestWatch({
+        ...baseWatch,
+        satellite: {
+          ...baseWatch.satellite,
+          imageAnalysisAvailable: Boolean(satellitePayload?.images?.length),
+          imageAnalysis: satellitePayload?.answer ?? null,
+          imageWindow: satellitePayload?.from && satellitePayload?.to
+            ? { from: satellitePayload.from, to: satellitePayload.to }
+            : null,
+          images: satellitePayload?.images ?? [],
+          unavailableLayers: satellitePayload?.unavailableLayers ?? [],
+          completePestWatchPairs: satellitePayload?.completePestWatchPairs ?? [],
+          use: satellitePayload
+            ? "Available matched baseline/recent layers were compared for possible vegetation anomalies. Missing layers are not evidence. These signals guide field scouting; they do not identify a pest species. " + baseWatch.satellite.use
+            : "Fresh satellite image comparison was unavailable for this request. No image-based stress hotspot analysis was completed. " + baseWatch.satellite.use,
+        },
+      });
+      const cropToSave = cropTypeInput.trim() || (!sensor.isDemoFallback ? sensor.data.crop?.trim() || "" : "");
+      if (cropToSave && cropToSave !== farmerCrop.trim()) {
+        try { await onCropSelected(cropToSave); } catch { /* Keep the watch result usable if profile sync is unavailable. */ }
+      }
+    } catch (cause) {
+      setPestWatchError(cause instanceof Error ? cause.message : "The 10-day pest watch is temporarily unavailable.");
+    } finally {
+      setPestWatchLoading(false);
+    }
+  }, [pestWatchLoading, farmId, currentFarmName, lang, cropTypeInput, cropStage, farmLocation, scoutingNotes, sensor.data, sensor.status, sensor.isFresh, sensor.isDemoFallback, sensor.lastUpdatedAt, farmerCrop, onCropSelected]);
 
   useEffect(() => {
     if (sensor.loading) return;
@@ -1233,6 +1414,146 @@ export default function AIAdvisor({
               {lang === "hi" ? "फसल चक्र (यदि पता हो)" : lang === "mr" ? "पीक फेरपालट (माहित असल्यास)" : "Crop sequence (optional)"}
               <input value={cropSequence} onChange={(event) => setCropSequence(event.target.value)} placeholder="e.g. Soybean-Wheat" maxLength={160} className="mt-1 w-full rounded-xl border border-white/15 bg-black/30 px-3 py-2.5 text-sm text-white outline-none focus:border-green-500" />
             </label>
+          </div>
+
+          <div className="mt-5 rounded-2xl border border-amber-700/35 bg-amber-950/15 p-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h3 className="text-base font-bold text-amber-100">
+                  {lang === "hi" ? "अगले 10 दिनों का कीट-वॉच" : lang === "mr" ? "पुढील १० दिवसांची कीड-वॉच" : "Next 10-day pest watch"}
+                </h3>
+                <p className="mt-1 text-xs leading-5 text-white/55">
+                  {lang === "hi"
+                    ? "अगले 10 दिनों का मौसम, CROPSAP निगरानी और उपग्रह की पुरानी बनाम हाल की तस्वीरों की तुलना करें। प्रमाणित मॉडल के बिना कीट की संभावना नहीं दिखाई जाएगी।"
+                    : lang === "mr"
+                      ? "पुढील १० दिवसांचे हवामान, CROPSAP निरीक्षण आणि उपग्रह प्रतिमांची जुनी-विरुद्ध-नवीन तुलना एकत्र पाहा. प्रमाणित मॉडेलशिवाय कीड-जोखीम दाखवली जाणार नाही."
+                      : "Compare fresh baseline-vs-recent satellite images with the 10-day weather outlook and crop-matched CROPSAP surveillance. No pest probability is shown until a local model is validated."}
+                </p>
+              </div>
+              <span className="rounded-full border border-amber-500/30 px-2.5 py-1 text-[10px] font-semibold text-amber-200">Early warning · evidence-gated</span>
+            </div>
+            <label className="mt-3 block text-xs text-white/65">
+              {lang === "hi" ? "हाल की खेत-जांच / ट्रैप नोट्स (वैकल्पिक)" : lang === "mr" ? "अलीकडील शेत तपासणी / ट्रॅप नोंदी (पर्यायी)" : "Recent field scouting / trap notes (optional)"}
+              <textarea
+                value={scoutingNotes}
+                onChange={(event) => setScoutingNotes(event.target.value)}
+                maxLength={1200}
+                rows={2}
+                placeholder={lang === "hi" ? "जैसे: 19 दिसंबर को 2 फेरोमोन ट्रैप में 4 पतंगे मिले।" : lang === "mr" ? "उदा. १९ डिसेंबर रोजी २ फेरोमोन ट्रॅपमध्ये ४ पतंग आढळले." : "e.g. 4 moths in 2 pheromone traps during scouting on 19 Dec."}
+                className="mt-1 w-full rounded-xl border border-white/15 bg-black/30 px-3 py-2.5 text-sm text-white outline-none focus:border-amber-500"
+              />
+            </label>
+            <button
+              type="button"
+              onClick={() => void createTenDayPestWatch()}
+              disabled={pestWatchLoading}
+              className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-3 text-sm font-bold text-amber-100 disabled:opacity-50"
+            >
+              {pestWatchLoading
+                ? (lang === "hi" ? "उपग्रह तस्वीरें और 10-दिन का डेटा देख रहे हैं…" : lang === "mr" ? "उपग्रह प्रतिमा आणि १० दिवसांचा डेटा तपासत आहोत…" : "Comparing satellite images + 10-day evidence…")
+                : (lang === "hi" ? "10-दिन का कीट-वॉच बनाएं" : lang === "mr" ? "१० दिवसांची कीड-वॉच तयार करा" : "Generate 10-day pest watch")}
+            </button>
+            {pestWatchError && <p role="alert" className="mt-3 rounded-lg border border-red-500/30 bg-red-950/30 p-2.5 text-xs text-red-200">{pestWatchError}</p>}
+            {pestWatch && (
+              <div className="mt-3 space-y-3">
+                <div className="rounded-xl border border-amber-500/25 bg-black/25 p-3">
+                  <p className="text-sm font-semibold leading-6 text-amber-100">{pestWatch.summary}</p>
+                  <div className="mt-2 flex flex-wrap gap-2 text-[10px] text-white/60">
+                    <span className="rounded-full border border-white/10 px-2 py-1">Weather: {pestWatch.forecast.provider ?? "unavailable"}</span>
+                    <span className="rounded-full border border-white/10 px-2 py-1">Forecast days: {pestWatch.forecast.availableDays}/10</span>
+                    <span className="rounded-full border border-white/10 px-2 py-1">CROPSAP records: {pestWatch.surveillance.records.length}</span>
+                    <span className="rounded-full border border-white/10 px-2 py-1">Pest forecast: not issued</span>
+                  </div>
+                </div>
+                {pestWatch.forecast.days.length > 0 && (
+                  <div>
+                    <p className="mb-2 text-xs font-semibold text-white/75">Weather inputs used for the watch</p>
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+                      {pestWatch.forecast.days.map((day) => (
+                        <div key={day.date} className="rounded-lg border border-white/10 bg-black/20 p-2">
+                          <p className="text-[10px] font-semibold text-white/75">{day.date}</p>
+                          <p className="mt-1 text-xs text-white">{day.temperatureMaxC == null ? "—" : String(day.temperatureMaxC) + "°"} / {day.temperatureMinC == null ? "—" : String(day.temperatureMinC) + "°"}</p>
+                          <p className="mt-1 text-[10px] text-sky-200">Rain {day.precipitationMm == null ? "—" : String(day.precipitationMm) + " mm"}</p>
+                          <p className="text-[10px] text-white/50">RH {day.relativeHumidityMaxPercent == null ? "—" : String(day.relativeHumidityMaxPercent) + "%"}</p>
+                          <p className="text-[10px] text-white/50">Wind {day.windSpeedMaxKmh == null ? "—" : String(day.windSpeedMaxKmh) + " km/h"}</p>
+                        </div>
+                      ))}
+                    </div>
+                    <p className="mt-2 text-[10px] leading-4 text-white/45">{pestWatch.forecast.notice}</p>
+                    {!!pestWatch.forecast.missingDates?.length && <p className="mt-1 text-xs text-amber-100">Missing forecast dates: {pestWatch.forecast.missingDates.join(", ")}</p>}
+                  </div>
+                )}
+                {pestWatch.surveillance.records.length > 0 && (
+                  <div className="rounded-xl border border-white/10 bg-black/20 p-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-semibold text-amber-100">Recent CROPSAP village surveillance</p>
+                      <a href={pestWatch.surveillance.sourceUrl} target="_blank" rel="noreferrer" className="text-[10px] text-amber-200 underline">Official source</a>
+                    </div>
+                    <div className="mt-2 space-y-2">
+                      {pestWatch.surveillance.records.slice(0, 5).map((record) => (
+                        <div key={record.id} className="rounded-lg border border-white/10 p-2">
+                          <p className="text-xs font-semibold text-white">{record.crop} · {record.pest}</p>
+                          <p className="mt-1 text-[10px] text-white/55">{record.advisoryDate} · {record.village}, {record.taluka} · {record.incidenceStatus}</p>
+                        </div>
+                      ))}
+                    </div>
+                    <p className="mt-2 text-[10px] leading-4 text-amber-100/70">{pestWatch.surveillance.notice}</p>
+                  </div>
+                )}
+                {pestWatch.satellite.images && pestWatch.satellite.images.length > 0 && (
+                  <div className="rounded-xl border border-emerald-700/30 bg-emerald-950/15 p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-xs font-semibold text-emerald-100">Satellite image comparison · {pestWatch.satellite.images.length} images</p>
+                      {pestWatch.satellite.imageWindow && <span className="text-[10px] text-white/50">{pestWatch.satellite.imageWindow.from} – {pestWatch.satellite.imageWindow.to}</span>}
+                    </div>
+                    <p className="mt-1 text-[10px] leading-4 text-white/50">Only matching earlier and recent layers support change comparison. Colours are index visualisations, not measured pest counts.</p>
+                    <p className="mt-1 text-xs text-white/70">Complete layer pairs: {pestWatch.satellite.completePestWatchPairs?.length ?? "—"}/5</p>
+                    {!!pestWatch.satellite.unavailableLayers?.length && <p role="status" className="mt-2 text-xs text-amber-100">Missing images (not analysed): {pestWatch.satellite.unavailableLayers.join(", ")}</p>}
+                    <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      {pestWatch.satellite.images.map((image) => (
+                        <figure key={image.id} className="overflow-hidden rounded-lg border border-white/10 bg-black/25">
+                          <img
+                            src={"data:" + image.mimeType + ";base64," + image.data}
+                            alt={image.label}
+                            loading="lazy"
+                            className="block aspect-[4/3] w-full bg-black object-contain"
+                          />
+                          <figcaption className="p-2">
+                            <p className="text-[11px] font-semibold text-white">{image.label}</p>
+                            <p className="mt-1 text-[10px] text-white/45">{image.source} · {image.resolution}</p>
+                            <p className="mt-1 text-[10px] leading-4 text-white/55">{image.observation}</p>
+                          </figcaption>
+                        </figure>
+                      ))}
+                    </div>
+                    {pestWatch.satellite.imageAnalysis && (
+                      <div className="mt-3 rounded-lg border border-white/10 bg-black/20 p-3">
+                        <p className="text-[10px] font-semibold uppercase tracking-wide text-emerald-100/80">AI image comparison</p>
+                        <p className="mt-2 whitespace-pre-wrap text-xs leading-5 text-white/75">{pestWatch.satellite.imageAnalysis}</p>
+                      </div>
+                    )}
+                  </div>
+                )}
+                {!pestWatch.satellite.imageAnalysisAvailable && (
+                  <p className="rounded-lg border border-amber-500/20 bg-amber-950/15 p-2 text-[10px] leading-4 text-amber-100/80">
+                    A usable multi-layer satellite comparison was unavailable for this run. The watch uses weather and surveillance only; it does not claim image-based hotspot detection.
+                  </p>
+                )}
+                {!!pestWatch.researchCandidates?.length && (
+                  <details className="rounded-xl border border-white/10 p-3 text-xs text-white/70">
+                    <summary className="cursor-pointer font-semibold">{lang === "mr" ? "संशोधन मॉडेल (अंदाज नाही)" : lang === "hi" ? "शोध मॉडल (पूर्वानुमान नहीं)" : "Research models — not your farm forecast"}</summary>
+                    {pestWatch.researchCandidates.map((model) => (
+                      <div key={model.id} className="mt-3 border-t border-white/10 pt-2">
+                        <a href={model.sourceUrl} target="_blank" rel="noreferrer" className="font-semibold text-emerald-200 underline">{model.title}</a>
+                        <p className="mt-1">{model.reportedLeadTime}</p>
+                        <p className="mt-1 text-white/50">{model.note}</p>
+                      </div>
+                    ))}
+                  </details>
+                )}
+                <p className="text-[10px] leading-4 text-white/50">{pestWatch.satellite.use} {pestWatch.scouting.note}</p>
+              </div>
+            )}
           </div>
 
           <button type="button" onClick={() => void createActionPlan()} disabled={planning} className="sens-primary-button mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-green-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-50">

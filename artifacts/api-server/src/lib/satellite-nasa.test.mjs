@@ -18,6 +18,7 @@ test("registers unique public NASA GIBS layers", () => {
     "modis-aqua-true-color",
     "viirs-snpp-true-color",
     "landsat-8-9-hls-l30",
+    "hls-s30",
     "modis-terra-ndvi-8day",
     "modis-terra-land-surface-temp",
   ]);
@@ -37,6 +38,8 @@ test("NASA GIBS layer metadata states native resolution and scale limits", () =>
   assert.match(getNasaGibsLayer("modis-terra-land-surface-temp").limitation, /100 hectares/);
   assert.equal(getNasaGibsLayer("landsat-8-9-hls-l30").resolution, "30 m");
   assert.match(getNasaGibsLayer("landsat-8-9-hls-l30").limitation, /4–5 pixels/);
+  assert.equal(getNasaGibsLayer("hls-s30").resolution, "30 m");
+  assert.match(getNasaGibsLayer("hls-s30").limitation, /common 30 m grid/);
 });
 
 

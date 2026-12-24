@@ -5,7 +5,10 @@ import { getSatelliteEvalscript, isSatelliteLayer, type SatelliteLayer } from ".
 import { getSentinel1Evalscript, isSentinel1Layer, type Sentinel1Layer } from "../lib/satellite-sar";
 import { getNasaGibsBounds, getNasaGibsLayer, isNasaGibsLayer, requestNasaGibsImage, type NasaGibsLayer } from "../lib/satellite-nasa";
 import { getSatelliteReportLayerCatalog } from "../lib/satellite-report";
+import { buildSatellitePestWatchWindows, getCompletePestWatchPairs, SATELLITE_PEST_WATCH_LAYER_IDS } from "../lib/satellite-pest-watch";
 import { isEcostressLayer, requestEcostressPreview } from "../lib/satellite-ecostress";
+import { BHOONIDHI_COLLECTIONS, isBhoonidhiConfigured, requestBhoonidhiCollectionPreview } from "../lib/satellite-bhoonidhi";
+import { getNasaHlsLayer, isNasaHlsLayer, requestNasaHlsPreview } from "../lib/satellite-hls";
 import {
   AppEearsTaskSubmissionError,
   getModisFarmSamplePoint,
@@ -541,7 +544,12 @@ router.get("/status", (_req, res) => {
   res.json({
     provider: "Copernicus Data Space Ecosystem",
     collection: "Sentinel-2 L2A + Sentinel-1 GRD",
-    freeProviders: ["NASA GIBS MODIS Terra/Aqua and VIIRS browse imagery"],
+    freeProviders: ["NASA GIBS MODIS Terra/Aqua and VIIRS browse imagery", "ISRO NRSC Bhoonidhi (authenticated account required)"],
+    bhoonidhi: {
+      configured: isBhoonidhiConfigured(),
+      requiredEnvironmentVariables: isBhoonidhiConfigured() ? [] : ["BHOONIDHI_USER_ID", "BHOONIDHI_PASSWORD"],
+      catalogueLayers: BHOONIDHI_COLLECTIONS.map((item) => ({ id: item.id, label: item.label, satellite: item.satellite, resolution: item.resolution })),
+    },
     configured,
     requiredEnvironmentVariables: configured
       ? []
@@ -924,7 +932,7 @@ router.post("/ask", async (req, res) => {
   const from = req.body?.from;
   const to = req.body?.to;
   const language = req.body?.language;
-  const intent = req.body?.intent === "report" ? "report" : "chat";
+  const intent = req.body?.intent === "report" ? "report" : req.body?.intent === "pest-watch" ? "pest-watch" : "chat";
   const farmName =
     typeof req.body?.farmName === "string"
       ? req.body.farmName.trim().slice(0, 120)
@@ -973,6 +981,10 @@ router.post("/ask", async (req, res) => {
     86_400_000;
   if (rangeDays > MAX_DATE_RANGE_DAYS) {
     res.status(400).json({ error: "Choose a date range of 60 days or less." });
+    return;
+  }
+  if (intent === "pest-watch" && rangeDays < 13) {
+    res.status(400).json({ error: "Image-based pest scouting needs at least 14 days so recent imagery can be compared with an earlier baseline." });
     return;
   }
   if (!isAIConfigured()) {
@@ -1081,7 +1093,8 @@ router.post("/ask", async (req, res) => {
       }
     }
 
-    if (intent === "report") {
+    if (intent === "report" || intent === "pest-watch") {
+      const pestWatchMode = intent === "pest-watch";
       const catalog = getSatelliteReportLayerCatalog();
       let totalImageBytes = 0;
       // Fetch at least one representative from every provider before the remaining
@@ -1090,10 +1103,36 @@ router.post("/ask", async (req, res) => {
         ...catalog.filter((item) => item.mode === "sentinel-2").slice(0, 4),
         ...catalog.filter((item) => item.mode === "sentinel-1"),
         ...catalog.filter((item) => item.mode === "nasa-gibs"),
+        ...catalog.filter((item) => item.mode === "nasa-hls"),
+        ...catalog.filter((item) => item.mode === "bhoonidhi"),
         ...catalog.filter((item) => item.mode === "ecostress"),
         ...catalog.filter((item) => item.mode === "sentinel-2").slice(4),
       ];
-      const collected = await mapWithConcurrency(firstByMode, 5, async (item) => {
+      const pestWindows = pestWatchMode ? buildSatellitePestWatchWindows(from, to) : [];
+      const pestLayerIds = SATELLITE_PEST_WATCH_LAYER_IDS;
+      const baselineWindowEnd = pestWindows[0]?.to ?? to;
+      const recentWindowStart = pestWindows[1]?.from ?? from;
+      const reportJobs = pestWatchMode
+        ? pestLayerIds.flatMap((layerId) => pestWindows.map((window) => {
+            const sourceLayer = catalog.find((item) => item.id === layerId);
+            if (!sourceLayer) throw new Error("Pest-watch image layer is missing from the satellite catalogue: " + layerId);
+            return {
+              ...sourceLayer,
+              id: window.id + "-" + sourceLayer.id,
+              layerId: sourceLayer.id,
+              windowLabel: window.label,
+              windowFrom: window.from,
+              windowTo: window.to,
+            };
+          }))
+        : firstByMode.map((item) => ({
+            ...item,
+            layerId: item.layerId ?? item.id,
+            windowLabel: "",
+            windowFrom: from,
+            windowTo: to,
+          }));
+      const collected = await mapWithConcurrency(reportJobs, 5, async (item) => {
         try {
           let imageResponse: Response;
           let observation: string;
@@ -1104,28 +1143,28 @@ router.post("/ask", async (req, res) => {
             bounds = imageBounds;
             imageResponse = await requestSatelliteImage(
               savedBoundary.geometry,
-              item.id as SatelliteLayer,
-              from,
-              to,
+              item.layerId as SatelliteLayer,
+              item.windowFrom,
+              item.windowTo,
               REPORT_IMAGE_DIMENSION,
             );
-            observation = "Sentinel-2 date window: " + from + " to " + to;
+            observation = (item.windowLabel ? item.windowLabel + " · " : "") + "Sentinel-2 best-cloud composite window: " + item.windowFrom + " to " + item.windowTo;
           } else if (item.mode === "sentinel-1") {
             const imageBounds = getExpandedImageBounds(savedBoundary.geometry);
             bounds = imageBounds;
             imageResponse = await requestSentinel1Image(
               savedBoundary.geometry,
-              item.id as Sentinel1Layer,
-              from,
-              to,
+              item.layerId as Sentinel1Layer,
+              item.windowFrom,
+              item.windowTo,
               REPORT_IMAGE_DIMENSION,
             );
-            observation = "Sentinel-1 date window: " + from + " to " + to;
+            observation = (item.windowLabel ? item.windowLabel + " · " : "") + "Sentinel-1 radar composite window: " + item.windowFrom + " to " + item.windowTo;
           } else if (item.mode === "nasa-gibs") {
             const nasaResult = await requestNasaGibsImage(
               savedBoundary.geometry,
-              item.id as NasaGibsLayer,
-              to,
+              item.layerId as NasaGibsLayer,
+              item.windowTo,
             );
             imageResponse = nasaResult.response;
             const nasaBounds = getNasaGibsBounds(savedBoundary.geometry);
@@ -1135,9 +1174,41 @@ router.post("/ask", async (req, res) => {
               nasaBounds.maxLongitude,
               nasaBounds.maxLatitude,
             ];
-            observation = "Latest NASA GIBS catalogue date on or before " + to + ": " + nasaResult.imageDate;
+            observation = "Latest NASA GIBS catalogue date on or before " + item.windowTo + ": " + nasaResult.imageDate;
+          } else if (item.mode === "nasa-hls") {
+            const hlsResult = await requestNasaHlsPreview(
+              savedBoundary.geometry,
+              item.windowFrom,
+              item.windowTo,
+              item.layerId ?? item.id.replace(/^nasa-hls-/, ""),
+            );
+            imageResponse = hlsResult.response;
+            const hlsBounds = getNasaGibsBounds(savedBoundary.geometry);
+            bounds = [
+              hlsBounds.minLongitude,
+              hlsBounds.minLatitude,
+              hlsBounds.maxLongitude,
+              hlsBounds.maxLatitude,
+            ];
+            observation =
+              "NASA HLS CMR-STAC granule " + hlsResult.scene.id +
+              "; collection " + hlsResult.scene.collection +
+              "; acquired " + hlsResult.scene.acquiredAt +
+              (hlsResult.scene.cloudCover === null ? "" : "; cloud cover " + hlsResult.scene.cloudCover + "%");
+          } else if (item.mode === "bhoonidhi" && item.collection) {
+            const bhoonidhiResult = await requestBhoonidhiCollectionPreview(
+              savedBoundary.geometry, item.windowFrom, item.windowTo, item.collection,
+            );
+            imageResponse = bhoonidhiResult.response;
+            // Draw the farm boundary only when the provider supplied a verified scene bbox.
+            bounds = bhoonidhiResult.scene.bounds;
+            observation =
+              "Bhoonidhi scene " + bhoonidhiResult.scene.id +
+              "; collection " + bhoonidhiResult.scene.collection +
+              "; acquired " + bhoonidhiResult.scene.acquiredAt +
+              (bhoonidhiResult.scene.cloudCover === null ? "" : "; cloud cover " + bhoonidhiResult.scene.cloudCover + "%");
           } else {
-            const ecostressResult = await requestEcostressPreview(savedBoundary.geometry, to);
+            const ecostressResult = await requestEcostressPreview(savedBoundary.geometry, item.windowTo);
             imageResponse = ecostressResult.response;
             observation = "ECOSTRESS acquisition date: " + ecostressResult.granule.acquisitionDate;
           }
@@ -1191,15 +1262,29 @@ router.post("/ask", async (req, res) => {
         .filter((image): image is NonNullable<typeof image> => image !== null)
         .sort(
           (left, right) =>
-            catalog.findIndex((item) => item.id === left.id) -
-            catalog.findIndex((item) => item.id === right.id),
+            reportJobs.findIndex((item) => item.id === left.id) -
+            reportJobs.findIndex((item) => item.id === right.id),
         );
-      const unavailableLayers = catalog
+      const unavailableLayers = reportJobs
         .filter((item) => !reportImages.some((image) => image.id === item.id))
         .map((item) => item.label);
       if (!reportImages.length) {
         res.status(502).json({
-          error: "No usable satellite images could be collected for this field report. Check the date range and satellite provider connections.",
+          error: pestWatchMode
+            ? "No usable Sentinel-2/Sentinel-1 images could be collected for the baseline and recent pest-scouting windows. Check the farm boundary, CDSE connection, cloud cover and date range."
+            : "No usable satellite images could be collected for this field report. Check the date range and satellite provider connections.",
+        });
+        return;
+      }
+
+      const completePestWatchPairs = pestWatchMode
+        ? getCompletePestWatchPairs(reportImages.map((image) => image.id))
+        : [];
+      if (pestWatchMode && completePestWatchPairs.length < 2) {
+        res.status(502).json({
+          error: "Not enough matching baseline/recent satellite layers for multi-signal scouting. At least two complete layer pairs are required; weather and surveillance remain available.",
+          completePestWatchPairs,
+          unavailableLayers,
         });
         return;
       }
@@ -1221,7 +1306,9 @@ router.post("/ask", async (req, res) => {
         .join("\n");
       const unavailableContext = unavailableLayers.length
         ? "Unavailable images (not analysed): " + unavailableLayers.join(", ")
-        : "All catalogue layers returned a usable image.";
+        : pestWatchMode
+          ? "All 10 targeted baseline/recent pest-scouting image composites returned a usable image."
+          : "All selected catalogue layers returned a usable image.";
       const systemPrompt = [
         "You are SENSOTECH Multi-Layer Satellite Field Analyst for Indian farmers.",
         "Reply only in " + answerLanguage + ". Use simple, practical words a farmer can understand.",
@@ -1231,16 +1318,26 @@ router.post("/ask", async (req, res) => {
         "Do not infer exact pixel values, area percentages, crop variety, growth stage, plant counts, yield, soil nutrients, pH, EC, or root-zone soil moisture from these rendered browse/index images.",
         "Sentinel-2 indices are canopy/surface proxies. Their palettes are visual ramps, not numerical pixel extraction. Red-edge and SWIR-based indices inherit 20 m source-band detail.",
         "Sentinel-1 radar is affected by vegetation structure, surface roughness, moisture, incidence angle and acquisition conditions; it is not a direct soil moisture test.",
+        "NISAR L4 Volumetric Soil Moisture is a provisional Beta v1.0.0, 100 m surface-moisture product. A rendered JPEG browse is not numerical raster extraction and this report does not receive the paired RQF raster. Do not state numeric moisture values, root-zone moisture, crop irrigation need or field pixel percentages from this preview. Mention it only as dated surface-moisture context and keep its provisional quality limitation visible.",
+        "The NISAR L4 moisture layer is not a pest predictor. It cannot identify a pest or disease. At most, date-matched moisture/environmental anomalies may help prioritise scouting when combined with crop-stage, weather, local pest surveillance and verified field observations.",
         "NASA MODIS/VIIRS layers are coarse regional context. Do not use a 250 m or 1 km image to claim a small farm has a farm-specific pattern. HLS L30 is 30 m and still only supports broad patterns.",
         "ECOSTRESS is an irregular ISS overpass and its image is a browse preview of land-surface skin temperature, not calibrated temperature values, air temperature, leaf temperature or root-zone conditions.",
         "Do not diagnose pests or diseases, confirm nutrient deficiency, or recommend pesticide/chemical use from satellite images. Do not prescribe exact fertilizer quantity or irrigation water/time. Ask for a soil test or field check where needed.",
+        "10-DAY PEST EARLY-WARNING SAFEGUARD: never invent a pest probability, outbreak date or named pest forecast from imagery or weather alone. A genuine next-10-day crop-pest forecast requires an approved crop × pest × region × stage model validated on local observations, a complete forecast horizon, recent location-matched surveillance, and verified field trap/scouting evidence. If any component is missing, return a scouting watch only and explicitly state that no validated pest forecast is issued.",
         "Use the Open-Meteo information only as forecast/model context, never as an on-field weather station or satellite measurement. Do not turn ET0 into an irrigation dose.",
         "If an image is missing, cloudy, blurry, low resolution, outside the farm, or not useful for this farm size, say so. Never pretend every layer was informative.",
         "REPORT STRUCTURE — use these section headings exactly in the selected language:",
         "English: Overall recommendation; Signals across satellite images; What the farmer should check; Practical next steps; Confidence and limitations.",
         "Hindi: कुल सलाह; satellite तस्वीरों से संकेत; किसान को क्या जांचना चाहिए; अगले व्यावहारिक कदम; भरोसा और सीमाएं.",
         "Marathi: एकूण सल्ला; satellite प्रतिमांमधील संकेत; शेतकऱ्याने काय तपासावे; पुढील व्यावहारिक पावले; विश्वास आणि मर्यादा.",
-        "Write a useful but focused report (about 250–450 words). Include only strong, decision-relevant signals; do not list all 45 layers one by one.",
+        "Write a useful but focused report (about 250–450 words). Include only strong, decision-relevant signals; do not list all layers one by one.",
+        ...(pestWatchMode ? [
+          "IMAGE-BASED EARLY PEST SCOUTING MODE: compare each recent composite with the matching earlier baseline composite for exactly the same layer. A broad anomaly must be spatially coherent and supported by more than one suitable optical/radar signal before it becomes a scouting priority.",
+          "Flag only possible early canopy-stress or vegetation-structure anomalies for field scouting. NDVI/NDRE/NDMI and VH changes are not pest-specific and can also reflect crop growth stage, drought, waterlogging, nutrient stress, weeds, harvest, tillage, cloud/shadow or acquisition geometry.",
+          "Never say that a pest has been detected from satellite indices. Do not name a pest species from these satellite images. Explain the likely abiotic confounders and ask for a close-up Camera AI photo, leaf inspection or trap observation to identify the cause.",
+          "A recent-vs-baseline visual change is not a future 10-day outbreak prediction. The weather and surveillance model must separately validate any forward-looking risk.",
+          "Use these report headings: Image comparison; Possible early stress hotspots for scouting; Alternative explanations; What to inspect in the next 48 hours; Confidence and limitations."
+        ] : []),
         "Recommend low-risk field verification first. Never say to apply a product or treatment without adequate evidence.",
         "Always spell the brand name SENSOTECH in uppercase.",
       ].join("\n");
@@ -1248,12 +1345,21 @@ router.post("/ask", async (req, res) => {
         "Create a combined multi-layer field report for " + farmName + ".",
         "Farmer request: " + question,
         "Farm boundary: the saved farm polygon is shown as a red dashed outline on applicable report images in the document. Use only patterns that the image and resolution support.",
-        "Sentinel-2 and Sentinel-1 date window: " + from + " to " + to + ". NASA GIBS uses the latest published image on or before " + to + ". ECOSTRESS may use its latest matching observation within its supported lookback window.",
-        "Images actually included: " + reportImages.length + " of " + catalog.length + ".",
+        pestWatchMode
+          ? "Pest-watch image comparison: baseline window " + from + " to " + baselineWindowEnd + "; recent window " + recentWindowStart + " to " + to + ". Sentinel imagery is a best-cloud composite within each window, not a guaranteed single acquisition date."
+          : "Sentinel-2 and Sentinel-1 date window: " + from + " to " + to + ". NASA GIBS uses the latest published image on or before " + to + ". ECOSTRESS may use its latest matching observation within its supported lookback window.",
+        "Images actually included: " + reportImages.length + " of " + reportJobs.length + ".",
         unavailableContext,
         "Separate Open-Meteo farm weather context (not satellite evidence): " + farmWeatherContext,
         "IMAGE INVENTORY — each numbered item is followed by that exact image in the request:",
         layerInventory,
+        ...(pestWatchMode ? [
+          "This is a targeted pest-scouting time-series, not the full satellite catalogue.",
+          "Complete matched layer pairs: " + completePestWatchPairs.join(", ") + ". A returned pair is not proof of valid cloud-free field pixels or a usable signal. Do not use unmatched images as change evidence.",
+          "The two image windows are explicitly labelled baseline (older) and recent. Compare like-for-like layers only and state when a pair is missing.",
+          "Crop, growth stage and farmer scouting context: " + question,
+          "The images are rendered preview composites. Do not infer exact index values, pixel-level pest counts or disease identity."
+        ] : []),
         "Analyse all supplied images together and provide one coherent recommendation. Do not invent image details. The app will place every included image after your written analysis in the report.",
       ].join("\n");
       const imageParts = reportImages.flatMap((image, index) => [
@@ -1287,8 +1393,9 @@ router.post("/ask", async (req, res) => {
       const sanitized = answer.replace(/Sensotech/gi, "SENSOTECH");
       const generatedAt = new Date().toISOString();
       const sourceName = [...new Set(reportImages.map((image) => image.source))].join(" + ");
-      const layerName =
-        reportImages.length + " of " + catalog.length + " available satellite image layers";
+      const layerName = pestWatchMode
+        ? completePestWatchPairs.length + " of " + pestLayerIds.length + " complete pest-scouting layer pairs; " + reportImages.length + " images returned"
+        : reportImages.length + " of " + catalog.length + " available satellite image layers";
       const advisorContextSaved = await saveSatelliteReportContext(userId, farmId, {
         farmName,
         source: sourceName,
@@ -1303,8 +1410,8 @@ router.post("/ask", async (req, res) => {
       req.log.info(
         {
           farmId,
-          intent: "report",
-          requestedImageCount: catalog.length,
+          intent,
+          requestedImageCount: reportJobs.length,
           generatedImageCount: reportImages.length,
           unavailableImageCount: unavailableLayers.length,
           imageBytes: totalImageBytes,
@@ -1321,10 +1428,11 @@ router.post("/ask", async (req, res) => {
         from,
         to,
         generatedAt,
-        intent: "report",
-        requestedImageCount: catalog.length,
+        intent,
+        requestedImageCount: reportJobs.length,
         availableImageCount: reportImages.length,
         unavailableLayers,
+        ...(pestWatchMode ? { completePestWatchPairs } : {}),
         images: reportImages,
         advisorContextSaved,
       });
@@ -1710,7 +1818,7 @@ router.post("/nasa-gibs/preview", async (req, res) => {
     res.status(400).json({ error: "A valid farm-sized GeoJSON boundary is required." });
     return;
   }
-  if (!isNasaGibsLayer(layer) && !isEcostressLayer(layer)) {
+  if (!isNasaGibsLayer(layer) && !isEcostressLayer(layer) && !isNasaHlsLayer(layer)) {
     res.status(400).json({ error: "Unsupported NASA open-imagery layer." });
     return;
   }
@@ -1726,13 +1834,19 @@ router.post("/nasa-gibs/preview", async (req, res) => {
 
   try {
     const isEcostress = layer === "ecostress-iss-thermal";
+    const isHls = isNasaHlsLayer(layer);
     let response: Response;
     let nasaGibsImageDate: string | null = null;
     let ecostressGranule: { granuleId: string; acquisitionDate: string } | null = null;
+    let hlsScene: Awaited<ReturnType<typeof requestNasaHlsPreview>>["scene"] | null = null;
     if (isEcostress) {
       const result = await requestEcostressPreview(geometry, to);
       response = result.response;
       ecostressGranule = result.granule;
+    } else if (isHls) {
+      const result = await requestNasaHlsPreview(geometry, from, to, layer);
+      response = result.response;
+      hlsScene = result.scene;
     } else {
       const nasaResult = await requestNasaGibsImage(geometry, layer, to);
       response = nasaResult.response;
@@ -1741,7 +1855,7 @@ router.post("/nasa-gibs/preview", async (req, res) => {
     if (!response.ok) {
       const providerMessage = await response.text().catch(() => "");
       req.log.warn({ providerStatus: response.status, providerMessage: providerMessage.slice(0, 400), layer, to, ecostressGranule: ecostressGranule?.granuleId }, "NASA imagery request failed");
-      res.status(response.status === 429 ? 429 : 502).json({ error: isEcostress ? "NASA ECOSTRESS found a scene but could not return its browse preview. Try another date." : "NASA GIBS could not return this layer for the selected date. Try another date or layer." });
+      res.status(response.status === 429 ? 429 : 502).json({ error: isEcostress ? "NASA ECOSTRESS found a scene but could not return its browse preview. Try another date." : isHls ? "NASA HLS found an observation but its farm-area preview is unavailable. Try a wider date range or another HLS product." : "NASA GIBS could not return this layer for the selected date. Try another date or layer." });
       return;
     }
     const contentType = response.headers.get("content-type") || "";
@@ -1757,20 +1871,41 @@ router.post("/nasa-gibs/preview", async (req, res) => {
       return;
     }
     res.setHeader("Content-Type", contentType);
-    res.setHeader("Access-Control-Expose-Headers", "X-Satellite-Bounds, X-Satellite-Source, X-Satellite-Layer, X-Satellite-Date-Range, X-Satellite-Date-Adjusted");
+    res.setHeader("Access-Control-Expose-Headers", "X-Satellite-Bounds, X-Satellite-Source, X-Satellite-Layer, X-Satellite-Date-Range, X-Satellite-Date-Adjusted, X-Satellite-Granule, X-Satellite-Cloud-Cover");
     res.setHeader("Cache-Control", "private, max-age=300");
-    res.setHeader("X-Satellite-Source", layer === "ecostress-iss-thermal" ? "NASA ECOSTRESS · ISS thermal" : "NASA GIBS · " + getNasaGibsLayer(layer).label);
+    res.setHeader("X-Satellite-Source", isEcostress ? "NASA ECOSTRESS · ISS thermal" : isHls && hlsScene ? getNasaHlsLayer(hlsScene.product).label : "NASA GIBS · " + getNasaGibsLayer(layer).label);
     res.setHeader("X-Satellite-Layer", layer);
     const nasaBounds = getNasaGibsBounds(geometry);
     res.setHeader("X-Satellite-Bounds", [nasaBounds.minLongitude, nasaBounds.minLatitude, nasaBounds.maxLongitude, nasaBounds.maxLatitude].join(","));
-    res.setHeader("X-Satellite-Date-Range", ecostressGranule?.acquisitionDate ?? nasaGibsImageDate ?? to);
+    res.setHeader("X-Satellite-Date-Range", ecostressGranule?.acquisitionDate ?? hlsScene?.acquiredAt.slice(0, 10) ?? nasaGibsImageDate ?? to);
     if (nasaGibsImageDate) {
       res.setHeader("X-Satellite-Requested-Date", to);
       res.setHeader("X-Satellite-Date-Adjusted", String(nasaGibsImageDate !== to));
     }
     if (ecostressGranule) res.setHeader("X-Satellite-Granule", ecostressGranule.granuleId);
+    if (hlsScene) {
+      res.setHeader("X-Satellite-Granule", hlsScene.id);
+      if (hlsScene.cloudCover !== null) res.setHeader("X-Satellite-Cloud-Cover", String(hlsScene.cloudCover));
+    }
     res.send(image);
   } catch (error) {
+    if (error instanceof Error && error.message === "NASA_HLS_NO_SCENE") {
+      res.status(404).json({ error: "NASA CMR has no HLS L30/S30 observation intersecting this farm in the selected date range. Widen the range or choose another layer." });
+      return;
+    }
+    if (error instanceof Error && error.message === "NASA_HLS_NO_LOCAL_IMAGE") {
+      res.status(404).json({ error: "NASA HLS observations were found, but no usable farm-area browse image was available for their acquisition dates. Try a wider date range." });
+      return;
+    }
+    if (error instanceof Error && error.message === "NASA_HLS_RATE_LIMIT") {
+      res.status(429).json({ error: "NASA HLS imagery is temporarily rate-limited. Please retry shortly." });
+      return;
+    }
+    if (error instanceof Error && error.message.startsWith("NASA_HLS_SEARCH_FAILED_")) {
+      req.log.error({ err: error, layer, from, to }, "NASA HLS CMR-STAC search failed");
+      res.status(502).json({ error: "NASA HLS observation availability could not be checked. Please retry shortly." });
+      return;
+    }
     if (error instanceof Error && error.message === "ECOSTRESS_NO_SCENE") {
       res.status(404).json({ error: "No ECOSTRESS observation with a browse preview was found for this farm in the 60 days up to the selected date. Try an earlier date." });
       return;

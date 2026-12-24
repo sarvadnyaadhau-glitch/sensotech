@@ -31,6 +31,28 @@ This provider requires no API key or Render secret. SENSOTECH reads each layer's
 
 NASA GIBS documentation: https://nasa-gibs.github.io/gibs-api-docs/access-basics/ (WMS GetCapabilities publishes each layer's time dimension, including default and time extent.)
 
+## NASA HLS v2.0 — L30 and S30 acquisition-aware imagery
+
+SENSOTECH provides two harmonized optical products through NASA's public CMR-STAC catalogue and NASA GIBS farm-area WMS rendering:
+
+| Product | CMR-STAC collection | Sensor | Harmonized grid |
+|---|---|---|---|
+| HLS L30 | `HLSL30_2.0` | Landsat 8/9 OLI | 30 m |
+| HLS S30 | `HLSS30_2.0` | Sentinel-2 MSI | 30 m |
+
+Workflow:
+1. Search NASA CMR-STAC for the selected product, saved farm geometry and requested date range.
+2. Keep actual intersecting granule IDs, acquisition timestamps and cloud-cover metadata.
+3. Try the newest acquisitions first.
+4. Render a farm-area image through the corresponding NASA GIBS layer at the granule's actual acquisition date. The app does not stretch a full 110 km tile browse thumbnail over a small farm.
+5. If CMR has no intersecting granule or GIBS has no usable local pixels for the matching date, return an explicit no-image state instead of a placeholder.
+
+The L30 and S30 products share a 30 m harmonized grid; HLS S30 is **not native 10 m Sentinel-2 imagery**. A 30 m pixel covers 900 m², so small farms contain only a few nominal pixels. Use HLS for broad crop/vegetation trends and consistent cross-sensor time-series context, not plant-level pest diagnosis or exact field prescriptions.
+
+This integration uses CMR granule metadata plus public GIBS browse rendering. It does **not** download or numerically process HLS COG reflectance bands or the Fmask quality layer. Calibrated vegetation-index calculations, farm-polygon zonal statistics and cloud/QA masking require a separate Earthdata-authenticated COG pipeline; browse PNG colours must never be treated as raw reflectance values.
+
+NASA HLS v2.0 data documentation: https://hls.gsfc.nasa.gov/data-products/ and https://hls.gsfc.nasa.gov/data-tools/. CMR-STAC search: https://cmr.earthdata.nasa.gov/stac/LPCLOUD/search. HLS L30/S30 browse layers: https://nasa-gibs.github.io/gibs-api-docs/.
+
 ## MODIS Terra + Aqua numerical intelligence (NASA AppEEARS)
 
 SENSOTECH adds an optional numerical MODIS workflow alongside the existing NASA GIBS browse-image layers. It uses NASA LP DAAC AppEEARS point extraction (not the GIBS PNG) to retrieve quality-flagged values for a reproducible interior sample point in the saved farm boundary.
@@ -232,3 +254,59 @@ Official references:
 - Tile usage policy: https://operations.osmfoundation.org/policies/tiles/
 - Copyright and ODbL attribution: https://www.openstreetmap.org/copyright
 - OSM export/embed guide: https://wiki.openstreetmap.org/wiki/Export
+
+
+## ISRO NRSC Bhoonidhi — NISAR L4 soil-moisture context
+
+The satellite field-report catalogue can optionally request authenticated Bhoonidhi browse previews when the API service has both server-side credentials configured:
+
+- Render environment variables: `BHOONIDHI_USER_ID` and `BHOONIDHI_PASSWORD`. Never put these values in source code, a browser bundle, or a chat message.
+- The API dynamically discovers Bhoonidhi STAC collections and supports the NISAR L4 soil-moisture collection aliases `NISAR_SSAR_SoilMoisture` and `NISAR_SSAR-Beta_SoilMoisture` only when the provider reports them as available.
+- The product is the ISRO NISAR L4 Volumetric Soil Moisture 100 m Beta v1.0.0 product. It is provisional and represents surface soil moisture derived using an active-passive approach (NISAR S-band SAR with SMAP L-band brightness-temperature input).
+- The layer is supplementary environmental context. It is not root-zone moisture, an irrigation prescription, a pest indicator, or a soil NPK/pH/EC measurement.
+- A JPEG browse image can be attached to the report when the provider exposes a usable preview. The current preview route does **not** download or numerically process the full GeoTIFF + Retrieval Quality Flag (RQF) pair. Do not infer numeric pixel values, percentages, or farm-specific moisture zones from the JPEG.
+- Any future numeric analysis must ingest the original GeoTIFF and its matching RQF GeoTIFF together, set fill values to no-data, use RQF 0 as the primary quantitative class, treat RQF 1/2 as texture-limit constrained, RQF 3/4 as qualitative caution, and exclude RQF 5. The product documentation notes known limitations for dense vegetation, steep slopes, nearby water and recent standing water/rain.
+- Always show the actual acquisition date. Do not label the processing date as the observation date.
+
+Official Bhoonidhi portal and API documentation:
+- https://bhoonidhi.nrsc.gov.in/
+- https://bhoonidhi.nrsc.gov.in/bhoonidhi-api/
+
+## Ten-day pest early-warning workflow
+
+SENSOTECH's primary satellite/agronomy objective is early warning for crop-pest risk up to 10 days ahead. The Farm AI 10-day Pest Watch now requests a targeted, fresh satellite image time-series before combining it with the forecast and surveillance data:
+
+- A 30-day image comparison is split into two adjacent 15-day windows: an earlier baseline and a recent window. Each uses the same five layers in both windows: Sentinel-2 true colour, NDVI, NDRE, NDMI and Sentinel-1 VH radar backscatter. The API uses best-cloud mosaicking within each time window; these are window composites, not guaranteed single-scene acquisitions.
+- The baseline and recent image for each layer are returned as a side-by-side pair. Gemini vision compares the previews and can flag possible spatially coherent canopy/vegetation-structure anomalies for field scouting. Missing, cloudy or unusable layers are explicitly reported.
+- Image anomalies are not pest-specific. Crop stage, drought, waterlogging, nutrient stress, weeds, harvest/tillage, cloud/shadow and radar geometry can produce similar signals. Satellite previews cannot name a pest species or prove an infestation. A close-up Camera AI image, leaf inspection or trap observation is needed to investigate a hotspot.
+- A location-based weather forecast for up to 10 days, including daily temperature, rainfall, rainfall probability, humidity and wind fields when the provider returns them. A fallback provider may return fewer than 10 forecast days; the API reports the actual count.
+- Recent, location/crop-filtered CROPSAP village surveillance records. These are dated village observations, not a diagnosis or prediction for the selected farm.
+- The latest saved satellite report context and optional farmer-entered scouting/trap notes. Farmer-reported notes are not automatically treated as independently verified trap observations. NISAR L4 surface moisture is contextual only and cannot identify a pest or predict an outbreak by itself.
+
+**Important model gate:** The current code intentionally does not issue a pest probability, named 10-day outbreak prediction, or outbreak date. No locally validated crop × pest × region × growth-stage model is registered in the production code, and historical research coefficients must not be copied into a commercial model without checking data rights/licensing and local validation. Until an approved model is trained/validated against suitable Maharashtra field observations and live trap/scouting evidence, the UI shows a scouting watch only and states that no pest forecast is issued.
+
+A future model must be validated separately for each supported crop/pest/region/stage combination, compared against a holdout season/area, calibrated, and monitored for false alarms and missed outbreaks before it can issue risk levels. Weather favourability or satellite anomalies alone are not a pest forecast.
+
+
+### Pest prediction model development (research-only)
+
+Target: independently validated warnings 8–10 calendar days before a verified crop-specific pest threshold event. The weather window now requests 11 dates including today and retains tomorrow through day 10 in IST, rejecting duplicate or missing dates. This is a weather horizon, not proof of achievable forecast lead time.
+
+- [ICAR-NRIIPM Cotton Pink Bollworm Forecasting System](https://nriipm.res.in/CPBFS/Default.aspx) and [methodology](https://nriipm.res.in/CPBFS/Method1.aspx): Maharashtra cotton candidate, provider describes 1–2 week forecasts. Requires eight inputs; daily weather data alone cannot reproduce the model. Obtain approved model access, predictor time windows, climatology, RH statistic and MAI/SMI definitions from ICAR before any automated submission. [Provider disclaimer](https://nriipm.res.in/CPBFS/Disclaimer.aspx) requires field verification.
+- [Akola cotton sucking pest forewarning research (2018)](https://doi.org/10.54386/jam.v20i1.507): reports two to three weeks lead for aphids, thrips and leafhopper outcomes using historical data; reproduce study equations and evaluate on newer field observations before use.
+
+Validation protocol: acquire time-stamped field-level positive **and negative** scouting/trap observations, sowing dates, crop stages, pest identity and a defined threshold, with archived weather forecasts as issued at each cutoff (not hindsight weather). Separate farms/seasons between training, calibration and holdout, prevent future-data leakage, compare against seasonal and persistence baselines, measure event recall at >=8 and >=10 days, false alerts per field-week and precision; report missing observations and lead-time distribution. No deployment until an agronomist reviews the input contract and prospective local holdout performance. The CROPSAP advisory register alone is not a complete incidence dataset; no advisory must never be treated as no pest.
+
+
+#### ICAR-CICR experimental pink bollworm thermal model
+
+Source: [Field phenology study, Scientific Reports 2021](https://doi.org/10.1038/s41598-020-80184-6). The study calibrated 13/34 °C cutoffs and used a single-sine horizontal upper cutoff to accumulate approximately 500 ± 10 Celsius-degree-days between consecutive male-moth catch peaks. The offline `pink-bollworm-phenology.ts` calculation uses these research parameters and requires a documented, previously verified peak, a confirmation date not after the last complete observed day, and contiguous observed and ten future temperature dates without duplicates. It excludes the peak day explicitly; compare this convention with the source implementation. It returns only potential thermal milestones after the cutoff, not an outbreak, probability, ETL or advice. The model is not invoked by a production API; synthetic tests are mathematical checks, not accuracy evidence. A field peak is not equivalent to initial infestation. Real-world issue timestamps, location, variety, crop-stage and intervention data need to be retained for independent lead-time and false-alarm validation before activation.
+
+Data access: seek ICAR-CICR Nagpur support (official contact: https://aiccip.cicr.org.in/contact-us/) for anonymized daily/weekly paired trap, phenology and weather records, sampling intervals, model validation data and the original degree-day convention. Seek ICAR-NRIIPM CPBFS authorised programmatic model access and predictor definitions (https://nriipm.res.in/CPBFS/disclaimer.aspx). Seek PDKV Akola surveillance and field-season ground truth (https://www.pdkv.ac.in/?page_id=3238). No access or data-sharing agreement is assumed.
+
+
+#### Soybean, pigeonpea and chickpea research candidates
+
+The research catalogue matches exact Marathi/Hindi/English crop aliases for these additional crops. Source geography and outcome are preserved; these are not production risk models. The soybean range comparison functions (girdle beetle weekly peak-weather profile and rust hourly canopy wetness conditions) are offline only. They require explicit source-compatible observations; no matches or missing inputs can certify safety. The former uses published peak SMW 34–37 ranges and two lag weeks; the latter checks three or more consecutive documented wet hours within the bulletin's descriptive temperature/RH ranges. These are conservative comparison conventions, not validated predictive thresholds. An independently verified leaf-wetness model or field measurements are required; routine weather forecast humidity is insufficient. Neither comparison returns a probability, incidence estimate, pest diagnosis or treatment. No 8–10 day local validation exists.
+
+Sources and limitations: [soybean girdle beetle](https://doi.org/10.54386/jam.v23i2.65), [soybean pod borer](https://doi.org/10.54386/jam.v21i4.286), [ICAR-CRIDA semilooper](https://www.icar-crida.res.in/assets_c/img/Annualreports/AR21.pdf#page=46) (one-week potential), [soybean rust extension bulletin](https://icar-nsri.res.in/pdfdoc/ExtensionBulletin2021E.pdf#page=37), [PDKV Akola pulses study](https://www.pdkv.ac.in/pkv_journal/PKVResJ-Vol.34%28II%29-2010.pdf#page=108), [pigeonpea sterility mosaic](https://doi.org/10.56093/ijas.v90i10.107971) (viral/mite-vectored), [ICRISAT Phytophthora research](https://oar.icrisat.org/11479/1/Sharma%20et%20al%2C%202019%20_Bali%20_Digitally%20enabled%20climate.pdf#page=1) (oomycete, not true fungus), [Rahuri chickpea pod borer](https://doi.org/10.5958/0974-8172.2020.00053.X), [chickpea dry root rot](https://doi.org/10.1038/s41598-021-85928-6) (seasonal ANN, not daily forecast). Require source weights, aggregation, outcomes and contemporary independent Vidarbha holdouts before registration.

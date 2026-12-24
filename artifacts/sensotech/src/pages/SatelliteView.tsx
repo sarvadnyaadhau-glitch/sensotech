@@ -135,7 +135,8 @@ const NASA_OPEN_LAYERS = [
   { id: "modis-terra-true-color", label: "MODIS Terra · True colour", description: "250 m · Daily regional context", note: "NASA GIBS browse imagery. A 250 m pixel covers 6.25 hectares; small farms may occupy only part of one pixel. Do not use this for field-level diagnosis." },
   { id: "modis-aqua-true-color", label: "MODIS Aqua · True colour", description: "250 m · Daily regional context", note: "NASA GIBS browse imagery. A 250 m pixel covers 6.25 hectares; small farms may occupy only part of one pixel. Do not use this for field-level diagnosis." },
   { id: "viirs-snpp-true-color", label: "VIIRS SNPP · True colour", description: "375 m · Daily regional context", note: "Coarse regional browse imagery; it cannot resolve individual small farms or diagnose crop stress within a field." },
-  { id: "landsat-8-9-hls-l30", label: "Landsat 8/9 · HLS L30", description: "30 m · Harmonized surface reflectance", note: "NASA HLS L30 is a 30 m harmonized surface-reflectance product derived from Landsat 8/9. A 30 m pixel covers 900 m², so a one-acre field contains only about 4–5 pixels. Use for broad field patterns, not plant-level diagnosis or exact fertilizer decisions." },
+  { id: "landsat-8-9-hls-l30", label: "NASA HLS L30 · Landsat 8/9", description: "30 m · Harmonized optical time series", note: "NASA HLS v2.0 L30 is harmonized Landsat 8/9 surface reflectance on a common 30 m grid. SENSOTECH finds farm-intersecting granules through NASA CMR-STAC, then renders the matching acquisition date for the farm area through NASA GIBS. A 30 m pixel covers 900 m²; small fields contain few pixels." },
+  { id: "hls-s30", label: "NASA HLS S30 · Sentinel-2", description: "30 m · Harmonized optical time series", note: "NASA HLS v2.0 S30 harmonizes Sentinel-2 reflectance to the common 30 m HLS grid; this is not native Sentinel-2 10 m. SENSOTECH uses the actual CMR-STAC acquisition date for the farm-area GIBS preview. The image is browse context, not calibrated pixel analytics." },
   { id: "ecostress-iss-thermal", label: "ECOSTRESS · ISS thermal LST", description: "70 m · Instantaneous surface temperature", note: "NASA ECOSTRESS measures instantaneous land-surface (skin) temperature from the International Space Station at 70 m. Overpass times and coverage are irregular, and thermal infrared cannot see through clouds. This is a tile-level public browse PNG preview, not calibrated pixel-value analysis or air/leaf temperature. The latest matching observation within 60 days of the selected date is used." },
   { id: "modis-terra-ndvi-8day", label: "MODIS Terra · NDVI (8-day)", description: "250 m · Regional vegetation trend", note: "This 8-day NDVI product is regional context. A 250 m pixel covers 6.25 hectares and is too coarse to diagnose most small farms individually." },
   { id: "modis-terra-land-surface-temp", label: "MODIS Terra · Daytime surface temperature", description: "1 km · Regional heat pattern", note: "A 1 km pixel covers 100 hectares. This is regional land-surface heat context, not crop-leaf temperature or farm soil temperature." },
@@ -195,7 +196,7 @@ const SATELLITE_AI_COPY: Record<
       "Can this image confirm pest or disease?",
       "What should I check on the farm next?"
     ],
-    reportPrompt: "Analyse every available Sentinel-2, Sentinel-1, NASA GIBS and ECOSTRESS image layer for this saved farm boundary. Compare the evidence and prepare one practical, cautious field report.",
+    reportPrompt: "Analyse every available Sentinel-2, Sentinel-1, NASA HLS, NASA GIBS, ISRO NRSC Bhoonidhi and ECOSTRESS image layer for this saved farm boundary. Compare the evidence and prepare one practical, cautious field report.",
     reportReady: "Combined report generated from all satellite layers that returned usable images."
   },
   hi: {
@@ -215,7 +216,7 @@ const SATELLITE_AI_COPY: Record<
       "Kya is image se pest ya disease confirm ho sakta hai?",
       "Ab khet mein mujhe kya check karna chahiye?"
     ],
-    reportPrompt: "Is saved farm boundary ke liye available Sentinel-2, Sentinel-1, NASA GIBS aur ECOSTRESS ki har image layer analyse karein. Sabka comparison karke practical aur safe field report banayein.",
+    reportPrompt: "Is saved farm boundary ke liye available Sentinel-2, Sentinel-1, NASA HLS, NASA GIBS, ISRO NRSC Bhoonidhi aur ECOSTRESS ki images compare karke practical aur safe field report banayein.",
     reportReady: "Jitni satellite layers ki usable images mili, un sabka combined report ban gaya hai."
   },
   mr: {
@@ -235,7 +236,7 @@ const SATELLITE_AI_COPY: Record<
       "या प्रतिमेतून कीड किंवा रोग निश्चित होतो का?",
       "आता शेतात काय तपासावे?"
     ],
-    reportPrompt: "या जतन केलेल्या शेतसीमेतील उपलब्ध Sentinel-2, Sentinel-1, NASA GIBS आणि ECOSTRESS च्या सर्व प्रतिमा तपासा. त्यांची तुलना करून व्यावहारिक आणि सुरक्षित अहवाल तयार करा.",
+    reportPrompt: "या जतन केलेल्या शेतसीमेतील Sentinel-2, Sentinel-1, NASA HLS, NASA GIBS, ISRO NRSC Bhoonidhi आणि ECOSTRESS यांच्या उपलब्ध प्रतिमा तपासून व्यावहारिक व सुरक्षित अहवाल तयार करा.",
     reportReady: "उपलब्ध satellite layers च्या सर्व वापरण्यायोग्य प्रतिमांचा एकत्रित अहवाल तयार झाला."
   }
 };
@@ -718,6 +719,7 @@ export default function SatelliteView({
   const [imageryBounds, setImageryBounds] = useState<[number, number, number, number] | null>(null);
   const [imageryRange, setImageryRange] = useState("");
   const [imagerySource, setImagerySource] = useState("");
+  const [imageryMetadata, setImageryMetadata] = useState("");
   const [imageryError, setImageryError] = useState<string | null>(null);
   const [satelliteAIQuestion, setSatelliteAIQuestion] = useState("");
   const [satelliteAIMessages, setSatelliteAIMessages] = useState<SatelliteAIMessage[]>([]);
@@ -1083,11 +1085,15 @@ export default function SatelliteView({
     if (!geometry || !boundarySaved) return;
     setIsLoadingImage(true);
     setImageryError(null);
+    setImageryUrl(null);
+    setImageryBounds(null);
+    setImageryMetadata("");
     try {
+      const isHlsSelection = nasaOpenLayer === "landsat-8-9-hls-l30" || nasaOpenLayer === "hls-s30";
       const response = await apiFetch("/api/satellite/nasa-gibs/preview", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ geometry, layer: nasaOpenLayer, from: dateTo, to: dateTo }),
+        body: JSON.stringify({ geometry, layer: nasaOpenLayer, from: isHlsSelection ? dateFrom : dateTo, to: dateTo }),
       });
       if (!response.ok) {
         const payload = (await response.json().catch(() => ({}))) as { error?: string };
@@ -1110,11 +1116,23 @@ export default function SatelliteView({
       setImageryRange(
         nasaOpenLayer === "ecostress-iss-thermal"
           ? "ECOSTRESS acquisition " + acquiredDate
-          : nasaDateAdjusted
+          : nasaOpenLayer === "landsat-8-9-hls-l30" || nasaOpenLayer === "hls-s30"
+            ? "HLS acquisition " + acquiredDate
+            : nasaDateAdjusted
             ? "Latest available: " + acquiredDate + " (up to " + dateTo + ")"
             : "Latest available: " + acquiredDate,
       );
       setImagerySource(response.headers.get("x-satellite-source") || "NASA GIBS");
+      const hlsGranule = response.headers.get("x-satellite-granule");
+      const hlsCloudCover = response.headers.get("x-satellite-cloud-cover");
+      setImageryMetadata(
+        isHlsSelection
+          ? [
+              hlsGranule ? "Granule " + hlsGranule : "",
+              hlsCloudCover !== null ? "Cloud cover " + hlsCloudCover + "%" : "",
+            ].filter(Boolean).join(" · ")
+          : "",
+      );
     } catch (error) {
       setImageryError(error instanceof Error ? error.message : "NASA GIBS imagery is unavailable.");
     } finally {
@@ -1192,7 +1210,7 @@ export default function SatelliteView({
           Array.isArray(payload.unavailableLayers) ? payload.unavailableLayers : [],
         );
         setSatelliteReportRequestedCount(
-          Number.isFinite(payload.requestedImageCount) ? Number(payload.requestedImageCount) : 45,
+          Number.isFinite(payload.requestedImageCount) ? Number(payload.requestedImageCount) : 54,
         );
         setSatelliteReportGeneratedAt(payload.generatedAt || new Date().toISOString());
         setSatelliteReportFrom(payload.from || dateFrom);
@@ -1258,7 +1276,7 @@ export default function SatelliteView({
 <body>
   <h1>SENSOTECH — ${escapeHtml(currentFarmName)}</h1>
   <h2>Multi-layer satellite field report</h2>
-  <p class="meta">${escapeHtml(dateLabel)} · ${satelliteReportImages.length}/${satelliteReportRequestedCount || 45} images included · Generated: ${escapeHtml(satelliteReportGeneratedAt || "")}</p>
+  <p class="meta">${escapeHtml(dateLabel)} · ${satelliteReportImages.length}/${satelliteReportRequestedCount || 54} images included · Generated: ${escapeHtml(satelliteReportGeneratedAt || "")}</p>
   <section class="report-text">${escapeHtml(satelliteReport)}</section>
   <section>
     <h2>Satellite image evidence</h2>
@@ -1639,7 +1657,7 @@ export default function SatelliteView({
               </div>
               <h2 className="text-lg font-bold text-white">Generate a real satellite view</h2>
               <p className="mt-1 text-sm text-white/55">
-                Choose Sentinel optical, Sentinel radar, or NASA open imagery including Landsat, MODIS, VIIRS and ECOSTRESS. ECOSTRESS uses NASA Earthdata granule discovery and a public browse preview.
+                Choose Sentinel optical, Sentinel radar, NASA HLS L30/S30, or regional MODIS/VIIRS imagery. HLS uses CMR-STAC acquisition discovery and a matching farm-area NASA GIBS preview; ECOSTRESS uses NASA Earthdata granule discovery.
               </p>
 
               <div className="satellite-mode-switch mt-4" role="group" aria-label="Satellite imagery source">
@@ -1738,7 +1756,7 @@ export default function SatelliteView({
         );
       })}
     </div>
-    <p className="rounded-lg border border-amber-300/15 bg-amber-400/5 p-3 text-[10px] leading-relaxed text-amber-100/75">SENSOTECH checks NASA GIBS dates for the selected layer, then tests up to 12 recent published dates for usable pixels around this farm. It displays the actual date of the first usable image. If all recent dates are blank or cloud-obscured, it reports that instead of showing a black image. MODIS/VIIRS provide coarse regional context (250 m–1 km). ECOSTRESS automatically selects the newest matching local observation within its 60-day search window; it shows surface skin temperature, not air or leaf temperature. For field-scale crop analysis, use Sentinel-2 and ground sensor readings.</p>
+    <p className="rounded-lg border border-amber-300/15 bg-amber-400/5 p-3 text-[10px] leading-relaxed text-amber-100/75">For HLS L30/S30, SENSOTECH first discovers real farm-intersecting granules in NASA CMR-STAC, then renders the matching acquisition date for this farm area. Select a date range to find the newest usable observation; the displayed date is the actual granule acquisition date. HLS is 30 m, not native 10 m Sentinel-2. MODIS/VIIRS remain coarse regional context (250 m–1 km). ECOSTRESS uses its actual ISS acquisition date and measures surface skin temperature, not air or leaf temperature. Images are browse previews, not calibrated farm-pixel measurements.</p>
   </div>
 )}
 
@@ -1747,8 +1765,8 @@ export default function SatelliteView({
                 <p className="mt-1 text-[10px] leading-relaxed text-white/55">{satelliteMode === "sentinel-2" ? selectedLayer.note : satelliteMode === "sentinel-1" ? selectedSentinel1Layer.note : selectedNasaOpenLayer.note}</p>
               </div>
 
-              <div className={`mt-4 grid ${satelliteMode === "nasa-gibs" ? "grid-cols-1" : "grid-cols-2"} gap-3`}>
-                {satelliteMode !== "nasa-gibs" && (
+              <div className={`mt-4 grid ${satelliteMode === "nasa-gibs" && nasaOpenLayer !== "landsat-8-9-hls-l30" && nasaOpenLayer !== "hls-s30" ? "grid-cols-1" : "grid-cols-2"} gap-3`}>
+                {(satelliteMode !== "nasa-gibs" || nasaOpenLayer === "landsat-8-9-hls-l30" || nasaOpenLayer === "hls-s30") && (
                   <label className="block text-xs text-white/55">
                     From
                     <input
@@ -1767,11 +1785,11 @@ export default function SatelliteView({
                   </label>
                 )}
                 <label className="block text-xs text-white/55">
-                  {satelliteMode === "nasa-gibs" ? "Latest image up to" : "To"}
+                  {satelliteMode === "nasa-gibs" && nasaOpenLayer !== "landsat-8-9-hls-l30" && nasaOpenLayer !== "hls-s30" ? "Latest image up to" : "To"}
                   <input
                     type="date"
                     value={dateTo}
-                    min={satelliteMode === "nasa-gibs" ? undefined : dateFrom}
+                    min={satelliteMode === "nasa-gibs" && nasaOpenLayer !== "landsat-8-9-hls-l30" && nasaOpenLayer !== "hls-s30" ? undefined : dateFrom}
                     max={localDateValue(today)}
                     onChange={(event) => {
                       setDateTo(event.target.value);
@@ -1836,6 +1854,9 @@ export default function SatelliteView({
                     <div>
                       <p className="text-xs font-bold text-green-100">{(satelliteMode === "sentinel-2" ? selectedLayer.label : satelliteMode === "sentinel-1" ? selectedSentinel1Layer.label : selectedNasaOpenLayer.label) + " layer"}</p>
                       <p className="text-[10px] text-white/45">{imagerySource} · {imageryRange}</p>
+                      {imageryMetadata && (
+                        <p className="mt-1 max-w-full break-words text-[9px] text-white/35" title={imageryMetadata}>{imageryMetadata}</p>
+                      )}
                     </div>
                     <span className="rounded-full px-2 py-1 text-[9px] font-semibold text-green-200" style={{ background: "rgba(74,222,128,0.1)" }}>
                       Satellite result
@@ -2245,7 +2266,7 @@ export default function SatelliteView({
                   </button>
                 </div>
                 <p className="mb-3 text-[10px] text-white/40">
-                  {SATELLITE_AI_COPY[lang].reportReady} · {satelliteReportImages.length}/{satelliteReportRequestedCount || 45} satellite images included · {satelliteReportFrom || dateFrom} – {satelliteReportTo || dateTo}
+                  {SATELLITE_AI_COPY[lang].reportReady} · {satelliteReportImages.length}/{satelliteReportRequestedCount || 54} satellite images included · {satelliteReportFrom || dateFrom} – {satelliteReportTo || dateTo}
                 </p>
                 <div className="whitespace-pre-wrap text-sm leading-relaxed text-white/85">{satelliteReport}</div>
 

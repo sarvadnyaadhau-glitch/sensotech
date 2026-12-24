@@ -12,7 +12,7 @@ import { buildIpmContext } from "../lib/agronomy/icar-nriipm-ipm";
 import { buildDbskkvAgronomy2023Context } from "../lib/agronomy/dbskkv-agronomy-2023";
 import { buildCameraScanContext } from "../lib/camera-ai-context";
 import { buildFarmAiActionPlanSourceMetadata } from "../lib/farm-ai-source-metadata";
-import { fetchImdGkmsBulletin, type ImdGkmsSource } from "../lib/agronomy/imd-gkms-bulletins";
+import { fetchImdGkmsBulletin, matchMaharashtraDistrict, type ImdGkmsSource } from "../lib/agronomy/imd-gkms-bulletins";
 import { buildAkolaDsa2025_26Context } from "../lib/agronomy/maharashtra-dsa-akola-2025-26";
 import { buildMahabeejContext } from "../lib/agronomy/mahabeej-seed-portfolio";
 import { buildHortsapHistoricalContext } from "../lib/agronomy/hortsap-historical-2025";
@@ -22,6 +22,7 @@ import { buildMahavedhWeatherSourceReference } from "../lib/agronomy/mahavedh-we
 import { buildMaharashtraMarketPriceSourceReference } from "../lib/agronomy/msamb-agmarknet-market-reference";
 import { fetchMsambDailyMarketPriceSnapshot } from "../lib/agronomy/msamb-market-prices";
 import { buildFarmRecommendationEvidenceContext } from "../lib/agronomy/farm-recommendation-evidence";
+import { buildTenDayPestWatchReadiness, selectFuturePestWatchDays, buildPestForecastResearchCandidates } from "../lib/pest-watch";
 
 const router = Router();
 const gsdaGroundwaterSource = buildGsdaGroundwaterReference();
@@ -36,7 +37,7 @@ router.get("/market-prices/msamb", async (req, res) => {
   }
   try {
     const snapshot = await fetchMsambDailyMarketPriceSnapshot();
-    res.setHeader("Cache-Control", "private, max-age=60");
+    res.setHeader("Cache-Control", "no-store");
     res.json(snapshot);
   } catch (error: unknown) {
     req.log.warn(
@@ -702,6 +703,152 @@ async function createActionPlan(context: ReturnType<typeof buildFarmContext>, la
     hortsapContext: hortsapContext.source,
   };
 }
+
+router.post("/pest-watch/10-day", async (req, res) => {
+  const { userId } = getAuth(req);
+  if (!userId) {
+    res.status(401).json({ error: "Authentication required." });
+    return;
+  }
+
+  const input = (req.body ?? {}) as Record<string, unknown>;
+  const farmId = cleanText(input.farmId, 80);
+  try {
+    if (!(await canAccessFarm(userId, farmId))) {
+      res.status(KNOWN_FARM_IDS.has(farmId) ? 403 : 400).json({
+        error: KNOWN_FARM_IDS.has(farmId) ? "This farm is not assigned to your account." : "Unknown farm.",
+      });
+      return;
+    }
+  } catch {
+    res.status(502).json({ error: "Could not verify farm access. Please retry." });
+    return;
+  }
+
+  const sensorData = input.sensorData && typeof input.sensorData === "object" && !Array.isArray(input.sensorData)
+    ? input.sensorData
+    : {};
+  const context = buildFarmContext({ ...input, sensorData });
+  if (!context.location) {
+    res.status(400).json({ error: "Add this farm's district or location before requesting the 10-day pest watch." });
+    return;
+  }
+
+  const scoutingNotes = cleanText(input.scoutingNotes, 1200);
+  const satelliteImageAnalysis = cleanText(input.satelliteImageAnalysis, 4200);
+  const satelliteImageFrom = cleanText(input.satelliteImageFrom, 20);
+  const satelliteImageTo = cleanText(input.satelliteImageTo, 20);
+  const [weatherResult, cropsapResult, satelliteResult] = await Promise.allSettled([
+    fetchOpenMeteoForecastForLocation(context.location, 11),
+    buildCropsapContext({
+      farmLocation: context.location,
+      crop: context.crop,
+      districtId: context.cropsapDistrictId,
+      cropId: context.cropsapCropId,
+    }),
+    getSatelliteContext(userId, context.farmId),
+  ]);
+
+  const weather = weatherResult.status === "fulfilled" ? weatherResult.value : null;
+  const cropsap = cropsapResult.status === "fulfilled" ? cropsapResult.value : null;
+  const satelliteText = satelliteResult.status === "fulfilled" ? satelliteResult.value : "";
+  const futureWindow = selectFuturePestWatchDays(weather?.daily ?? []);
+  const weatherDays = futureWindow.days.map((day) => ({
+    date: day.date,
+    weatherCode: day.weatherCode,
+    temperatureMaxC: day.temperatureMaxC,
+    temperatureMinC: day.temperatureMinC,
+    precipitationMm: day.precipitationMm,
+    precipitationProbabilityMax: day.precipitationProbabilityMax,
+    relativeHumidityMaxPercent: day.relativeHumidityMaxPercent,
+    relativeHumidityMinPercent: day.relativeHumidityMinPercent,
+    windSpeedMaxKmh: day.windSpeedMaxKmh,
+    sunshineDurationSeconds: day.sunshineDurationSeconds,
+    precipitationHours: day.precipitationHours,
+  }));
+  // Never display district-only CROPSAP records as crop-specific evidence.
+  // buildCropsapContext sets crop only when it found an exact supported crop filter.
+  const cropMatchedAdvisories = cropsap?.crop ? cropsap.advisories : [];
+  const assessment = buildTenDayPestWatchReadiness({
+    crop: context.crop,
+    cropStage: context.cropStage,
+    availableForecastDays: weatherDays.length,
+    recentCropsapRecords: cropMatchedAdvisories.length,
+    hasFarmerScoutingNotes: Boolean(scoutingNotes),
+    hasSavedSatelliteContext: satelliteText.startsWith("Latest saved satellite"),
+  });
+
+  const language = input.language;
+  const cropSurveillanceSummary = cropMatchedAdvisories.length
+    ? language === "mr"
+      ? "CROPSAP मध्ये निवडलेल्या जिल्हा/पिकासाठी अलीकडील गावस्तरीय नोंदी आहेत. त्या तुमच्या शेतातील कीड असल्याचा पुरावा नाही."
+      : language === "hi"
+        ? "CROPSAP में चुने हुए जिले/फसल के लिए हाल की गांव-स्तरीय निगरानी प्रविष्टियां हैं। ये आपके खेत में कीट होने का प्रमाण नहीं हैं।"
+        : "Recent village-level CROPSAP surveillance records were found for the selected district/crop. They are not proof of a pest in this farm."
+    : !cropsap?.crop && cropsap?.available
+      ? "CROPSAP returned district-level data but no exact crop filter matched; those records are not treated as crop-specific evidence."
+      : cropsap?.notice ?? "No recent crop-matched CROPSAP surveillance record was available.";
+  const completeWeatherHorizon = weatherDays.length === 10;
+  const summary = language === "mr"
+    ? completeWeatherHorizon
+      ? "पुढील १० दिवसांचे हवामान उपलब्ध आहे; मात्र या पीक व प्रदेशासाठी प्रमाणित स्थानिक पीक-कीड अंदाज मॉडेल नोंदणीकृत नाही. त्यामुळे कीड येण्याची शक्यता किंवा तारीख सांगितलेली नाही."
+      : "सध्या पूर्ण १० दिवसांचा हवामान अंदाज उपलब्ध नाही आणि या पीक-प्रदेशासाठी प्रमाणित कीड-अंदाज मॉडेलही नोंदणीकृत नाही. त्यामुळे कीड येण्याची शक्यता किंवा तारीख सांगितलेली नाही."
+    : language === "hi"
+      ? completeWeatherHorizon
+        ? "अगले 10 दिनों का मौसम उपलब्ध है, लेकिन इस फसल और क्षेत्र के लिए स्थानीय रूप से मान्य फसल-कीट पूर्वानुमान मॉडल पंजीकृत नहीं है। इसलिए कीट आने की संभावना या तारीख नहीं बताई जा रही है।"
+        : "अभी पूरा 10-दिन का मौसम पूर्वानुमान उपलब्ध नहीं है और इस फसल-क्षेत्र के लिए मान्य कीट-पूर्वानुमान मॉडल भी पंजीकृत नहीं है। इसलिए कीट आने की संभावना या तारीख नहीं बताई जा रही है।"
+      : completeWeatherHorizon
+        ? "The complete 10-day weather outlook is available, but no locally validated crop–pest forecasting model is registered for this crop and region. SENSOTECH is therefore not issuing a pest probability or outbreak date."
+        : "A complete 10-day weather outlook is not currently available, and no locally validated crop–pest forecasting model is registered for this crop and region. SENSOTECH is therefore not issuing a pest probability or outbreak date.";
+
+  res.setHeader("Cache-Control", "no-store");
+  res.json({
+    farmId: context.farmId,
+    farmName: context.farmName,
+    crop: context.crop,
+    cropStage: context.cropStage,
+    summary,
+    assessment,
+    researchCandidates: buildPestForecastResearchCandidates({ crop: context.crop, district: matchMaharashtraDistrict(context.location), futureDays: weatherDays }),
+    forecast: {
+      provider: weather?.provider ?? null,
+      location: weather?.location ?? null,
+      fetchedAt: weather?.fetchedAt ?? null,
+      requestedDays: 10,
+      availableDays: weatherDays.length,
+      missingDates: futureWindow.missingDates,
+      days: weatherDays,
+      notice: weather
+        ? "Weather is forecast/model context for the farm location, not an on-field weather station. A provider fallback may return fewer than 10 calendar days."
+        : "The weather provider did not return a usable 10-day forecast. Do not infer weather favourability.",
+    },
+    surveillance: {
+      available: Boolean(cropsap?.crop && cropMatchedAdvisories.length),
+      sourceUrl: cropsap?.sourceUrl ?? "https://cropsap.maharashtra.gov.in/",
+      retrievedAt: cropsap?.retrievedAt ?? null,
+      district: cropsap?.district ?? null,
+      cropFilter: cropsap?.crop ?? null,
+      records: cropMatchedAdvisories,
+      notice: cropSurveillanceSummary,
+    },
+    satellite: {
+      savedAnalysisAvailable: satelliteText.startsWith("Latest saved satellite"),
+      imageAnalysisAvailable: Boolean(satelliteImageAnalysis),
+      imageAnalysis: satelliteImageAnalysis || null,
+      imageWindow: satelliteImageAnalysis ? { from: satelliteImageFrom, to: satelliteImageTo } : null,
+      use: "Available matched Sentinel-2 baseline-vs-recent composites and Sentinel-1 radar, if returned, are used only to flag possible canopy/structure anomalies for field scouting. They cannot identify a pest species or prove a future outbreak. NISAR L4 is a provisional 100 m surface-moisture context layer, not a pest predictor.",
+    },
+    scouting: {
+      farmerNotesProvided: Boolean(scoutingNotes),
+      note: scoutingNotes
+        ? "Farmer-reported scouting notes were supplied. They are not independently verified trap data and do not replace model validation."
+        : "No farmer scouting or trap observations were supplied.",
+    },
+    forecastIssued: false,
+    pestRisk: null,
+    probability: null,
+  });
+});
 
 router.post("/ask", async (req, res) => {
   const { userId } = getAuth(req);
