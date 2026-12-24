@@ -97,6 +97,9 @@ jobs:
       - name: Test experimental pink bollworm phenology calculations
         run: node --experimental-strip-types --test artifacts/api-server/src/lib/pink-bollworm-phenology.test.mjs
 
+      - name: Test offline soybean pest and rust weather range comparisons
+        run: node --experimental-strip-types --test artifacts/api-server/src/lib/pulse-soybean-weather-research.test.mjs
+
       - name: Test ten-day pest-watch evidence gate
         run: node --experimental-strip-types --test artifacts/api-server/src/lib/pest-watch.test.mjs
 

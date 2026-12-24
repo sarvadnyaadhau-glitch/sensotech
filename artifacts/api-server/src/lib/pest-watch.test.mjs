@@ -67,8 +67,22 @@ test("shows only research candidates matching cotton and Maharashtra district sc
   assert.equal(candidates[0].modelInputsUnverified.length, 8);
   assert.ok(candidates[0].modelInputsUnverified.includes("SMI"));
   assert.ok(candidates[0].modelInputsUnverified.includes("RH"));
-  assert.equal(buildPestForecastResearchCandidates({ crop: "Soybean", district: "Akola", futureDays }).length, 0);
+  assert.equal(buildPestForecastResearchCandidates({ crop: "Soybean", district: "Akola", futureDays }).length, 4);
   assert.equal(buildPestForecastResearchCandidates({ crop: "Cotton", district: null, futureDays }).length, 0);
   assert.equal(buildPestForecastResearchCandidates({ crop: "Cotton", district: "Nanded", futureDays }).length, 2);
   assert.deepEqual(buildPestForecastResearchCandidates({ crop: "Cotton", district: "Akola", futureDays: futureDays.slice(0, 9) })[0].rawWeatherAvailable, []);
+});
+
+test("selects explicit crop aliases and never treats research references as forecasts", () => {
+  for (const [crop, expected] of [["सोयाबीन", 4], ["तूर", 3], ["हरभरा", 3], ["Tur", 3], ["Chana", 3]]) {
+    const models = buildPestForecastResearchCandidates({ crop, district: "Akola", futureDays: [] });
+    assert.equal(models.length, expected);
+    assert.ok(models.every(m => m.status === "research-only" && m.modelInputsUnverified.length > 0));
+    assert.ok(models.every(m => m.rawWeatherAvailable.length === 0));
+  }
+  assert.equal(buildPestForecastResearchCandidates({ crop: "Wheat", district: "Akola", futureDays: [] }).length, 0);
+  assert.equal(buildPestForecastResearchCandidates({ crop: "Soybean", district: null, futureDays: [] }).length, 0);
+  const tur = buildPestForecastResearchCandidates({ crop: "Tur", district: "Akola", futureDays: [] });
+  assert.ok(tur.some(m => m.pests.some(p => p.includes("viral"))));
+  assert.ok(tur.some(m => m.pests.some(p => p.includes("oomycete"))));
 });

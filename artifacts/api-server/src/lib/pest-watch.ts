@@ -85,7 +85,7 @@ export function buildPestForecastResearchCandidates(input: {
   futureDays: readonly PestWatchWeatherDay[];
 }) {
   const crop = input.crop.trim().toLowerCase();
-  if (!["cotton", "kapas", "kapus", "कपास", "कापूस"].includes(crop) || !input.district) return [];
+  if (!input.district) return [];
   const complete = input.futureDays.length === 10;
   const every = (check: (day: PestWatchWeatherDay) => boolean) => complete && input.futureDays.every(check);
   const rawWeatherAvailable = [
@@ -93,6 +93,77 @@ export function buildPestForecastResearchCandidates(input: {
     { field: "Min_T", available: every((day) => finite(day.temperatureMaxC) && finite(day.temperatureMinC) && day.temperatureMaxC >= day.temperatureMinC) },
     { field: "RF", available: every((day) => finite(day.precipitationMm) && day.precipitationMm >= 0) },
   ].filter((item) => item.available).map((item) => item.field);
+  const research = (id: string, title: string, pests: string[], scope: string, sourceUrl: string,
+    reportedLeadTime: string, modelInputsUnverified: string[], note: string) => ({
+      id, title, pests, scope, sourceUrl, methodologyUrl: sourceUrl, reportedLeadTime,
+      status: "research-only" as const, rawWeatherAvailable,
+      modelInputsUnverified,
+      missingRequirements: ["Study-compatible inputs, trained parameters or reference data", "Archived forecasts and local field observations", "Independent prospective 8- and 10-day validation"],
+      note,
+    });
+  if (["soybean", "soy bean", "soya bean", "soya", "सोयाबीन"].includes(crop)) {
+    return [
+      research("icar-soybean-girdle-beetle-2021", "ICAR soybean girdle beetle weather research (2021)",
+        ["Girdle beetle"], "Maharashtra; Vidarbha, Madhya Maharashtra and Marathwada",
+        "https://doi.org/10.54386/jam.v23i2.65", "Weekly peak-incidence research; not a verified 8–10 day field forecast.",
+        ["Study-compatible weekly Tmax and mean RH", "Weekly rainfall", "Lag weeks 1 and 2", "Standardization statistics for the regression"],
+        "An offline range-comparison helper is implemented, not the regression. Daily forecast RH extrema cannot substitute for weekly mean RH."),
+      research("icar-soybean-helicoverpa-2019", "ICAR soybean pod borer forewarning (2019)",
+        ["Helicoverpa armigera"], "20 Maharashtra districts, CROPSAP 2010–15",
+        "https://doi.org/10.54386/jam.v21i4.286", "Weekly larval population model; independent predicted R² 0.2813, not accuracy or 10-day lead.",
+        ["Current and preceding weekly weather", "Polynomial coefficients and normalization", "Validated larval counts"],
+        "Limited predictive performance requires comparison to a seasonal baseline. No model weights or field prediction are available here."),
+      research("icar-crida-soybean-semilooper-2021", "ICAR-CRIDA soybean semilooper hybrid model (2021)",
+        ["Soybean semilooper (Chrysodeixis acuta)"], "Eight Maharashtra seasons",
+        "https://www.icar-crida.res.in/assets_c/img/Annualreports/AR21.pdf#page=46", "Research reports potential one-week lead, not 8–10 days.",
+        ["Prior weekly incidence series", "Temperature deviations from source climatology", "Rainfall", "Fitted ARIMAX and ANN parameters"],
+        "Research reference; no operational model access or validated local output."),
+      research("icar-soybean-rust-2021", "ICAR-NSRI soybean rust weather context (2021)",
+        ["Soybean rust (Phakopsora pachyrhizi)"], "Rust-prone areas including southern Maharashtra",
+        "https://icar-nsri.res.in/pdfdoc/ExtensionBulletin2021E.pdf#page=37", "Weather favourability context; no validated lead time.",
+        ["Hourly canopy temperature and RH", "Continuous leaf wetness measured or independently modelled", "Crop stage and pathogen evidence"],
+        "Offline weather-condition check only. No leaf wetness inference from daily RH, NDMI or rainfall; no fungus diagnosis."),
+    ];
+  }
+  if (["pigeonpea", "pigeon pea", "tur", "toor", "arhar", "तूर", "अरहर"].includes(crop)) {
+    return [
+      research("pdkv-pigeonpea-helicoverpa-2010", "PDKV Akola pigeonpea pod borer field study (2010)",
+        ["Helicoverpa armigera"], "Akola, rainfed plots, 2009–10",
+        "https://www.pdkv.ac.in/pkv_journal/PKVResJ-Vol.34%28II%29-2010.pdf#page=108", "Seasonal association study; no independently validated lead time.",
+        ["Crop phenology", "Weekly temperature, evaporation, morning/evening RH", "Trap catches and larval counts"],
+        "Local historical research does not establish a predictive equation or causality."),
+      research("icar-pigeonpea-sterility-mosaic-2020", "ICAR pigeonpea sterility mosaic forecasting (2020)",
+        ["Sterility mosaic disease (viral, mite-vectored)"], "Rahuri and three other Indian locations, six kharif seasons",
+        "https://doi.org/10.56093/ijas.v90i10.107971", "Lagged weekly weather research; not a verified forecast lead.",
+        ["Location-specific fitted SVR/ANN parameters", "Morning/evening RH in lag weeks", "Disease and vector observations"],
+        "Not a fungal disease. Regional relationships differ; Rahuri model cannot be transferred to Vidarbha without validation."),
+      research("icrisat-pigeonpea-phytophthora-2019", "ICRISAT/ICAR pigeonpea Phytophthora forewarning research (2019)",
+        ["Phytophthora blight (oomycete)"], "Indian research; local applicability unverified",
+        "https://oar.icrisat.org/11479/1/Sharma%20et%20al%2C%202019%20_Bali%20_Digitally%20enabled%20climate.pdf#page=1", "Research reports model development; cross-site and year validation needed.",
+        ["Crop age", "Weather indices", "Trained parameters", "Field-confirmed disease observations"],
+        "Not a locally validated fungal prediction; no operational weights or 10-day results."),
+    ];
+  }
+  if (["chickpea", "chick pea", "gram", "bengal gram", "chana", "harbhara", "चना", "हरभरा"].includes(crop)) {
+    return [
+      research("mpkv-chickpea-helicoverpa-2020", "MPKV/ICAR Rahuri chickpea pod borer forewarning (2020)",
+        ["Helicoverpa armigera"], "Rahuri, Maharashtra; 10 training seasons, 3 independent validation seasons",
+        "https://doi.org/10.5958/0974-8172.2020.00053.X", "Weekly trap peak model; no measured SENSOTECH 10-day lead.",
+        ["Current and three preceding weekly weather windows", "Study coefficients and aggregation", "Field trap counts"],
+        "Adult trap peaks do not establish larval infestation or crop damage; validate in Vidarbha."),
+      research("pdkv-chickpea-helicoverpa-2010", "PDKV Akola chickpea pod borer field study (2010)",
+        ["Helicoverpa armigera"], "Akola, rainfed plots, 2009–10",
+        "https://www.pdkv.ac.in/pkv_journal/PKVResJ-Vol.34%28II%29-2010.pdf#page=108", "Historical weather and host association, not a forecast model.",
+        ["Crop phenology", "Temperature and evaporation", "Larval counts"],
+        "Trap-catch/larval association was not significant in the chickpea observations; do not substitute trap catches for larval counts."),
+      research("chickpea-dry-root-rot-2021", "Chickpea dry root rot ANN research (2021)",
+        ["Dry root rot (fungal)"], "Indian multi-location field study; local transfer unverified",
+        "https://doi.org/10.1038/s41598-021-85928-6", "Seasonal rainfall/temperature ANN, not a daily 10-day forecast.",
+        ["October–November mean max temperature", "November–January cumulative rainfall", "Validated soil moisture and pathogen observations", "Fitted ANN parameters"],
+        "Seasonal covariates must not be filled with ten-day weather or fabricated future seasonal totals; drought alone does not prove root rot."),
+    ];
+  }
+  if (!["cotton", "kapas", "kapus", "कपास", "कापूस"].includes(crop)) return [];
   const candidate = {
     id: "icar-nriipm-cpbfs",
     title: "ICAR-NRIIPM Cotton Pink Bollworm Forecasting System",
