@@ -22,10 +22,13 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Test session upload gate
+        run: javac -d /tmp/gate-tests app/src/main/java/com/sensotech/otg/UploadGate.java tests/UploadGateTest.java && java -cp /tmp/gate-tests com.sensotech.otg.UploadGateTest
       - run: gradle :app:assembleDebug --no-daemon
-      - run: cp app/build/outputs/apk/debug/app-debug.apk SENSOTECH-OTG-V2-BHOOMIPLUSE.apk
+      - run: cp app/build/outputs/apk/debug/app-debug.apk SENSOTECH-OTG-V3-BHOOMIPLUSE.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: SENSOTECH-OTG-V2-BHOOMIPLUSE-APK
-          path: SENSOTECH-OTG-V2-BHOOMIPLUSE.apk
+          name: SENSOTECH-OTG-V3-BHOOMIPLUSE-APK
+          path: SENSOTECH-OTG-V3-BHOOMIPLUSE.apk
           if-no-files-found: error
+

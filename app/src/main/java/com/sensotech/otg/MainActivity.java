@@ -38,7 +38,7 @@ public class MainActivity extends Activity {
   LinearLayout.LayoutParams logoParams=new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,(int)(100*density));
   logoParams.bottomMargin=(int)(16*density);
   root.addView(logo,logoParams);
-  TextView title=new TextView(this);title.setText("SENSOTECH OTG V2\nMauli Farm | Background bridge");title.setTextSize(23);root.addView(title);
+  TextView title=new TextView(this);title.setText("SENSOTECH OTG V3\nMauli Farm | Background bridge");title.setTextSize(23);root.addView(title);
   status=new TextView(this);status.setTextSize(16);root.addView(status);
   uploadStatus=new TextView(this);root.addView(uploadStatus);
   start=button(root,"1. Start USB preview");stop=button(root,"Stop background service");grant=button(root,"Grant USB / reconnect");
@@ -53,10 +53,10 @@ public class MainActivity extends Activity {
   password=field(root,"Firebase device password (not stored)","",true);
   start.setOnClickListener(v->connect(false));grant.setOnClickListener(v->connect(true));
   stop.setOnClickListener(v->{if(BridgeService.active)startService(new Intent(this,BridgeService.class).setAction(BridgeService.STOP));refresh();});
-  verified.setOnCheckedChangeListener((v,checked)->{if(!updating){BridgeService.verified=checked&&BridgeService.active&&BridgeService.connected;if(!BridgeService.verified)BridgeService.sending=false;}});
+  verified.setOnCheckedChangeListener((v,checked)->{if(!updating){BridgeService.gate.verify(checked&&BridgeService.active&&(BridgeService.connected||BridgeService.gate.isVerified()));if(!BridgeService.gate.isVerified())BridgeService.uploadNote="Preview only; verify readings before uploading.";}});
   upload.setOnClickListener(v->{
-   if(BridgeService.sending){BridgeService.sending=false;BridgeService.uploadNote="Upload disabled; preview continues";}
-   else if(BridgeService.active&&BridgeService.connected&&BridgeService.verified&&BridgeService.canUpload){BridgeService.sending=true;BridgeService.uploadNote="Upload requested; authenticating";}
+   if(BridgeService.gate.isEnabled()){BridgeService.gate.disable();BridgeService.uploadNote="Upload disabled; preview continues";}
+   else if(BridgeService.active&&BridgeService.connected&&BridgeService.canUpload&&BridgeService.gate.enable()){BridgeService.uploadNote="Upload requested; authenticating";}
    else if(!BridgeService.canUpload)BridgeService.uploadNote="Stop and enter Firebase credentials before starting.";
    else BridgeService.uploadNote="Verify the register map and units first.";
    refresh();
@@ -92,15 +92,16 @@ public class MainActivity extends Activity {
  }
  private void refresh(){
   boolean busy=BridgeService.active||starting;
-  status.setText(BridgeService.status);uploadStatus.setText(BridgeService.uploadNote+"\n"+BridgeService.lastUpload);output.setText(BridgeService.output);
+  status.setText(BridgeService.status);uploadStatus.setText((BridgeService.gate.isEnabled()?"Live upload ON":"Live upload OFF")+"\n"+BridgeService.uploadNote+"\n"+BridgeService.lastUpload);output.setText(BridgeService.output);
   start.setEnabled(!busy);stop.setEnabled(BridgeService.active&&!BridgeService.stopping);grant.setEnabled(BridgeService.active&&!BridgeService.connected&&!BridgeService.stopping);
-  verified.setEnabled(BridgeService.active&&BridgeService.connected&&!BridgeService.stopping);
-  updating=true;verified.setChecked(BridgeService.verified);updating=false;
-  upload.setEnabled(BridgeService.active&&BridgeService.connected&&!BridgeService.stopping);
-  upload.setText(BridgeService.sending?"Disable live upload":"2. Enable live upload");
+  verified.setEnabled(BridgeService.active&&!BridgeService.stopping&&(BridgeService.gate.isFresh()||BridgeService.gate.isVerified()));
+  updating=true;verified.setChecked(BridgeService.gate.isVerified());updating=false;
+  upload.setEnabled(BridgeService.active&&!BridgeService.stopping&&(BridgeService.gate.isEnabled()||(BridgeService.connected&&BridgeService.gate.isFresh())));
+  upload.setText(BridgeService.gate.isEnabled()?"Disable live upload":"2. Enable live upload");
   baud.setEnabled(!busy);slave.setEnabled(!busy);base.setEnabled(!busy);count.setEnabled(!busy);email.setEnabled(!busy);password.setEnabled(!busy);for(EditText e:map)e.setEnabled(!busy);
  }
  @Override protected void onResume(){super.onResume();handler.removeCallbacks(refreshTask);handler.post(refreshTask);}
  @Override protected void onPause(){handler.removeCallbacks(refreshTask);super.onPause();}
  @Override protected void onDestroy(){handler.removeCallbacksAndMessages(null);unregisterReceiver(receiver);super.onDestroy();}
 }
+
