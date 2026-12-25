@@ -15,6 +15,7 @@ import {
 import { type Language } from "@/lib/translations";
 import { useSensorData } from "@/lib/useSensorData";
 import { apiFetch } from "@/lib/api-url";
+import { prepareSpokenAnswer, selectPlaybackVoice } from "@/lib/voice-playback";
 import AppSidebar, { type SidebarDestination } from "@/components/AppSidebar";
 import {
   AlertDialog,
@@ -443,6 +444,7 @@ const UI: Record<
     errNoSpeech: string;
     errNetwork: string;
     errBrowser: string;
+    errPlayback: string;
     errAI: string;
     replay: string;
     stopSpeech: string;
@@ -469,12 +471,13 @@ const UI: Record<
     errNoSpeech: "No speech detected \u2014 type your question below.",
     errNetwork: "Network error with voice \u2014 type your question.",
     errBrowser: "Voice not supported here \u2014 use the text box.",
+    errPlayback: "Audio in this language is unavailable on this device. You can still read the answer.",
     errAI: "AI request failed. Please try again.",
     replay: "Replay answer",
     stopSpeech: "Stop speaking",
     examplesLabel: "Tap a question to ask instantly:",
     greetings: [
-      "Hello! I am sensotech AI, your smart farming assistant. How can I help you today?",
+      "Hi, I’m SENSOTECH AI. What can I help you with on your farm today?",
       "Namaste! I am here to help you with your farm. Ask me about crops, soil, or fertilizers.",
     ],
     pickLang: "Please choose your language",
@@ -513,6 +516,7 @@ const UI: Record<
       "\u0935\u094D\u0939\u0949\u0907\u0938 \u0928\u0947\u091F\u0935\u0930\u094D\u0915 \u0924\u094D\u0930\u0941\u091F\u0940 \u2014 \u091F\u093E\u0907\u092A \u0915\u0930\u093E.",
     errBrowser:
       "\u0935\u094D\u0939\u0949\u0907\u0938 \u0938\u092E\u0930\u094D\u0925\u093F\u0924 \u0928\u093E\u0939\u0940 \u2014 \u091F\u0947\u0915\u094D\u0938\u094D\u091F \u092C\u0949\u0915\u094D\u0938 \u0935\u093E\u092A\u0930\u093E.",
+    errPlayback: "या डिव्हाइसवर मराठी आवाज उपलब्ध नाही. तुम्ही उत्तर वाचू शकता.",
     errAI:
       "AI \u0935\u093F\u0928\u0902\u0924\u0940 \u0905\u092F\u0936\u0938\u094D\u0935\u0940. \u092A\u0941\u0928\u094D\u0939\u093E \u092A\u094D\u0930\u092F\u0924\u094D\u0928 \u0915\u0930\u093E.",
     replay:
@@ -521,7 +525,7 @@ const UI: Record<
     examplesLabel:
       "\u0925\u0947\u091F \u0935\u093F\u091A\u093E\u0930\u0923\u094D\u092F\u093E\u0938\u093E\u0920\u0940 \u092A\u094D\u0930\u0936\u094D\u0928 \u0926\u093E\u092C\u093E:",
     greetings: [
-      "\u0928\u092E\u0938\u094D\u0915\u093E\u0930! \u092E\u0940 SENSOTECH AI \u0906\u0939\u0947, \u0924\u0941\u092E\u091A\u093E \u0936\u093E\u0930\u094D\u0921 \u0936\u0947\u0924\u0940 \u0938\u0939\u093E\u092F\u094D\u092F\u0915. \u092E\u0940 \u0924\u0941\u092E\u093E\u0932\u093E \u0915\u0938\u0947 \u092E\u0926\u0924 \u0915\u0930\u0942 \u0936\u0915\u0924\u094B?",
+      "नमस्कार! मी SENSOTECH AI. तुमच्या शेतीसाठी काय मदत करू?",
       "\u0939\u0947\u0932\u094D\u0932\u094B! \u092E\u0940 \u0924\u0941\u092E\u091A\u094D\u092F\u093E \u0936\u0947\u0924\u093E\u0935\u0930 \u0939\u0947\u0930\u0935\u0923\u094D\u092F\u093E\u0938\u093E\u0920\u0940 \u0906\u0939\u0947. \u092A\u093F\u0915, \u092E\u093E\u0924\u0940, \u0916\u0924 \u092C\u0926\u094D\u0926\u0932 \u0915\u093E\u0939\u0940\u0939\u0940 \u0935\u093F\u091A\u093E\u0930\u093E.",
     ],
     pickLang:
@@ -558,6 +562,7 @@ const UI: Record<
       "\u0935\u0949\u0907\u0938 \u0928\u0947\u091F\u0935\u0930\u094D\u0915 \u0924\u094D\u0930\u0941\u091F\u093F \u2014 \u091F\u093E\u0907\u092A \u0915\u0930\u0947\u0902\u0964",
     errBrowser:
       "\u0935\u0949\u0907\u0938 \u0938\u092E\u0930\u094D\u0925\u093F\u0924 \u0928\u0939\u0940\u0902 \u2014 \u091F\u0947\u0915\u094D\u0938\u094D\u091F \u092C\u0949\u0915\u094D\u0938 \u0909\u092A\u092F\u094B\u0917 \u0915\u0930\u0947\u0902\u0964",
+    errPlayback: "इस डिवाइस पर हिंदी आवाज़ उपलब्ध नहीं है। आप जवाब पढ़ सकते हैं।",
     errAI:
       "AI \u0905\u0928\u0941\u0930\u094B\u0927 \u0935\u093F\u092B\u0932\u0964 \u0926\u094B\u092C\u093E\u0930\u093E \u0915\u094B\u0936\u093F\u0936 \u0915\u0930\u0947\u0902\u0964",
     replay:
@@ -566,7 +571,7 @@ const UI: Record<
     examplesLabel:
       "\u0938\u0940\u0927\u0947 \u092A\u0942\u091B\u0928\u0947 \u0915\u0947 \u0932\u093F\u090F \u0938\u0935\u093E\u0932 \u0926\u092C\u093E\u090F\u0902:",
     greetings: [
-      "\u0928\u092E\u0938\u094D\u0924\u0947! \u092E\u0948\u0902 SENSOTECH AI \u0939\u0942\u0902, \u0906\u092A\u0915\u093E \u0938\u094D\u092E\u093E\u0930\u094D\u091F \u092B\u093C\u093E\u0930\u094D\u092E\u093F\u0902\u0917 \u0938\u0939\u093E\u092F\u0915\u0964 \u092E\u0948\u0902 \u0906\u092A\u0915\u0940 \u0915\u0948\u0938\u0947 \u092E\u0926\u0926 \u0915\u0930 \u0938\u0915\u0924\u093E \u0939\u0942\u0902?",
+      "नमस्ते! मैं SENSOTECH AI हूँ। खेती के बारे में आप क्या पूछना चाहते हैं?",
       "\u0939\u0948\u0932\u094B! \u092E\u0948\u0902 \u092F\u0939\u093E\u0902 \u0906\u092A\u0915\u0947 \u0916\u0947\u0924 \u0915\u0947 \u0938\u093E\u0925 \u0939\u0942\u0902\u0964 \u092B\u093C\u0938\u0932, \u092E\u093F\u091F\u094D\u091F\u0940, \u0916\u093E\u0926 \u0915\u0947 \u092C\u093E\u0930\u0947 \u092E\u0947\u0902 \u0915\u0941\u091B \u092D\u0940 \u092A\u0942\u091B\u0947\u0902\u0964",
     ],
     pickLang:
@@ -841,24 +846,23 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
 
   const recognitionRef = useRef<SpeechRecognition | null>(null);
   const utterRef = useRef<SpeechSynthesisUtterance | null>(null);
-  const voicesRef = useRef<SpeechSynthesisVoice[]>([]);
   const chatEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const ui = UI[lang];
 
-  // ── Load TTS voices ───────────────────────────────────────────────────
+  const stopSpeech = useCallback(() => {
+    const synth = window.speechSynthesis;
+    utterRef.current = null;
+    if (synth?.speaking || synth?.pending) synth.cancel();
+  }, []);
+
   useEffect(() => {
-    const load = () => {
-      voicesRef.current = window.speechSynthesis?.getVoices() ?? [];
-    };
-    load();
-    window.speechSynthesis?.addEventListener("voiceschanged", load);
+    window.speechSynthesis?.getVoices();
     return () => {
-      window.speechSynthesis?.removeEventListener("voiceschanged", load);
       stopSpeech();
       recognitionRef.current?.abort();
     };
-  }, []);
+  }, [stopSpeech]);
 
   // Auto-focus
   useEffect(() => {
@@ -870,75 +874,48 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
     chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, phase]);
 
-  // ── Pick best voice ──────────────────────────────────────────────────
-  const getBestVoice = useCallback(
-    (langCode: string): SpeechSynthesisVoice | null => {
-      const voices = voicesRef.current;
-      if (!voices.length) return null;
-      let v = voices.find((x) => x.lang === langCode);
-      if (v) return v;
-      const prefix = langCode.split("-")[0];
-      v = voices.find((x) => x.lang.toLowerCase().startsWith(prefix));
-      if (v) return v;
-      return voices.find((x) => x.lang.startsWith("en")) ?? null;
-    },
-    [],
-  );
-
-  // ── Stop speech ────────────────────────────────────────────────────
-  const stopSpeech = useCallback(() => {
-    if (window.speechSynthesis?.speaking) {
-      window.speechSynthesis.cancel();
-    }
-  }, []);
-
-  // ── Speak text ──────────────────────────────────────────────────────
   const speakText = useCallback(
-    (text: string, targetLang?: Language) => {
-      if (!window.speechSynthesis) return;
+    (text: string, targetLang = lang) => {
       stopSpeech();
-      const l = targetLang ?? lang;
-      const langCode = LANG_META.find((m) => m.code === l)?.locale ?? "en-IN";
-      let speechText = text;
-
-      if (lang === "hi") {
-        speechText = speechText.replace(/SENSOTECH AI/gi, "सेंसोटेक एआई");
+      const synth = window.speechSynthesis;
+      const locale = LANG_META.find((item) => item.code === targetLang)?.locale ?? "en-IN";
+      const speechText = prepareSpokenAnswer(text, targetLang);
+      if (!speechText) {
+        setPhase("idle");
+        return;
       }
-
-      if (lang === "mr") {
-        speechText = speechText.replace(/SENSOTECH AI/gi, "सेंसोटेक एआय");
+      const voices = synth?.getVoices() ?? [];
+      const voice = selectPlaybackVoice(voices, locale);
+      if (!synth || (voices.length && !voice)) {
+        setError(UI[targetLang].errPlayback);
+        setPhase("idle");
+        return;
       }
-
-      if (lang === "en") {
-        speechText = speechText.replace(/SENSOTECH AI/gi, "Sensotech AI");
-      }
-
-      speechText = speechText
-        .replace(/📉|🌾|💧|🌱|🌟|👉|🤖/g, "")
-        .replace(/\*\*/g, "")
-        .replace(/#/g, "")
-        .replace(/\n/g, ". ");
 
       const utter = new SpeechSynthesisUtterance(speechText);
-
-      utter.lang = langCode;
-      utter.rate = 0.88;
-      utter.pitch = 1.05;
-      utter.volume = 1;
-      const voice = getBestVoice(langCode);
-      if (voice) utter.voice = voice;
-      utter.onstart = () => setPhase("speaking");
-      utter.onend = () => setPhase("idle");
-      utter.onerror = (e) => {
-        if (e.error !== "interrupted" && e.error !== "canceled") {
-          console.warn("TTS error:", e.error);
+      utter.lang = voice?.lang ?? locale;
+      utter.rate = 0.96;
+      utter.voice = voice ?? null;
+      utter.onstart = () => {
+        if (utterRef.current === utter) setPhase("speaking");
+      };
+      utter.onend = () => {
+        if (utterRef.current !== utter) return;
+        utterRef.current = null;
+        setPhase("idle");
+      };
+      utter.onerror = (event) => {
+        if (utterRef.current !== utter) return;
+        utterRef.current = null;
+        if (event.error !== "interrupted" && event.error !== "canceled") {
+          setError(UI[targetLang].errPlayback);
         }
         setPhase("idle");
       };
       utterRef.current = utter;
-      setTimeout(() => window.speechSynthesis?.speak(utter), 50);
+      synth.speak(utter);
     },
-    [lang, getBestVoice, stopSpeech],
+    [lang, stopSpeech],
   );
 
   // ── Add message ──────────────────────────────────────────────────────
@@ -2360,10 +2337,10 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
                 setExpertMode(true);
                 const msg =
                   lang === "hi"
-                    ? "📞 Tring Tring... नमस्ते, मैं सेंसोटेक एआई बोल रही हूँ। आपका प्रश्न क्या है?"
+                    ? "📞 नमस्ते, मैं सेंसोटेक एआई बोल रही हूँ। आपका प्रश्न क्या है?"
                     : lang === "mr"
-                      ? "📞 Tring Tring... नमस्कार, मी सेंसोटेक एआय बोलत आहे. तुमचा प्रश्न काय आहे?"
-                      : "📞 Tring Tring... Hello, I am SENSOTECH AI. What is your question?";
+                      ? "📞 नमस्कार, मी सेंसोटेक एआय बोलत आहे. तुमचा प्रश्न काय आहे?"
+                      : "📞 Hello, I am SENSOTECH AI. What is your question?";
 
                 addMessage("ai", msg);
                 setLastAIText(msg);
