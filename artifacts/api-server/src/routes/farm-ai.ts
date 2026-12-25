@@ -13,6 +13,7 @@ import { buildIpmContext } from "../lib/agronomy/icar-nriipm-ipm";
 import { buildDbskkvAgronomy2023Context } from "../lib/agronomy/dbskkv-agronomy-2023";
 import { buildCameraScanContext } from "../lib/camera-ai-context";
 import { buildFarmAiActionPlanSourceMetadata } from "../lib/farm-ai-source-metadata";
+import { asksAboutMarketPrices, getFarmAiGreeting } from "../lib/farm-ai-chat-intent";
 import { fetchImdGkmsBulletin, type ImdGkmsSource } from "../lib/agronomy/imd-gkms-bulletins";
 import { buildAkolaDsa2025_26Context } from "../lib/agronomy/maharashtra-dsa-akola-2025-26";
 import { buildMahabeejContext } from "../lib/agronomy/mahabeej-seed-portfolio";
@@ -716,6 +717,11 @@ router.post("/ask", async (req, res) => {
     res.status(400).json({ error: "Please enter a farming question." });
     return;
   }
+  const greeting = getFarmAiGreeting(question, input.language);
+  if (greeting) {
+    res.json({ answer: greeting });
+    return;
+  }
   if (!input.sensorData || typeof input.sensorData !== "object" || Array.isArray(input.sensorData)) {
     res.status(400).json({ error: "Farm sensor information is missing." });
     return;
@@ -879,7 +885,7 @@ router.post("/ask", async (req, res) => {
         gsdaGroundwaterSource,
         icarBhoomiSoilReference,
         mahavedhWeatherSource,
-        marketPriceSources,
+        ...(asksAboutMarketPrices(question) ? { marketPriceSources } : {}),
       },
     });
   } catch (error: unknown) {

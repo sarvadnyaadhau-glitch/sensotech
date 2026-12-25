@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { asksAboutMarketPrices, getFarmAiGreeting } from "./farm-ai-chat-intent.ts";
 import { buildFarmAiActionPlanSourceMetadata } from "./farm-ai-source-metadata.ts";
 
 const base = {
@@ -166,4 +167,27 @@ test("includes MSAMB and AGMARKNET source provenance without claiming price inge
   };
   const sources = buildFarmAiActionPlanSourceMetadata({ ...base, marketPriceSources: market });
   assert.deepEqual(sources.marketPriceSources, market);
+});
+
+
+test("handles plain greetings in the selected language without treating them as market-price queries", () => {
+  assert.equal(getFarmAiGreeting(" Hi! 👋 ", "en"), "Hi! How can I help with your farm today?");
+  assert.match(getFarmAiGreeting("hello", "hi"), /^नमस्ते/u);
+  assert.match(getFarmAiGreeting("नमस्कार।", "mr"), /^नमस्कार/u);
+  assert.equal(asksAboutMarketPrices("hi"), false);
+  assert.equal(asksAboutMarketPrices("How should I irrigate cotton?"), false);
+  assert.equal(asksAboutMarketPrices("What is the fertilizer price?"), false);
+});
+
+test("keeps market references for mandi questions even when the question starts with a greeting", () => {
+  for (const question of [
+    "Hi, what are the mandi prices in Akola?",
+    "Kapus cha bhav kay ahe?",
+    "What is the cotton price today?",
+    "आज सोयाबीनचा बाजारभाव काय आहे?",
+    "कपास का भाव क्या है?",
+  ]) {
+    assert.equal(getFarmAiGreeting(question, "en"), undefined, question);
+    assert.equal(asksAboutMarketPrices(question), true, question);
+  }
 });
