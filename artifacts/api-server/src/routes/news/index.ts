@@ -554,7 +554,7 @@ async function fetchRssFeed(feed: NewsFeed): Promise<NewsItem[]> {
       Accept: "application/rss+xml, application/xml, text/xml;q=0.9, */*;q=0.8",
       "User-Agent": "SENSOTECH-News/1.0",
     },
-    signal: AbortSignal.timeout(10_000),
+    signal: AbortSignal.timeout(5_000),
   });
 
   if (!response.ok) {
@@ -641,6 +641,20 @@ async function fetchFeed(feed: NewsFeed): Promise<NewsItem[]> {
   } catch (error) {
     console.warn("[news] RSS unavailable", feed.source,
       error instanceof Error ? error.message : "Unknown RSS error");
+    // The public uploads playlist is another key-free Atom endpoint.
+    // Keep the same trusted publisher and video filtering.
+    const channelId = new URL(feed.url).searchParams.get("channel_id");
+    if (channelId && /^UC[A-Za-z0-9_-]{22}$/.test(channelId)) {
+      const playlistUrl = new URL(feed.url);
+      playlistUrl.search = "";
+      playlistUrl.searchParams.set("playlist_id", "UU" + channelId.slice(2));
+      try {
+        return await fetchRssFeed({ ...feed, url: playlistUrl.toString() });
+      } catch (playlistError) {
+        console.warn("[news] Uploads playlist RSS unavailable", feed.source,
+          playlistError instanceof Error ? playlistError.message : "Unknown RSS error");
+      }
+    }
     const key = process.env.YOUTUBE_API_KEY?.trim();
     if (!key) throw new Error("RSS unavailable and YOUTUBE_API_KEY not configured");
     try {
