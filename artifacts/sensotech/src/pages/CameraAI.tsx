@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   Camera,
   CameraOff,
+  ChevronDown,
   CheckCircle2,
   FlipHorizontal,
   History as HistoryIcon,
@@ -153,6 +154,8 @@ const COPY: Record<Language, Record<string, string>> = {
     cameraUnavailableLabel: "Camera unavailable",
     newScan: "New scan",
     nextSteps: "What to do next",
+    fullReport: "Full report",
+    moreSteps: "More steps",
     treatment: "Treatment guidance",
     prevention: "Prevention",
     photoTips: "Better photos to take",
@@ -169,7 +172,7 @@ const COPY: Record<Language, Record<string, string>> = {
     high: "High",
     urgent: "Urgent",
     noClearIssue: "No clear problem could be identified from these photos.",
-    disclaimer: "Photo-based AI guidance is preliminary, not a laboratory test or confirmed diagnosis. Confirm serious concerns with your local KVK or agriculture officer before applying chemicals.",
+    disclaimer: "Photo check only. Ask your local KVK or agriculture officer before spraying.",
     officialEvidence: "Official crop-protection evidence",
     checkedAt: "Sources checked",
     noCurrentAdvisory: "No recent crop-and-district matched CROPSAP observation was available for this scan.",
@@ -243,6 +246,8 @@ const COPY: Record<Language, Record<string, string>> = {
     cameraUnavailableLabel: "कैमरा उपलब्ध नहीं",
     newScan: "नई जांच",
     nextSteps: "अब क्या करें",
+    fullReport: "पूरी रिपोर्ट",
+    moreSteps: "और कदम",
     treatment: "उपचार की जानकारी",
     prevention: "बचाव",
     photoTips: "बेहतर फोटो कैसे लें",
@@ -259,7 +264,7 @@ const COPY: Record<Language, Record<string, string>> = {
     high: "ज्यादा",
     urgent: "तुरंत जांच",
     noClearIssue: "इन फोटो से कोई स्पष्ट समस्या नहीं पहचानी जा सकी।",
-    disclaimer: "फोटो पर आधारित AI सलाह शुरुआती जानकारी है, पक्की जांच या लैब रिपोर्ट नहीं। रसायन डालने से पहले गंभीर समस्या को स्थानीय कृषि अधिकारी या KVK से जांचें।",
+    disclaimer: "यह फोटो पर आधारित शुरुआती जांच है। छिड़काव से पहले KVK या कृषि अधिकारी से पूछें।",
     officialEvidence: "सरकारी और कृषि विश्वविद्यालय के स्रोत",
     checkedAt: "स्रोत जांचे गए",
     noCurrentAdvisory: "इस फसल और जिले के लिए हाल की CROPSAP जानकारी नहीं मिली।",
@@ -333,6 +338,8 @@ const COPY: Record<Language, Record<string, string>> = {
     cameraUnavailableLabel: "कॅमेरा उपलब्ध नाही",
     newScan: "नवीन तपासणी",
     nextSteps: "आता काय करावे",
+    fullReport: "संपूर्ण अहवाल",
+    moreSteps: "आणखी उपाय",
     treatment: "उपचार मार्गदर्शन",
     prevention: "प्रतिबंध",
     photoTips: "चांगले फोटो कसे काढावेत",
@@ -349,7 +356,7 @@ const COPY: Record<Language, Record<string, string>> = {
     high: "जास्त",
     urgent: "तातडीने तपासा",
     noClearIssue: "या फोटोंमधून स्पष्ट समस्या ओळखता आली नाही.",
-    disclaimer: "फोटोवर आधारित AI सल्ला प्राथमिक आहे; ही प्रयोगशाळेतील किंवा निश्चित तपासणी नाही. रसायन वापरण्यापूर्वी गंभीर समस्या स्थानिक KVK किंवा कृषी अधिकाऱ्याकडून तपासा.",
+    disclaimer: "ही फोटोवर आधारित प्राथमिक तपासणी आहे. फवारणीपूर्वी KVK किंवा कृषी अधिकाऱ्यांचा सल्ला घ्या.",
     officialEvidence: "अधिकृत पीक-संरक्षण पुरावे",
     checkedAt: "स्रोत तपासले",
     noCurrentAdvisory: "या पिकासाठी आणि जिल्ह्यासाठी अलीकडील CROPSAP नोंद उपलब्ध नाही.",
@@ -950,6 +957,56 @@ export default function CameraAI({ farmId, farmName, lang, onBack }: CameraAIPro
               </button>
             </div>
 
+            <div className="rounded-2xl border border-emerald-300/20 bg-emerald-300/[0.07] p-4">
+              <div className="mb-2 flex items-center justify-between gap-3">
+                <span className="text-xs font-bold uppercase tracking-wider text-emerald-200">{copy.severity}</span>
+                <span className="rounded-full border border-emerald-200/25 bg-black/20 px-3 py-1 text-xs font-bold text-emerald-100">{severityLabel}</span>
+              </div>
+              <p className="text-sm leading-6 text-white/90">{diagnosis.summary || copy.noClearIssue}</p>
+            </div>
+
+            {diagnosis.nextSteps.length > 0 && <InfoList title={copy.nextSteps} items={diagnosis.nextSteps.slice(0, 3)} />}
+
+            <div className="rounded-2xl border border-amber-300/20 bg-amber-300/[0.06] p-4">
+              <div className="flex items-start gap-2">
+                <AlertTriangle size={18} className="mt-0.5 shrink-0 text-amber-200" />
+                <p className="text-xs leading-5 text-amber-100/85">{copy.disclaimer}</p>
+              </div>
+            </div>
+            <details className="group rounded-2xl border border-white/10 bg-white/[0.035]">
+              <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-4 py-3 text-sm font-bold [&::-webkit-details-marker]:hidden">
+                {copy.fullReport}
+                <ChevronDown size={18} aria-hidden="true" className="shrink-0 group-open:rotate-180" />
+              </summary>
+              <div className="space-y-4 px-4 pb-4">
+                {diagnosis.cropAssessment && <p className="text-sm leading-6 text-white/75">{diagnosis.cropAssessment}</p>}
+                {cropIdentification && <CropIdentificationPanel identification={cropIdentification} copy={copy} />}
+
+                {diagnosis.possibleIssues.length > 0 && (
+                  <div className="space-y-3">
+                    <h3 className="text-base font-black">{copy.possibleCauses}</h3>
+                    {diagnosis.possibleIssues.map((issue, index) => (
+                      <article key={issue.name + index} className="rounded-2xl border border-white/10 bg-white/[0.035] p-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <h4 className="font-bold text-white">{issue.name}</h4>
+                          <span className="rounded-full bg-amber-300/10 px-2.5 py-1 text-[10px] font-bold text-amber-200">{copy[issue.likelihood]}</span>
+                        </div>
+                        <p className="mt-2 text-xs text-white/45">{copy.confidence}: {copy[issue.confidence]}</p>
+                        {issue.visibleSigns && <p className="mt-3 text-sm leading-5 text-white/75"><strong className="text-white">{copy.visibleSigns}: </strong>{issue.visibleSigns}</p>}
+                        {issue.whatToCheck && <p className="mt-2 text-sm leading-5 text-white/75"><strong className="text-white">{copy.checkFor}: </strong>{issue.whatToCheck}</p>}
+                      </article>
+                    ))}
+                  </div>
+                )}
+
+                {cropProtectionEvidence && <CropProtectionPanel evidence={cropProtectionEvidence} copy={copy} />}
+                {diagnosis.nextSteps.length > 3 && <InfoList title={copy.moreSteps} items={diagnosis.nextSteps.slice(3)} />}
+                {diagnosis.treatmentGuidance.length > 0 && <InfoList title={copy.treatment} items={diagnosis.treatmentGuidance} />}
+                {diagnosis.prevention.length > 0 && <InfoList title={copy.prevention} items={diagnosis.prevention} />}
+                {diagnosis.needMorePhotos && diagnosis.photoTips.length > 0 && <InfoList title={copy.photoTips} items={diagnosis.photoTips} />}
+              </div>
+            </details>
+
             {historySaved !== null && (
               <div className={historySaved
                 ? "rounded-xl border border-emerald-300/20 bg-emerald-300/[0.06] px-4 py-3 text-xs leading-5 text-emerald-100"
@@ -959,46 +1016,6 @@ export default function CameraAI({ farmId, farmName, lang, onBack }: CameraAIPro
               </div>
             )}
 
-            <div className="rounded-2xl border border-emerald-300/20 bg-emerald-300/[0.07] p-4">
-              <div className="mb-2 flex items-center justify-between gap-3">
-                <span className="text-xs font-bold uppercase tracking-wider text-emerald-200">{copy.severity}</span>
-                <span className="rounded-full border border-emerald-200/25 bg-black/20 px-3 py-1 text-xs font-bold text-emerald-100">{severityLabel}</span>
-              </div>
-              <p className="text-sm leading-6 text-white/90">{diagnosis.summary || copy.noClearIssue}</p>
-              {diagnosis.cropAssessment && <p className="mt-3 border-t border-white/10 pt-3 text-sm leading-6 text-white/70">{diagnosis.cropAssessment}</p>}
-            </div>
-
-            {cropIdentification && <CropIdentificationPanel identification={cropIdentification} copy={copy} />}
-
-            {diagnosis.possibleIssues.length > 0 && (
-              <div className="space-y-3">
-                <h3 className="text-base font-black">{copy.possibleCauses}</h3>
-                {diagnosis.possibleIssues.map((issue, index) => (
-                  <article key={issue.name + index} className="rounded-2xl border border-white/10 bg-white/[0.035] p-4">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h4 className="font-bold text-white">{issue.name}</h4>
-                      <span className="rounded-full bg-amber-300/10 px-2.5 py-1 text-[10px] font-bold text-amber-200">{copy[issue.likelihood]}</span>
-                    </div>
-                    <p className="mt-2 text-xs text-white/45">{copy.confidence}: {copy[issue.confidence]}</p>
-                    {issue.visibleSigns && <p className="mt-3 text-sm leading-5 text-white/75"><strong className="text-white">{copy.visibleSigns}: </strong>{issue.visibleSigns}</p>}
-                    {issue.whatToCheck && <p className="mt-2 text-sm leading-5 text-white/75"><strong className="text-white">{copy.checkFor}: </strong>{issue.whatToCheck}</p>}
-                  </article>
-                ))}
-              </div>
-            )}
-
-            {cropProtectionEvidence && <CropProtectionPanel evidence={cropProtectionEvidence} copy={copy} />}
-            {diagnosis.nextSteps.length > 0 && <InfoList title={copy.nextSteps} items={diagnosis.nextSteps} />}
-            {diagnosis.treatmentGuidance.length > 0 && <InfoList title={copy.treatment} items={diagnosis.treatmentGuidance} />}
-            {diagnosis.prevention.length > 0 && <InfoList title={copy.prevention} items={diagnosis.prevention} />}
-            {diagnosis.needMorePhotos && diagnosis.photoTips.length > 0 && <InfoList title={copy.photoTips} items={diagnosis.photoTips} />}
-
-            <div className="rounded-2xl border border-amber-300/20 bg-amber-300/[0.06] p-4">
-              <div className="flex items-start gap-2">
-                <AlertTriangle size={18} className="mt-0.5 shrink-0 text-amber-200" />
-                <p className="text-xs leading-5 text-amber-100/85">{copy.disclaimer}</p>
-              </div>
-            </div>
             <button onClick={() => { setDiagnosis(null); clearPhotos(); setCropType(""); setCropStage(""); setError(""); setMode("camera"); }} className="mt-auto flex min-h-12 items-center justify-center gap-2 rounded-xl bg-emerald-300 px-4 text-sm font-black text-slate-950">
               <RefreshCw size={17} /> {copy.newScan}
             </button>
