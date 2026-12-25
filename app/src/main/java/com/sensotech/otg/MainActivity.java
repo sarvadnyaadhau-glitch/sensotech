@@ -24,6 +24,20 @@ public class MainActivity extends Activity {
   super.onCreate(b);usb=(UsbManager)getSystemService(USB_SERVICE);
   IntentFilter f=new IntentFilter(PERMISSION);if(Build.VERSION.SDK_INT>=33)registerReceiver(receiver,f,Context.RECEIVER_NOT_EXPORTED);else registerReceiver(receiver,f);
   ScrollView scroll=new ScrollView(this);LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(28,40,28,40);scroll.addView(root);setContentView(scroll);
+  // Brand artwork from the existing BHOOMIPLUSE identity.
+  float density=getResources().getDisplayMetrics().density;
+  ImageView logo=new ImageView(this);
+  logo.setImageResource(R.drawable.bhoomipluse_logo);
+  logo.setContentDescription("BHOOMIPLUSE");
+  logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+  logo.setPadding((int)(12*density),(int)(8*density),(int)(12*density),(int)(8*density));
+  android.graphics.drawable.GradientDrawable brandBg=new android.graphics.drawable.GradientDrawable();
+  brandBg.setColor(android.graphics.Color.parseColor("#102B22"));
+  brandBg.setCornerRadius(12*density);
+  logo.setBackground(brandBg);
+  LinearLayout.LayoutParams logoParams=new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,(int)(100*density));
+  logoParams.bottomMargin=(int)(16*density);
+  root.addView(logo,logoParams);
   TextView title=new TextView(this);title.setText("SENSOTECH OTG V2\nMauli Farm | Background bridge");title.setTextSize(23);root.addView(title);
   status=new TextView(this);status.setTextSize(16);root.addView(status);
   uploadStatus=new TextView(this);root.addView(uploadStatus);
