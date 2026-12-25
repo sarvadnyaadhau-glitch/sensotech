@@ -63,7 +63,7 @@ public class BridgeService extends Service {
   PendingIntent pi=PendingIntent.getActivity(this,0,open,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
   PendingIntent stop=PendingIntent.getService(this,1,new Intent(this,BridgeService.class).setAction(STOP),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
   Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(this,CHANNEL):new Notification.Builder(this);
-  return b.setSmallIcon(android.R.drawable.stat_sys_data_usb).setContentTitle("SENSOTECH OTG V2").setContentText(status+" | "+uploadNote).setStyle(new Notification.BigTextStyle().bigText(status+"\n"+uploadNote+(lastUpload.isEmpty()?"":"\n"+lastUpload))).setContentIntent(pi).setOngoing(true).setOnlyAlertOnce(true).addAction(android.R.drawable.ic_media_pause,"Stop sensor",stop).build();
+  return b.setSmallIcon(android.R.drawable.stat_notify_sync).setContentTitle("SENSOTECH OTG V2").setContentText(status+" | "+uploadNote).setStyle(new Notification.BigTextStyle().bigText(status+"\n"+uploadNote+(lastUpload.isEmpty()?"":"\n"+lastUpload))).setContentIntent(pi).setOngoing(true).setOnlyAlertOnce(true).addAction(android.R.drawable.ic_media_pause,"Stop sensor",stop).build();
  }
  private void notifyState(){if(active&&!stopping){try{getSystemService(NotificationManager.class).notify(NOTIF,notification());}catch(Exception ignored){}}}
  private void pause(long ms)throws InterruptedException{if(running.get())Thread.sleep(ms);}
