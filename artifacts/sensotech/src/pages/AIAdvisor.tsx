@@ -487,6 +487,7 @@ export default function AIAdvisor({
     setAnswerHortsapSource(null);
     setAnswerGsdaGroundwaterSource(null);
     setAnswerIcarBhoomiSoilReference(null);
+    setAnswerMarketPriceSources(null);
     setQuestion(cleanQuestion);
 
     try {
