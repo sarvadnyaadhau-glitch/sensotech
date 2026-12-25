@@ -1,5 +1,6 @@
 import { clerkClient, getAuth } from "@clerk/express";
 import { Router } from "express";
+import { ThinkingLevel } from "@google/genai";
 import { ai, isAIConfigured } from "@workspace/integrations-gemini-ai";
 import { fetchOpenMeteoForecastForLocation, formatOpenMeteoFarmContext } from "../lib/open-meteo";
 import { buildPdkvAdvisoryContext } from "../lib/agronomy/pdkv-akola";
@@ -728,6 +729,7 @@ router.post("/ask", async (req, res) => {
       return;
     }
   } catch {
+    req.log.warn("Farm AI could not verify farm access");
     res.status(502).json({ error: "Could not verify farm access. Please retry." });
     return;
   }
@@ -828,19 +830,22 @@ router.post("/ask", async (req, res) => {
     const response = await ai.models.generateContent({
       model: "gemini-3-flash-preview",
       contents: [{ role: "user", parts: [{ text: question }, ...(gkmsContext.documentPart ? [gkmsContext.documentPart] : [])] }],
-      config: { systemInstruction: systemPrompt, maxOutputTokens: 420 },
+      config: {
+        systemInstruction: systemPrompt,
+        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+        maxOutputTokens: 1536,
+      },
     });
-    const candidate = (response as any).candidates?.[0];
-    const answer: string =
-      response.text ||
-      candidate?.content?.parts?.map((part: any) => part.text).filter(Boolean).join("") ||
-      "";
-    if (!answer.trim()) {
-      res.status(502).json({ error: "SENSOTECH AI returned an empty answer. Please try again." });
+    const finishReason = response.candidates?.[0]?.finishReason;
+    if (finishReason === "MAX_TOKENS") {
+      req.log.warn({ finishReason }, "Farm AI answer reached its output limit");
+      res.status(502).json({ error: "SENSOTECH AI could not finish the answer. Please try again." });
       return;
     }
-    if (candidate?.finishReason === "MAX_TOKENS") {
-      res.status(502).json({ error: "The answer was cut off. Please ask the question again in fewer words." });
+    const answer: string = response.text ?? "";
+    if (!answer.trim()) {
+      req.log.warn({ finishReason }, "Farm AI returned an empty answer");
+      res.status(502).json({ error: "SENSOTECH AI returned an empty answer. Please try again." });
       return;
     }
     const normalizedAnswer = answer.replace(/Sensotech/gi, "SENSOTECH").trim();
