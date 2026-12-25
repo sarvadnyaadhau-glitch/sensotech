@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { classifyNewsContent, filterNewsForIndiaDate, getIndiaDateKey, parseFeed, uniqueAndSort } from "./index.ts";
+import { classifyNewsContent, filterNewsForIndiaDate, getIndiaDateKey, parseFeed, parseYoutubeUploads, uniqueAndSort } from "./index.ts";
 
 const feed = {
   source: "DD Kisan",
@@ -230,4 +230,24 @@ test("keeps only stories published on today's India-local date", () => {
     filterNewsForIndiaDate(items, "2026-12-18").map((item) => item.id),
     ["a", "b"],
   );
+});
+
+test("YouTube API fallback preserves actual publish date, source and clickable video", () => {
+  const upload = {
+    snippet: { title: "Farmers learn smart irrigation techniques", description: "Agriculture update", videoOwnerChannelId: "UCnDfmcUyhgJp6xC1LmBLfUg" },
+    contentDetails: { videoId, videoPublishedAt: "2026-12-25T00:00:00Z" },
+    status: { privacyStatus: "public" },
+  };
+  const [item] = parseYoutubeUploads([upload], feed);
+  assert.equal(item.url, `https://www.youtube.com/watch?v=${videoId}`);
+  assert.equal(item.source, "DD Kisan");
+  assert.equal(item.publishedAt, "2026-12-25T00:00:00.000Z");
+  assert.equal(item.category, "Farmer Recommendations");
+  assert.deepEqual(filterNewsForIndiaDate([item], "2026-12-24"), []);
+  assert.deepEqual(parseYoutubeUploads([
+    { ...upload, status: { privacyStatus: "private" } },
+    { ...upload, contentDetails: { videoId } },
+    { ...upload, snippet: { ...upload.snippet, videoOwnerChannelId: "wrong" } },
+    { ...upload, snippet: { ...upload.snippet, title: "Cotton farming podcast" } },
+  ], feed), []);
 });

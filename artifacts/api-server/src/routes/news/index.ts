@@ -548,13 +548,13 @@ function isSafeYoutubeThumbnail(value: string): boolean {
   }
 }
 
-async function fetchFeed(feed: NewsFeed): Promise<NewsItem[]> {
+async function fetchRssFeed(feed: NewsFeed): Promise<NewsItem[]> {
   const response = await fetch(feed.url, {
     headers: {
       Accept: "application/rss+xml, application/xml, text/xml;q=0.9, */*;q=0.8",
       "User-Agent": "SENSOTECH-News/1.0",
     },
-    signal: AbortSignal.timeout(10_000),
+    signal: AbortSignal.timeout(5_000),
   });
 
   if (!response.ok) {
@@ -571,7 +571,100 @@ async function fetchFeed(feed: NewsFeed): Promise<NewsItem[]> {
     throw new Error("News feed response was unexpectedly large");
   }
 
+  if (!/<feed(?:\s|>)/i.test(xml) || !/<\/feed\s*>/i.test(xml)) {
+    throw new Error("News feed did not return a valid Atom feed");
+  }
   return parseFeed(xml, feed);
+}
+
+interface YoutubeUpload {
+  snippet?: { title?: string; description?: string; videoOwnerChannelId?: string };
+  contentDetails?: { videoId?: string; videoPublishedAt?: string };
+  status?: { privacyStatus?: string };
+}
+
+export function parseYoutubeUploads(items: YoutubeUpload[], feed: NewsFeed): NewsItem[] {
+  const channelId = new URL(feed.url).searchParams.get("channel_id");
+  return items.flatMap((item): NewsItem[] => {
+    const videoId = item.contentDetails?.videoId;
+    const published = item.contentDetails?.videoPublishedAt;
+    if (!videoId || !/^[A-Za-z0-9_-]{11}$/.test(videoId) ||
+        !published || !Number.isFinite(Date.parse(published)) ||
+        item.status?.privacyStatus !== "public" ||
+        item.snippet?.videoOwnerChannelId !== channelId) return [];
+    const title = (item.snippet?.title ?? "").trim().slice(0, 240);
+    const summary = (item.snippet?.description ?? "").replace(/\s+/g, " ").trim().slice(0, 360);
+    const category = classifyNewsContent(title, summary);
+    if (!title || !category) return [];
+    return [{
+      id: videoId, videoId, title, summary, source: feed.source, category,
+      url: `https://www.youtube.com/watch?v=${videoId}`,
+      thumbnailUrl: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
+      publishedAt: new Date(published).toISOString(),
+    }];
+  });
+}
+
+async function youtubeApi<T>(resource: string, params: Record<string, string>, key: string): Promise<T> {
+  const url = new URL(`https://www.googleapis.com/youtube/v3/${resource}`);
+  for (const [name, value] of Object.entries(params)) url.searchParams.set(name, value);
+  url.searchParams.set("key", key);
+  let response: Response;
+  try {
+    response = await fetch(url, { signal: AbortSignal.timeout(8000) });
+  } catch {
+    // Do not log the URL because it contains an API credential.
+    throw new Error("YouTube Data API network failure");
+  }
+  if (!response.ok) throw new Error(`YouTube Data API HTTP ${response.status}`);
+  return await response.json() as T;
+}
+
+async function fetchYoutubeUploads(feed: NewsFeed, key: string): Promise<NewsItem[]> {
+  const channelId = new URL(feed.url).searchParams.get("channel_id");
+  if (!channelId) throw new Error("Missing YouTube channel ID");
+  const channels = await youtubeApi<{ items?: Array<{ contentDetails?: { relatedPlaylists?: { uploads?: string } } }> }>(
+    "channels", { part: "contentDetails", id: channelId }, key,
+  );
+  const playlistId = channels.items?.[0]?.contentDetails?.relatedPlaylists?.uploads;
+  if (!playlistId) throw new Error("YouTube uploads playlist unavailable");
+  const uploads = await youtubeApi<{ items?: YoutubeUpload[] }>(
+    "playlistItems", { part: "snippet,contentDetails,status", playlistId, maxResults: "50" }, key,
+  );
+  if (!Array.isArray(uploads.items)) throw new Error("Invalid YouTube uploads response");
+  return parseYoutubeUploads(uploads.items, feed);
+}
+
+async function fetchFeed(feed: NewsFeed): Promise<NewsItem[]> {
+  try {
+    return await fetchRssFeed(feed);
+  } catch (error) {
+    console.warn("[news] RSS unavailable", feed.source,
+      error instanceof Error ? error.message : "Unknown RSS error");
+    // The public uploads playlist is another key-free Atom endpoint.
+    // Keep the same trusted publisher and video filtering.
+    const channelId = new URL(feed.url).searchParams.get("channel_id");
+    if (channelId && /^UC[A-Za-z0-9_-]{22}$/.test(channelId)) {
+      const playlistUrl = new URL(feed.url);
+      playlistUrl.search = "";
+      playlistUrl.searchParams.set("playlist_id", "UU" + channelId.slice(2));
+      try {
+        return await fetchRssFeed({ ...feed, url: playlistUrl.toString() });
+      } catch (playlistError) {
+        console.warn("[news] Uploads playlist RSS unavailable", feed.source,
+          playlistError instanceof Error ? playlistError.message : "Unknown RSS error");
+      }
+    }
+    const key = process.env.YOUTUBE_API_KEY?.trim();
+    if (!key) throw new Error("RSS unavailable and YOUTUBE_API_KEY not configured");
+    try {
+      return await fetchYoutubeUploads(feed, key);
+    } catch {
+      // Avoid logging any upstream request details that could contain the key.
+      console.warn("[news] YouTube Data API fallback unavailable", feed.source);
+      throw new Error("YouTube news source unavailable");
+    }
+  }
 }
 
 export function uniqueAndSort(items: NewsItem[]): NewsItem[] {
