@@ -37,6 +37,8 @@ interface VoiceAIProps {
   onMenuNavigate: (destination: SidebarDestination) => void;
 }
 
+class FarmAnswerError extends Error {}
+
 interface ChatMessage {
   id: number;
   role: "user" | "ai";
@@ -1092,10 +1094,14 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
       }),
     });
 
-    const json = await resp.json() as {
+    const json = (await resp.json().catch(() => ({}))) as {
       answer?: string;
+      error?: string;
       dataSources?: { cropsapContext?: CropsapVoiceSource; ipmContext?: IpmVoiceSource; dbskkvAgronomy2023Recommendations?: DbskkvVoiceReference[]; gkmsContext?: GkmsVoiceSource; akolaDsaContext?: AkolaDsaVoiceSource; mahabeejContext?: MahabeejVoiceSource; hortsapContext?: HortsapVoiceSource; gsdaGroundwaterSource?: GsdaGroundwaterVoiceSource; icarBhoomiSoilReference?: IcarBhoomiVoiceSource; mahavedhWeatherSource?: MahavedhWeatherSource; marketPriceSources?: MarketPriceSources };
     };
+    if (!resp.ok || !json.answer?.trim()) {
+      throw new FarmAnswerError(json.error || ui.errAI);
+    }
     setCropsapSource(json.dataSources?.cropsapContext?.available ? json.dataSources.cropsapContext : null);
     setIpmSource(json.dataSources?.ipmContext?.available ? json.dataSources.ipmContext : null);
     setDbskkvReferences(Array.isArray(json.dataSources?.dbskkvAgronomy2023Recommendations) ? json.dataSources.dbskkvAgronomy2023Recommendations : []);
@@ -1107,7 +1113,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
     setIcarBhoomiSoilReference(json.dataSources?.icarBhoomiSoilReference?.registered ? json.dataSources.icarBhoomiSoilReference : null);
     setMahavedhWeatherSource(json.dataSources?.mahavedhWeatherSource?.registered ? json.dataSources.mahavedhWeatherSource : null);
     setMarketPriceSources(json.dataSources?.marketPriceSources?.registered ? json.dataSources.marketPriceSources : null);
-    return json.answer || ui.errAI;
+    return json.answer;
   };
 
   // ── Main ask handler with crop planning flow ───────────────────────
@@ -1252,8 +1258,8 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
       addMessage("ai", answer);
       setLastAIText(answer);
       speakText(answer);
-    } catch {
-      setError(ui.errAI);
+    } catch (cause) {
+      setError(cause instanceof FarmAnswerError ? cause.message : ui.errAI);
       setPhase("idle");
     }
   };
@@ -2379,8 +2385,7 @@ export default function VoiceAI({ farmId, onBack, currentFarmName, farmLocation,
               ? "\u{1F5E3} \u092E\u0930\u093E\u0920\u0940"
               : lang === "hi"
                 ? "\u{1F5E3} \u0939\u093F\u0902\u0926\u0940"
-                : "\u{1F5E3} English"}{" "}
-            \u00B7 Gemini AI + Voice
+                : "\u{1F5E3} English"}
           </p>
         </div>
       </div>
