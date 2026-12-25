@@ -123,7 +123,7 @@ const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
 const COPY: Record<Language, Record<string, string>> = {
   en: {
     title: "Camera AI",
-    subtitle: "SENSOTECH Crop Doctor",
+    subtitle: "SENSOTECH Camera AI",
     cameraStarting: "Starting your camera…",
     cameraReady: "Camera ready",
     cameraDenied: "Camera permission was not granted. Allow camera access in your browser, or choose photos from your device.",
@@ -131,9 +131,14 @@ const COPY: Record<Language, Record<string, string>> = {
     openGallery: "Gallery",
     capture: "Capture",
     switchCamera: "Switch camera",
-    pointCamera: "Point the camera at the affected plant",
+    pointCamera: "Photograph a crop, fertilizer, pesticide or farm tool",
     reviewTitle: "Review your photos",
-    reviewHint: "Select up to 5 photos of the same crop or problem.",
+    question: "Ask a question (optional)",
+    example: "When should I use this for cotton?",
+    auto: "Photos are sent for automatic identification.",
+    retryPhoto: "Automatic identification failed. Tap Analyze to retry.",
+    askAgain: "Get answer",
+    reviewHint: "Add up to 5 views of one item. Include both sides of the label.",
     addPhotos: "Add photos",
     useCamera: "Open camera",
     remove: "Remove photo",
@@ -148,7 +153,7 @@ const COPY: Record<Language, Record<string, string>> = {
     stageHarvest: "Near harvest",
     analyze: "Analyze with SENSOTECH AI",
     analyzing: "Analyzing photos…",
-    analyzingHint: "Checking visible symptoms across your selected photos.",
+    analyzingHint: "Checking your photos and question…",
     resultTitle: "Crop health report",
     possibleCauses: "Possible causes",
     cameraUnavailableLabel: "Camera unavailable",
@@ -188,7 +193,7 @@ const COPY: Record<Language, Record<string, string>> = {
     unsupported: "Please select JPG, PNG or WebP photos.",
     tooLarge: "A photo is too large. Please try another image.",
     analyzeError: "Could not analyze these photos. Please try again.",
-    noPhotos: "Capture or choose at least one crop photo first.",
+    noPhotos: "Choose a photo first.",
     cameraPermission: "Camera access is needed for live capture.",
     privacy: "Photos are used only for this analysis and are not retained. The text report can be saved privately in your account history.",
     retry: "Try again",
@@ -215,7 +220,7 @@ const COPY: Record<Language, Record<string, string>> = {
   },
   hi: {
     title: "Camera AI",
-    subtitle: "SENSOTECH Crop Doctor",
+    subtitle: "SENSOTECH Camera AI",
     cameraStarting: "कैमरा शुरू हो रहा है…",
     cameraReady: "कैमरा तैयार है",
     cameraDenied: "कैमरे की अनुमति नहीं मिली। ब्राउज़र में अनुमति दें या अपने फोन से फोटो चुनें।",
@@ -223,9 +228,14 @@ const COPY: Record<Language, Record<string, string>> = {
     openGallery: "गैलरी",
     capture: "फोटो लें",
     switchCamera: "कैमरा बदलें",
-    pointCamera: "प्रभावित पौधे पर कैमरा रखें",
+    pointCamera: "फसल, खाद, कीटनाशक या कृषि उपकरण की फोटो लें",
     reviewTitle: "फोटो देखें",
-    reviewHint: "एक ही फसल या समस्या की अधिकतम 5 फोटो चुनें।",
+    question: "अपना सवाल लिखें (वैकल्पिक)",
+    example: "कपास के लिए इसे कब इस्तेमाल करूं?",
+    auto: "पहचान के लिए फोटो अपने आप भेजी जाएगी।",
+    retryPhoto: "पहचान नहीं हो सकी। दोबारा जांचें।",
+    askAgain: "जवाब पाएं",
+    reviewHint: "एक चीज की 5 तक फोटो जोड़ें। लेबल के दोनों तरफ की फोटो लें।",
     addPhotos: "और फोटो जोड़ें",
     useCamera: "कैमरा खोलें",
     remove: "फोटो हटाएं",
@@ -240,7 +250,7 @@ const COPY: Record<Language, Record<string, string>> = {
     stageHarvest: "कटाई के पास",
     analyze: "SENSOTECH AI से जांचें",
     analyzing: "फोटो की जांच हो रही है…",
-    analyzingHint: "चुनी हुई फोटो में लक्षण देखे जा रहे हैं।",
+    analyzingHint: "फोटो और सवाल की जांच हो रही है…",
     resultTitle: "फसल स्वास्थ्य रिपोर्ट",
     possibleCauses: "संभावित कारण",
     cameraUnavailableLabel: "कैमरा उपलब्ध नहीं",
@@ -280,7 +290,7 @@ const COPY: Record<Language, Record<string, string>> = {
     unsupported: "JPG, PNG या WebP फोटो चुनें।",
     tooLarge: "फोटो बहुत बड़ी है। दूसरी फोटो चुनें।",
     analyzeError: "फोटो की जांच नहीं हो सकी। दोबारा कोशिश करें।",
-    noPhotos: "पहले कम से कम एक फसल की फोटो लें या चुनें।",
+    noPhotos: "पहले फोटो चुनें।",
     cameraPermission: "लाइव फोटो के लिए कैमरे की अनुमति जरूरी है।",
     privacy: "फोटो सिर्फ इस जांच के लिए इस्तेमाल होती हैं और सेव नहीं रखी जातीं। रिपोर्ट आपके अकाउंट के निजी इतिहास में सेव हो सकती है।",
     retry: "फिर कोशिश करें",
@@ -307,7 +317,7 @@ const COPY: Record<Language, Record<string, string>> = {
   },
   mr: {
     title: "Camera AI",
-    subtitle: "SENSOTECH Crop Doctor",
+    subtitle: "SENSOTECH Camera AI",
     cameraStarting: "कॅमेरा सुरू होत आहे…",
     cameraReady: "कॅमेरा तयार",
     cameraDenied: "कॅमेऱ्याची परवानगी मिळाली नाही. ब्राउझरमध्ये परवानगी द्या किंवा फोनमधून फोटो निवडा.",
@@ -315,9 +325,14 @@ const COPY: Record<Language, Record<string, string>> = {
     openGallery: "गॅलरी",
     capture: "फोटो काढा",
     switchCamera: "कॅमेरा बदला",
-    pointCamera: "प्रभावित रोपाकडे कॅमेरा धरा",
+    pointCamera: "पीक, खत, कीटकनाशक किंवा शेतीच्या अवजाराचा फोटो घ्या",
     reviewTitle: "फोटो तपासा",
-    reviewHint: "एकाच पिकाचे किंवा समस्येचे जास्तीत जास्त 5 फोटो निवडा.",
+    question: "तुमचा प्रश्न लिहा (ऐच्छिक)",
+    example: "कापसासाठी हे कधी वापरावे?",
+    auto: "ओळखीसाठी फोटो आपोआप पाठवला जाईल.",
+    retryPhoto: "ओळख पटली नाही. पुन्हा तपासा.",
+    askAgain: "उत्तर मिळवा",
+    reviewHint: "एकाच वस्तूचे ५ पर्यंत फोटो जोडा. लेबलच्या दोन्ही बाजू दाखवा.",
     addPhotos: "आणखी फोटो जोडा",
     useCamera: "कॅमेरा उघडा",
     remove: "फोटो काढा",
@@ -332,7 +347,7 @@ const COPY: Record<Language, Record<string, string>> = {
     stageHarvest: "कापणी जवळ",
     analyze: "SENSOTECH AI कडून तपासा",
     analyzing: "फोटो तपासत आहोत…",
-    analyzingHint: "निवडलेल्या फोटोंमधील लक्षणे तपासत आहोत.",
+    analyzingHint: "फोटो आणि प्रश्न तपासत आहोत…",
     resultTitle: "पीक आरोग्य अहवाल",
     possibleCauses: "संभाव्य कारणे",
     cameraUnavailableLabel: "कॅमेरा उपलब्ध नाही",
@@ -372,7 +387,7 @@ const COPY: Record<Language, Record<string, string>> = {
     unsupported: "JPG, PNG किंवा WebP फोटो निवडा.",
     tooLarge: "फोटो खूप मोठा आहे. दुसरा फोटो वापरून पाहा.",
     analyzeError: "फोटो तपासता आले नाहीत. पुन्हा प्रयत्न करा.",
-    noPhotos: "आधी किमान एक पीक फोटो काढा किंवा निवडा.",
+    noPhotos: "आधी फोटो निवडा.",
     cameraPermission: "लाइव्ह फोटोसाठी कॅमेऱ्याची परवानगी आवश्यक आहे.",
     privacy: "फोटो फक्त या तपासणीसाठी वापरले जातात आणि साठवले जात नाहीत. अहवाल तुमच्या खात्याच्या खाजगी इतिहासात सेव्ह होऊ शकतो.",
     retry: "पुन्हा प्रयत्न करा",
@@ -446,6 +461,16 @@ function fileToBase64(file: File): Promise<string> {
   });
 }
 
+type FarmSubject = { kind: string; title: string; answer: string; steps: string[] };
+
+async function encodePhotos(photos: PhotoItem[]) {
+  return Promise.all(photos.map(async ({ file }) => ({
+    name: file.name,
+    mimeType: file.type,
+    data: await fileToBase64(file),
+  })));
+}
+
 export default function CameraAI({ farmId, farmName, lang, onBack }: CameraAIProps) {
   const copy = COPY[lang] ?? COPY.en;
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -460,6 +485,10 @@ export default function CameraAI({ farmId, farmName, lang, onBack }: CameraAIPro
   const [error, setError] = useState("");
   const [cropType, setCropType] = useState("");
   const [cropStage, setCropStage] = useState("");
+  const [question, setQuestion] = useState("");
+  const [subject, setSubject] = useState<FarmSubject | null>(null);
+  const [detecting, setDetecting] = useState(false);
+  const [previewFailed, setPreviewFailed] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
   const [diagnosis, setDiagnosis] = useState<Diagnosis | null>(null);
   const [cropIdentification, setCropIdentification] = useState<CropIdentification | null>(null);
@@ -468,6 +497,38 @@ export default function CameraAI({ farmId, farmName, lang, onBack }: CameraAIPro
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState("");
   const [historySaved, setHistorySaved] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    setSubject(null);
+    setPreviewFailed(false);
+    setDetecting(false);
+    if (mode !== "review" || !photos.length) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    setDetecting(true);
+    const timer = window.setTimeout(async () => {
+      try {
+        const images = await encodePhotos(photos);
+        if (signal.aborted) return;
+        const response = await apiFetch("/api/camera-ai/diagnose", {
+          method: "POST", signal,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ farmId, language: lang, preview: true, images }),
+        });
+        const payload = await response.json();
+        if (!response.ok || !payload.subject) throw new Error("Preview failed");
+        if (!signal.aborted) setSubject(payload.subject);
+      } catch {
+        if (!signal.aborted) setPreviewFailed(true);
+      } finally {
+        if (!signal.aborted) setDetecting(false);
+      }
+    }, 450);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [photos, mode, farmId, lang]);
 
   useEffect(() => {
     photosRef.current = photos;
@@ -591,6 +652,7 @@ export default function CameraAI({ farmId, farmName, lang, onBack }: CameraAIPro
   const clearPhotos = () => {
     photosRef.current.forEach((photo) => URL.revokeObjectURL(photo.previewUrl));
     photosRef.current = [];
+    setQuestion("");
     setPhotos([]);
   };
 
@@ -613,11 +675,7 @@ export default function CameraAI({ farmId, farmName, lang, onBack }: CameraAIPro
     setCropIdentification(null);
     setCropProtectionEvidence(null);
     try {
-      const images = await Promise.all(photos.map(async (photo) => ({
-        name: photo.file.name,
-        mimeType: photo.file.type,
-        data: await fileToBase64(photo.file),
-      })));
+      const images = await encodePhotos(photos);
       const response = await apiFetch("/api/camera-ai/diagnose", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -625,12 +683,18 @@ export default function CameraAI({ farmId, farmName, lang, onBack }: CameraAIPro
           farmId,
           farmName,
           language: lang,
+          question: question.trim(),
           cropType: cropType.trim(),
           cropStage,
           images,
         }),
       });
       const payload = await response.json().catch(() => ({}));
+      if (response.ok && payload.subject) {
+        setPreviewFailed(false);
+        setSubject(payload.subject);
+        return;
+      }
       if (!response.ok || !payload.diagnosis) {
         throw new Error(typeof payload.error === "string" ? payload.error : copy.analyzeError);
       }
@@ -728,6 +792,7 @@ export default function CameraAI({ farmId, farmName, lang, onBack }: CameraAIPro
       </header>
 
       <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-3 pb-6 pt-4 sm:px-5">
+        {mode === "camera" && <p className="px-4 pt-2 text-xs text-white/70">{copy.auto}</p>}
         {mode === "camera" && (
           <>
             <div className="mb-3 flex items-center justify-between px-1">
@@ -894,7 +959,7 @@ export default function CameraAI({ farmId, farmName, lang, onBack }: CameraAIPro
             <div className="sens-camera-photo-grid grid grid-cols-2 gap-3 sm:grid-cols-3">
               {photos.map((photo, index) => (
                 <div key={photo.id} className="group relative aspect-square overflow-hidden rounded-2xl border border-white/10 bg-black/30">
-                  <img src={photo.previewUrl} alt={"Selected crop photo " + (index + 1)} className="h-full w-full object-cover" />
+                  <img src={photo.previewUrl} alt={"Selected photo " + (index + 1)} className="h-full w-full object-cover" />
                   <span className="absolute bottom-2 left-2 rounded-full bg-black/60 px-2 py-1 text-[10px] text-white">{index + 1}</span>
                   <button
                     type="button"
@@ -916,6 +981,25 @@ export default function CameraAI({ farmId, farmName, lang, onBack }: CameraAIPro
             </div>
 
             <div className="grid gap-3 rounded-2xl border border-white/10 bg-white/[0.035] p-4">
+              <label className="grid gap-2 text-sm font-semibold">
+                {copy.question}
+                <textarea rows={2} maxLength={500} value={question} placeholder={copy.example}
+                  onChange={(event) => setQuestion(event.target.value)}
+                  className="w-full rounded-xl border border-white/15 bg-[#0a1c28] p-3 text-base font-normal text-white focus:border-emerald-300" />
+              </label>
+              <div aria-live="polite">
+                {detecting && <p className="text-sm text-emerald-200">{copy.analyzing}</p>}
+                {previewFailed && <p className="text-sm text-amber-200">{copy.retryPhoto}</p>}
+                {subject && (
+                  <article className="space-y-2 rounded-xl bg-emerald-300/10 p-3">
+                    <h3 className="font-bold text-emerald-200">{subject.title}</h3>
+                    <p className="text-sm leading-6">{subject.answer}</p>
+                    {subject.kind !== "crop" && subject.steps.length > 0 && (
+                      <InfoList title={copy.nextSteps} items={subject.steps.slice(0, 3)} />
+                    )}
+                  </article>
+                )}
+              </div>
               <label className="grid gap-2 text-xs font-semibold text-white/65">
                 {copy.cropOptional}
                 <input value={cropType} onChange={(event) => setCropType(event.target.value)} maxLength={100} placeholder={copy.cropPlaceholder} className="h-11 rounded-xl border border-white/10 bg-[#0a1c28] px-3 text-sm text-white outline-none placeholder:text-white/30 focus:border-emerald-300/50" />
@@ -937,9 +1021,9 @@ export default function CameraAI({ farmId, farmName, lang, onBack }: CameraAIPro
               <button onClick={() => setMode("camera")} className="sens-secondary-button flex min-h-12 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold">
                 <Camera size={18} /> {copy.useCamera}
               </button>
-              <button onClick={() => void runAnalysis()} disabled={!photos.length || analyzing} className="sens-primary-button flex min-h-12 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-400 to-lime-300 px-4 text-sm font-black text-slate-950 shadow-lg shadow-emerald-900/30 disabled:opacity-50">
+              <button onClick={() => void runAnalysis()} disabled={!photos.length || analyzing || detecting} className="sens-primary-button flex min-h-12 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-400 to-lime-300 px-4 text-sm font-black text-slate-950 shadow-lg shadow-emerald-900/30 disabled:opacity-50">
                 {analyzing ? <Loader2 size={18} className="animate-spin" /> : <Sparkles size={18} />}
-                {analyzing ? copy.analyzing : copy.analyze}
+                {analyzing || detecting ? copy.analyzing : question.trim() ? copy.askAgain : copy.analyze}
               </button>
             </div>
           </section>
