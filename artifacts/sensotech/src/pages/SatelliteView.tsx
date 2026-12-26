@@ -139,6 +139,9 @@ const NASA_OPEN_LAYERS = [
   { id: "ecostress-iss-thermal", label: "ECOSTRESS · ISS thermal LST", description: "70 m · Instantaneous surface temperature", note: "NASA ECOSTRESS measures instantaneous land-surface (skin) temperature from the International Space Station at 70 m. Overpass times and coverage are irregular, and thermal infrared cannot see through clouds. This is a tile-level public browse PNG preview, not calibrated pixel-value analysis or air/leaf temperature. The latest matching observation within 60 days of the selected date is used." },
   { id: "modis-terra-ndvi-8day", label: "MODIS Terra · NDVI (8-day)", description: "250 m · Regional vegetation trend", note: "This 8-day NDVI product is regional context. A 250 m pixel covers 6.25 hectares and is too coarse to diagnose most small farms individually." },
   { id: "modis-terra-land-surface-temp", label: "MODIS Terra · Daytime surface temperature", description: "1 km · Regional heat pattern", note: "A 1 km pixel covers 100 hectares. This is regional land-surface heat context, not crop-leaf temperature or farm soil temperature." },
+  { id: "gpm-imerg-rainfall-rate", label: "GPM IMERG · Rainfall rate", description: "0.1° (~10–11 km) · 30-minute rainfall estimate", note: "NASA GPM IMERG estimates rainfall rate over regional grid cells. It is not a field rain gauge and should be used with Open-Meteo and local observations, not as a farm-internal rainfall map." },
+  { id: "smap-day-soil-moisture", label: "SMAP · Day surface moisture", description: "9 km · Surface layer (~0–5 cm)", note: "Regional surface soil-moisture context only. A 9 km pixel covers about 81 km²; it cannot show water stress inside an individual farm or root-zone moisture." },
+  { id: "smap-night-soil-moisture", label: "SMAP · Night surface moisture", description: "9 km · Surface layer (~0–5 cm)", note: "Regional surface soil-moisture context only. A 9 km pixel covers about 81 km²; it cannot show water stress inside an individual farm or root-zone moisture." },
 ] as const;
 type NasaOpenLayer = (typeof NASA_OPEN_LAYERS)[number]["id"];
 
@@ -195,7 +198,7 @@ const SATELLITE_AI_COPY: Record<
       "Can this image confirm pest or disease?",
       "What should I check on the farm next?"
     ],
-    reportPrompt: "Analyse every available Sentinel-2, Sentinel-1, NASA GIBS and ECOSTRESS image layer for this saved farm boundary. Compare the evidence and prepare one practical, cautious field report.",
+    reportPrompt: "Analyse every available Sentinel-2, Sentinel-1, NASA GIBS (including GPM rainfall and SMAP regional context), ECOSTRESS, and ISRO NISAR/Resourcesat scene preview when Bhoonidhi is connected. Focus on crop-health changes, field scouting hotspots, possible water-stress/waterlogging zones, and practical farmer actions. Give a 10-day pest-risk outlook only when verified local pest observations, crop stage, forecast weather and a validated pest model are present; otherwise clearly state that a reliable forecast is not yet supported.",
     reportReady: "Combined report generated from all satellite layers that returned usable images."
   },
   hi: {
@@ -215,7 +218,7 @@ const SATELLITE_AI_COPY: Record<
       "Kya is image se pest ya disease confirm ho sakta hai?",
       "Ab khet mein mujhe kya check karna chahiye?"
     ],
-    reportPrompt: "Is saved farm boundary ke liye available Sentinel-2, Sentinel-1, NASA GIBS aur ECOSTRESS ki har image layer analyse karein. Sabka comparison karke practical aur safe field report banayein.",
+    reportPrompt: "Saved farm ki sabhi available Sentinel-2, Sentinel-1, NASA GIBS (GPM rainfall aur SMAP regional context), ECOSTRESS aur Bhoonidhi connected hone par ISRO NISAR/Resourcesat/EOS-04 scenes analyse karein. EOS-04 ka 500 m surface-moisture product sirf regional context hai, small farm ke andar irrigation zones nahi. Crop-health changes, field scouting hotspots, possible water-stress/waterlogging zones aur farmer ke practical actions par focus karein. Agle 10 din ka pest-risk outlook tabhi dein jab verified local pest observations, crop stage, weather forecast aur validated pest model available hon; warna clearly batayein ki reliable forecast abhi supported nahi hai.",
     reportReady: "Jitni satellite layers ki usable images mili, un sabka combined report ban gaya hai."
   },
   mr: {
@@ -235,7 +238,7 @@ const SATELLITE_AI_COPY: Record<
       "या प्रतिमेतून कीड किंवा रोग निश्चित होतो का?",
       "आता शेतात काय तपासावे?"
     ],
-    reportPrompt: "या जतन केलेल्या शेतसीमेतील उपलब्ध Sentinel-2, Sentinel-1, NASA GIBS आणि ECOSTRESS च्या सर्व प्रतिमा तपासा. त्यांची तुलना करून व्यावहारिक आणि सुरक्षित अहवाल तयार करा.",
+    reportPrompt: "या शेतासाठी उपलब्ध Sentinel-2, Sentinel-1, NASA GIBS (GPM पावसाचा अंदाज आणि SMAP प्रादेशिक माती-ओलावा संदर्भ), ECOSTRESS आणि Bhoonidhi जोडलेले असल्यास ISRO NISAR/Resourcesat/EOS-04 प्रतिमा तपासा. EOS-04 चे 500 मीटर पृष्ठभाग-माती-ओलावा उत्पादन केवळ प्रादेशिक संदर्भ आहे; लहान शेतातील सिंचन क्षेत्र दाखवत नाही. पिकांच्या स्थितीतील बदल, तपासणीची ठिकाणे, संभाव्य पाणी-ताण/पाणी साचण्याचे भाग आणि शेतकऱ्यांसाठी व्यावहारिक कृती यांवर लक्ष द्या. पुढील १० दिवसांचा कीड-धोका फक्त पडताळलेली स्थानिक कीड निरीक्षणे, पिकाची अवस्था, हवामान अंदाज आणि प्रमाणित कीड-मॉडेल उपलब्ध असल्यासच द्या; अन्यथा विश्वासार्ह अंदाजासाठी माहिती अपुरी असल्याचे स्पष्ट सांगा.",
     reportReady: "उपलब्ध satellite layers च्या सर्व वापरण्यायोग्य प्रतिमांचा एकत्रित अहवाल तयार झाला."
   }
 };
@@ -1353,7 +1356,7 @@ export default function SatelliteView({
                 </div>
                 <h2 className="text-lg font-bold text-white">Copernicus Sentinel + NASA open satellite imagery</h2>
                 <p className="mt-1 max-w-2xl text-sm text-white/55">
-                  Sentinel-2 optical indices, Sentinel-1 radar, and free NASA GIBS MODIS/VIIRS regional imagery for the selected farm boundary.
+                  Sentinel-2 optical, Sentinel-1 radar, NASA GIBS including GPM rainfall and SMAP regional context, plus ISRO NISAR/Resourcesat/EOS-04 previews when Bhoonidhi access is configured. EOS-04's 500 m soil-moisture product is regional context only. Regional layers never replace field scouting.
                 </p>
               </div>
               <div
