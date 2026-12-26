@@ -139,6 +139,9 @@ const NASA_OPEN_LAYERS = [
   { id: "ecostress-iss-thermal", label: "ECOSTRESS · ISS thermal LST", description: "70 m · Instantaneous surface temperature", note: "NASA ECOSTRESS measures instantaneous land-surface (skin) temperature from the International Space Station at 70 m. Overpass times and coverage are irregular, and thermal infrared cannot see through clouds. This is a tile-level public browse PNG preview, not calibrated pixel-value analysis or air/leaf temperature. The latest matching observation within 60 days of the selected date is used." },
   { id: "modis-terra-ndvi-8day", label: "MODIS Terra · NDVI (8-day)", description: "250 m · Regional vegetation trend", note: "This 8-day NDVI product is regional context. A 250 m pixel covers 6.25 hectares and is too coarse to diagnose most small farms individually." },
   { id: "modis-terra-land-surface-temp", label: "MODIS Terra · Daytime surface temperature", description: "1 km · Regional heat pattern", note: "A 1 km pixel covers 100 hectares. This is regional land-surface heat context, not crop-leaf temperature or farm soil temperature." },
+  { id: "gpm-imerg-rainfall-rate", label: "GPM IMERG · Rainfall rate", description: "~10–11 km · Regional rainfall estimate", note: "GPM IMERG is a coarse regional rainfall estimate, not a farm rain gauge or field-level rainfall map." },
+  { id: "smap-day-soil-moisture", label: "SMAP · Day surface moisture", description: "~9 km · Regional near-surface moisture", note: "SMAP is near-surface (~0–5 cm) context at about 9 km; not root-zone moisture or an irrigation-zone map." },
+  { id: "smap-night-soil-moisture", label: "SMAP · Night surface moisture", description: "~9 km · Regional near-surface moisture", note: "SMAP is near-surface (~0–5 cm) context at about 9 km; not root-zone moisture or an irrigation-zone map." },
 ] as const;
 type NasaOpenLayer = (typeof NASA_OPEN_LAYERS)[number]["id"];
 
@@ -192,10 +195,10 @@ const SATELLITE_AI_COPY: Record<
     prompts: [
       "Does any area show weaker crop growth?",
       "Could this field be under water stress?",
-      "Can this image confirm pest or disease?",
+      "Which parts of the field should I scout for pest damage?",
       "What should I check on the farm next?"
     ],
-    reportPrompt: "Analyse every available Sentinel-2, Sentinel-1, NASA GIBS and ECOSTRESS image layer for this saved farm boundary. Compare the evidence and prepare one practical, cautious field report.",
+    reportPrompt: "Analyse available Sentinel-2, Sentinel-1, NASA GIBS, ECOSTRESS and authenticated ISRO Bhoonidhi imagery for this saved farm boundary. Focus on crop-health change, candidate scouting hotspots and water-stress/waterlogging evidence at valid resolution. Do not calculate NPK, pH or EC. Do not invent a 10-day pest forecast without validated crop-pest models and verified local observations; give scouting guidance when these are missing.",
     reportReady: "Combined report generated from all satellite layers that returned usable images."
   },
   hi: {
@@ -215,7 +218,7 @@ const SATELLITE_AI_COPY: Record<
       "Kya is image se pest ya disease confirm ho sakta hai?",
       "Ab khet mein mujhe kya check karna chahiye?"
     ],
-    reportPrompt: "Is saved farm boundary ke liye available Sentinel-2, Sentinel-1, NASA GIBS aur ECOSTRESS ki har image layer analyse karein. Sabka comparison karke practical aur safe field report banayein.",
+    reportPrompt: "Is saved farm boundary ke liye available Sentinel-2, Sentinel-1, NASA GIBS, ECOSTRESS aur authenticated ISRO Bhoonidhi imagery analyse karein. Crop-health changes, pest-scoping hotspots aur resolution-supported water-stress/waterlogging signals par focus karein. Satellite se NPK, pH ya EC calculate na karein. Validated pest model aur local trap/scouting evidence ke bina 10-day pest forecast invent na karein; aisi sthiti mein scouting guidance dein.",
     reportReady: "Jitni satellite layers ki usable images mili, un sabka combined report ban gaya hai."
   },
   mr: {
@@ -235,7 +238,7 @@ const SATELLITE_AI_COPY: Record<
       "या प्रतिमेतून कीड किंवा रोग निश्चित होतो का?",
       "आता शेतात काय तपासावे?"
     ],
-    reportPrompt: "या जतन केलेल्या शेतसीमेतील उपलब्ध Sentinel-2, Sentinel-1, NASA GIBS आणि ECOSTRESS च्या सर्व प्रतिमा तपासा. त्यांची तुलना करून व्यावहारिक आणि सुरक्षित अहवाल तयार करा.",
+    reportPrompt: "या जतन केलेल्या शेतसीमेतील उपलब्ध Sentinel-2, Sentinel-1, NASA GIBS, ECOSTRESS आणि authenticated ISRO Bhoonidhi प्रतिमांचे विश्लेषण करा. पीक-स्थितीतील बदल, कीड तपासणीसाठी संभाव्य क्षेत्रे आणि योग्य spatial resolution असलेले पाणी-ताण/पाणी साचण्याचे संकेत यांवर लक्ष केंद्रित करा. Satellite वरून NPK, pH किंवा EC मोजू नका. Validated pest model आणि स्थानिक trap/scouting पुरावा नसताना 10-दिवसांचा कीड अंदाज बनवू नका; त्याऐवजी scouting मार्गदर्शन द्या.",
     reportReady: "उपलब्ध satellite layers च्या सर्व वापरण्यायोग्य प्रतिमांचा एकत्रित अहवाल तयार झाला."
   }
 };
@@ -1351,9 +1354,9 @@ export default function SatelliteView({
                   <Satellite size={18} />
                   <span className="text-xs font-bold uppercase tracking-[0.16em]">Satellite data connection</span>
                 </div>
-                <h2 className="text-lg font-bold text-white">Copernicus Sentinel + NASA open satellite imagery</h2>
+                <h2 className="text-lg font-bold text-white">Copernicus Sentinel + NASA + ISRO satellite imagery</h2>
                 <p className="mt-1 max-w-2xl text-sm text-white/55">
-                  Sentinel-2 optical indices, Sentinel-1 radar, and free NASA GIBS MODIS/VIIRS regional imagery for the selected farm boundary.
+                  Sentinel-2 optical indices, Sentinel-1 radar, NASA GIBS MODIS/VIIRS/GPM/SMAP regional context, and optional authenticated ISRO Bhoonidhi scenes for the selected farm boundary.
                 </p>
               </div>
               <div

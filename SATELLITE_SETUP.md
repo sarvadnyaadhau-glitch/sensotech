@@ -232,3 +232,51 @@ Official references:
 - Tile usage policy: https://operations.osmfoundation.org/policies/tiles/
 - Copyright and ODbL attribution: https://www.openstreetmap.org/copyright
 - OSM export/embed guide: https://wiki.openstreetmap.org/wiki/Export
+
+
+## Free/open R&D satellite expansion
+
+The current R&D/pilot phase prioritizes public satellite products and open-data access. Do not purchase PlanetScope or a paid imagery subscription at this stage.
+
+### Added NASA GIBS regional-context layers
+
+- **GPM IMERG 30-minute rainfall rate** — approximately 0.1° (~10–11 km); regional rainfall context only.
+- **SMAP enhanced passive day/night surface soil moisture** — approximately 9 km, near-surface (~0–5 cm) context; not root-zone moisture and not a farm-zone irrigation map.
+
+These public browse layers are displayed with their actual publication dates. They support regional weather/wetness context; they must not be interpreted as field-level measurements.
+
+### Added ISRO NRSC Bhoonidhi catalogue
+
+When server-side Bhoonidhi credentials are configured, the API discovers the current collection list at `/data/collections`, selects supported NISAR S-band, Resourcesat-2A and EOS-04 collection IDs that are actually present, and searches STAC items intersecting the saved farm boundary and date range.
+
+Supported catalogue families:
+- NISAR S-band: GSLC, RSLC and GCOV.
+- Resourcesat-2A: LISS-4, LISS-3 BOA and AWiFS BOA.
+- EOS-04 (RISAT-1A): MRS surface-soil-moisture product.
+
+The app attaches only an actual HTTPS preview image hosted by Bhoonidhi. It does not turn raw HDF/ZIP product files into fabricated images. Each scene retains its real acquisition date and cloud-cover metadata when supplied. If a collection is not available, credentials are absent, or a preview is missing, that source is marked unavailable.
+
+### Configure Bhoonidhi (optional for R&D)
+
+1. Create/sign in to an authorized account at https://bhoonidhi.nrsc.gov.in/.
+2. Confirm access to the collections required for research.
+3. In the Render API service, add server-side variables `BHOONIDHI_USER_ID` and `BHOONIDHI_PASSWORD`.
+4. Never add these credentials to frontend variables, GitHub, screenshots or chat.
+5. The API discovers exact collection IDs at runtime, so it can handle current and Beta collection aliases without hardcoding a retired collection name.
+
+Official API documentation: https://bhoonidhi.nrsc.gov.in/bhoonidhi-api/
+
+### SENSOTECH interpretation rules
+
+The satellite module's job is crop-health and vegetation-change monitoring, potential pest/disease scouting hotspots, and spatially supported water-stress/waterlogging context. It is **not** a satellite-based NPK, pH or EC calculator.
+
+A 10-day pest warning must use crop/crop-stage information, forecast weather, a validated crop-pest model or suitable local historical pest data, and verified field scouting/trap observations. Satellite anomalies are scouting clues, not proof of a pest species or insect presence. Where those inputs are missing, the app must say that a reliable forecast is not yet supported.
+
+Do not use GPM (~10–11 km), SMAP (~9 km) or EOS-04 (~500 m) to claim a within-farm irrigation map. Field-level water-stress candidates need suitable high-resolution time-series and ground verification.
+
+### Other research candidates not yet enabled as report imagery
+
+- **NASA NISAR L-band:** separate ASF/Earthdata source; browse access requires temporary Earthdata Cloud credentials and AWS us-west-2 access. It is not represented as integrated merely because NISAR S-band is available through Bhoonidhi.
+- **INSAT-3DS / MOSDAC:** automated download requires an approved MOSDAC account and exact product dataset IDs. Keep it pending until a specific product and authenticated preview/download workflow are validated.
+- **EnMAP:** hyperspectral research candidate, not a near-daily operational alert source.
+- **PlanetScope:** paid imagery intentionally excluded until SENSOTECH enters commercialization.

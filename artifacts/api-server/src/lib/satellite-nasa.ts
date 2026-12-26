@@ -61,6 +61,33 @@ export const NASA_GIBS_LAYERS = [
     limitation: "A 1 km pixel covers 100 hectares. It is a regional heat-context layer, not crop-leaf temperature or farm soil temperature.",
     format: "image/png",
   },
+  {
+    id: "gpm-imerg-rainfall-rate",
+    layerId: "IMERG_Precipitation_Rate_30min",
+    label: "GPM IMERG · 30-minute rainfall rate",
+    description: "Regional satellite rainfall estimate",
+    resolution: "~10–11 km",
+    limitation: "GPM IMERG is a coarse regional rainfall estimate at roughly 0.1° (~10–11 km), not a farm rain gauge or field-level rainfall map. Use it as regional weather context only.",
+    format: "image/png",
+  },
+  {
+    id: "smap-day-soil-moisture",
+    layerId: "SMAP_L2_Passive_Enhanced_Day_Soil_Moisture_Option3",
+    label: "SMAP · Day surface soil moisture",
+    description: "Regional near-surface moisture context",
+    resolution: "~9 km",
+    limitation: "SMAP enhanced passive soil moisture is a coarse near-surface (~0–5 cm) regional product at about 9 km. It does not measure root-zone water or identify within-farm irrigation zones.",
+    format: "image/png",
+  },
+  {
+    id: "smap-night-soil-moisture",
+    layerId: "SMAP_L2_Passive_Enhanced_Night_Soil_Moisture_Option3",
+    label: "SMAP · Night surface soil moisture",
+    description: "Regional near-surface moisture context",
+    resolution: "~9 km",
+    limitation: "SMAP enhanced passive soil moisture is a coarse near-surface (~0–5 cm) regional product at about 9 km. It does not measure root-zone water or identify within-farm irrigation zones.",
+    format: "image/png",
+  },
 ] as const;
 
 export type NasaGibsLayer = (typeof NASA_GIBS_LAYERS)[number]["id"];
