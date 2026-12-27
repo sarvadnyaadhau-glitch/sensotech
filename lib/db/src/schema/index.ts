@@ -1,11 +1,20 @@
-import { jsonb, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+// Export your models here. Add one export per file
+// export * from "./posts";
+//
+// Each model/table should ideally be split into different files.
+// Each model/table should define a Drizzle table, insert schema, and types:
+//
+//   import { pgTable, text, serial } from "drizzle-orm/pg-core";
+//   import { createInsertSchema } from "drizzle-zod";
+//   import { z } from "zod/v4";
+//
+//   export const postsTable = pgTable("posts", {
+//     id: serial("id").primaryKey(),
+//     title: text("title").notNull(),
+//   });
+//
+//   export const insertPostSchema = createInsertSchema(postsTable).omit({ id: true });
+//   export type InsertPost = z.infer<typeof insertPostSchema>;
+//   export type Post = typeof postsTable.$inferSelect;
 
-export const pairedSensors = pgTable("paired_sensors", {
-  id: text("id").primaryKey(),
-  pairingHash: text("pairing_hash").notNull(),
-  deviceHash: text("device_hash").notNull(),
-  ownerId: text("owner_id"),
-  farmId: text("farm_id"),
-  reading: jsonb("reading"),
-  receivedAt: timestamp("received_at", { withTimezone: true }),
-});
+export {}

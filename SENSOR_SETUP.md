@@ -1,16 +1,9 @@
-# Pairing a SENSOTECH sensor
+# Sensor 001 pilot
 
-Deploy the API and dashboard together. Configure DATABASE_URL on the API and use the same PostgreSQL database for provisioning. The original admin Mauli Firebase feed stays independent.
+Deploy the API and frontend together. The existing APK continues writing to Firebase RTDB /sensorData. Only 001 maps to this physical Mauli feed. Never route a second unit here.
 
-1. In a private terminal with DATABASE_URL configured, run `node lib/db/provision-sensor.mjs 001` from the repo root. This creates the table if needed and registers one new ID. Use a distinct 3–12 digit string for each unit. A duplicate fails without replacing credentials.
-2. Encode only the printed private QR payload as a QR using an offline QR printer. Put it inside the box and print the human-readable number separately. The first signed-in scanner claims the unit for that account and farm. Keep the device key off the label.
-3. Configure the uploader to POST fresh samples over HTTPS to `/api/sensors/001/readings` with the device's `X-Sensor-Key` header and `Content-Type: application/json`. Example body:
+The original verified owners retain their Mauli view. Scanning the private label grants the selected account and farm dashboard access to the physical sensor. A training dashboard that scans the label will display actual Mauli readings. Treat the QR like a key. Do not share it publicly.
 
-```json
-{"moisture":42,"temperature":27,"ph":6.9,"ec":620,"salinity":310,"nitrogen":115,"phosphorus":35,"potassium":190}
-```
+The API checks the printed code against a digest. The first claim stores the account and selected farm in the verified administrator's private Clerk metadata field sensotech001. Reopening the dashboard checks this field. Clerk must have a verified ADMIN_EMAIL account and working backend credentials. No new database or APK changes are required.
 
-Send numeric values in the dashboard units. Omit missing values. Each successful POST returns 204 and replaces the last sample. The timestamp is server receipt time. Do not replay buffered data as fresh. The existing single-path Firebase uploader needs this new POST for numbered sensors.
-
-4. Sign in, select the farm and scan from the camera or gallery. The active number is remembered per account and farm on this browser. Rescan on another browser or to switch units. Only the original account and farm can reuse a claimed QR. Scanning another unit does not transfer ownership of the previous one.
-5. Check the number and a known reading. The dashboard polls every 30 seconds. After 15 minutes without an upload, the sample is marked stale. A paired feed never falls back to demo readings.
+Use one API instance for this pilot. Concurrent claims are serialized only in-process. Before scaling, switch to atomic server-side claims and per-unit Firebase authorization. The QR check gates the app UI and does not change Firebase rules. Verify RTDB permissions separately before distributing hardware. To transfer the device, revoke the previous binding, rotate the private label and invalidate existing access first.

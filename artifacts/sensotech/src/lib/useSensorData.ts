@@ -138,19 +138,38 @@ function demoState(message: string): SensorDataState {
 
 export function useSensorData(farmId: string, allowLegacyMauliFeed = false) {
   const { userId } = useAuth();
-  const key = "sensotech:sensor:" + userId + ":" + farmId;
-  const [selection, select] = useState<{ key: string; id: string } | null>(
-    null,
-  );
-  function savedId() {
-    try {
-      return localStorage.getItem(key) ?? "";
-    } catch {
-      return "";
+  const key = userId + ":" + farmId;
+  const [linkedKey, setLinkedKey] = useState("");
+  const [failedKey, setFailedKey] = useState("");
+  const legacy = farmId === "mauli" && allowLegacyMauliFeed;
+  const sensorId = linkedKey === key ? "001" : "";
+  useEffect(() => {
+    if (!userId || sensorId) return;
+    let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+    async function restore() {
+      try {
+        const response = await apiFetch(
+          "/api/sensors/current?farmId=" + encodeURIComponent(farmId),
+          { signal: AbortSignal.timeout(20000) },
+        );
+        if (!response.ok) throw Error();
+        const result = await response.json();
+        if (!active) return;
+        setFailedKey("");
+        if (result.id === "001") setLinkedKey(key);
+      } catch {
+        if (!active) return;
+        setFailedKey(key);
+        timer = setTimeout(restore, 30000);
+      }
     }
-  }
-  const id = selection?.key === key ? selection.id : savedId();
-  const sensorId = /^\d{3,12}$/.test(id) ? id : "";
+    void restore();
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [userId, farmId, key, sensorId]);
   const scope = key + ":" + sensorId + ":" + allowLegacyMauliFeed;
   const [feed, update] = useState<{
     scope: string;
@@ -162,8 +181,7 @@ export function useSensorData(farmId: string, allowLegacyMauliFeed = false) {
       : emptyState("loading", "Checking sensor…");
 
   async function pair(code: string) {
-    if (!userId || !/^SENSOTECH:1:\d{3,12}:[\w-]{32}$/.test(code))
-      return "invalid";
+    if (!userId || !/^SENSOTECH:1:001:[\w-]{32}$/.test(code)) return "invalid";
     const response = await apiFetch("/api/sensors/pair", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -174,12 +192,7 @@ export function useSensorData(farmId: string, allowLegacyMauliFeed = false) {
     if (!response.ok) throw Error("Pairing unavailable");
     const { id } = await response.json();
     if (id !== code.split(":")[2]) throw Error("Sensor mismatch");
-    try {
-      localStorage.setItem(key, id);
-    } catch {
-      /* Session only */
-    }
-    select({ key, id });
+    setLinkedKey(key);
     return "ok";
   }
 
@@ -265,49 +278,15 @@ export function useSensorData(farmId: string, allowLegacyMauliFeed = false) {
           : "The last sensor update is older than 15 minutes. Refresh the device before using it for advice.",
       });
     }
-    if (sensorId) {
-      let timer: ReturnType<typeof setTimeout>;
-      async function poll() {
-        try {
-          const response = await apiFetch(
-            "/api/sensors/" +
-              sensorId +
-              "?farmId=" +
-              encodeURIComponent(farmId),
-            { signal: AbortSignal.timeout(20000) },
-          );
-          if (!response.ok) throw Error();
-          const result = await response.json();
-          if (result.id !== sensorId) throw Error();
-          if (!result.reading)
-            setState(
-              emptyState("no-data", "Waiting for the first sensor reading."),
-            );
-          else consume({ ...result.reading, receivedAt: result.receivedAt });
-        } catch {
-          setState(emptyState("error", "Sensor unavailable. Retrying…"));
-        } finally {
-          if (active) timer = setTimeout(poll, 30000);
-        }
-      }
-      void poll();
-      return () => {
-        active = false;
-        clearTimeout(timer);
-      };
-    }
-    if (farmId !== "mauli" || !allowLegacyMauliFeed) {
+    if (!sensorId && !legacy) {
       setState(
-        demoState("Demo readings only. Scan your sensor QR to connect."),
+        failedKey === key
+          ? emptyState("error", "Could not check sensor link. Retrying…")
+          : demoState("Demo readings only. Scan your sensor QR to connect."),
       );
       return;
     }
-
-    setState(
-      demoState(
-        "Temporary demo values are shown until the first real Mauli sensor reading arrives.",
-      ),
-    );
+    setState(emptyState("loading", "Checking sensor…"));
 
     const sensorRef = ref(db, "sensorData");
     const unsubscribe = onValue(
@@ -316,24 +295,21 @@ export function useSensorData(farmId: string, allowLegacyMauliFeed = false) {
         if (!active) return;
 
         if (!snapshot.exists()) {
-          setState(
-            demoState(
-              "No real reading has arrived yet. Temporary demo values are shown; they will disappear automatically when the sensor sends real data.",
-            ),
-          );
+          setState(emptyState("no-data", "Waiting for sensor 001."));
           return;
         }
-
         const raw = snapshot.val() as Record<string, unknown> | null;
         if (!raw || typeof raw !== "object") {
+          setState(emptyState("no-data", "Waiting for sensor 001."));
+          return;
+        }
+        const reportedSensor = raw.sensorId ?? raw.sensor_id;
+        if (reportedSensor != null && String(reportedSensor) !== "001") {
           setState(
-            demoState(
-              "The sensor feed is empty. Temporary demo values are shown until a real reading arrives.",
-            ),
+            emptyState("farm-mismatch", "Sensor number does not match 001."),
           );
           return;
         }
-
         const reportedFarmId =
           readText(raw.farmId) ??
           readText(raw.farm_id) ??
@@ -341,7 +317,7 @@ export function useSensorData(farmId: string, allowLegacyMauliFeed = false) {
 
         if (
           reportedFarmId &&
-          normalizeFarmId(reportedFarmId) !== normalizeFarmId(farmId)
+          normalizeFarmId(reportedFarmId) !== normalizeFarmId("mauli")
         ) {
           setState(
             emptyState(
@@ -357,9 +333,7 @@ export function useSensorData(farmId: string, allowLegacyMauliFeed = false) {
       () => {
         if (active) {
           setState(
-            demoState(
-              "Sensor connection is unavailable. Showing clearly labelled temporary demo values until real readings arrive.",
-            ),
+            emptyState("error", "Firebase sensor connection unavailable."),
           );
         }
       },
@@ -369,7 +343,7 @@ export function useSensorData(farmId: string, allowLegacyMauliFeed = false) {
       active = false;
       unsubscribe();
     };
-  }, [farmId, allowLegacyMauliFeed, scope, sensorId]);
+  }, [farmId, allowLegacyMauliFeed, scope, sensorId, failedKey, key, legacy]);
 
   return { ...state, sensorId, pair };
 }
