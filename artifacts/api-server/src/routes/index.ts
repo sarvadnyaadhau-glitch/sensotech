@@ -1,4 +1,5 @@
 import { Router, type IRouter } from "express";
+import sensors from "./sensors";
 import healthRouter from "./health";
 import newsRouter from "./news";
 import farmAIRouter from "./farm-ai";
@@ -13,6 +14,7 @@ import { requireAuth } from "../middlewares/requireAuth";
 const router: IRouter = Router();
 
 router.use(healthRouter);
+router.use("/sensors", sensors);
 router.use("/news", requireAuth, newsRouter);
 router.use("/farm-ai", requireAuth, farmAIRouter);
 router.use("/camera-ai", requireAuth, cameraAIRouter);

@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { useAuth } from "@clerk/react";
+import { apiFetch } from "./api-url";
 import { onValue, ref } from "firebase/database";
 import { db } from "./firebase";
 
@@ -51,7 +53,7 @@ const EMPTY_SENSOR_DATA: LiveSensorData = {
   fertilizer: null,
 };
 
-const MAULI_DEMO_VALUES: LiveSensorData = {
+const DEMO_VALUES: LiveSensorData = {
   nitrogen: 121,
   phosphorus: 326,
   potassium: 320,
@@ -59,7 +61,7 @@ const MAULI_DEMO_VALUES: LiveSensorData = {
   ph: 7.0,
   temperature: 28,
   ec: 650,
-  salinity: null,
+  salinity: 320,
   crop: null,
   fertilizer: null,
 };
@@ -103,7 +105,10 @@ function readTimestamp(value: unknown): Date | null {
   return null;
 }
 
-function emptyState(status: SensorFeedStatus, message: string): SensorDataState {
+function emptyState(
+  status: SensorFeedStatus,
+  message: string,
+): SensorDataState {
   return {
     data: EMPTY_SENSOR_DATA,
     loading: status === "loading",
@@ -117,9 +122,9 @@ function emptyState(status: SensorFeedStatus, message: string): SensorDataState 
   };
 }
 
-function mauliDemoState(message: string): SensorDataState {
+function demoState(message: string): SensorDataState {
   return {
-    data: MAULI_DEMO_VALUES,
+    data: DEMO_VALUES,
     loading: false,
     status: "demo",
     hasAnyReading: true,
@@ -131,37 +136,157 @@ function mauliDemoState(message: string): SensorDataState {
   };
 }
 
-/**
- * The current Firebase deployment has one legacy /sensorData feed, not a
- * farm-indexed sensor registry. It is assigned only to the physical Mauli
- * farm in this app. Demo farms must never reuse that device reading.
- *
- * A future multi-farm rollout must replace this allow-list with the actual
- * authenticated farm -> sensor assignment API; do not guess RTDB paths.
- */
-export function useSensorData(farmId: string, allowLegacyMauliFeed = false): SensorDataState {
-  const [state, setState] = useState<SensorDataState>(() =>
-    farmId === "mauli" && allowLegacyMauliFeed
-      ? mauliDemoState("Temporary demo values are shown until the first real Mauli sensor reading arrives.")
-      : emptyState("loading", "Sensor connection is loading."),
-  );
+export function useSensorData(farmId: string, allowLegacyMauliFeed = false) {
+  const { userId } = useAuth();
+  const key = userId + ":" + farmId;
+  const [linkedKey, setLinkedKey] = useState("");
+  const [failedKey, setFailedKey] = useState("");
+  const legacy = farmId === "mauli" && allowLegacyMauliFeed;
+  const sensorId = linkedKey === key ? "001" : "";
+  useEffect(() => {
+    if (!userId || sensorId) return;
+    let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+    async function restore() {
+      try {
+        const response = await apiFetch(
+          "/api/sensors/current?farmId=" + encodeURIComponent(farmId),
+          { signal: AbortSignal.timeout(20000) },
+        );
+        if (!response.ok) throw Error();
+        const result = await response.json();
+        if (!active) return;
+        setFailedKey("");
+        if (result.id === "001") setLinkedKey(key);
+      } catch {
+        if (!active) return;
+        setFailedKey(key);
+        timer = setTimeout(restore, 30000);
+      }
+    }
+    void restore();
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [userId, farmId, key, sensorId]);
+  const scope = key + ":" + sensorId + ":" + allowLegacyMauliFeed;
+  const [feed, update] = useState<{
+    scope: string;
+    value: SensorDataState;
+  } | null>(null);
+  const state =
+    feed?.scope === scope
+      ? feed.value
+      : emptyState("loading", "Checking sensor…");
+
+  async function pair(code: string) {
+    if (!userId || !/^SENSOTECH:1:001:[\w-]{32}$/.test(code)) return "invalid";
+    const response = await apiFetch("/api/sensors/pair", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code, farmId }),
+      signal: AbortSignal.timeout(20000),
+    });
+    if (response.status === 403) return "denied";
+    if (!response.ok) throw Error("Pairing unavailable");
+    const { id } = await response.json();
+    if (id !== code.split(":")[2]) throw Error("Sensor mismatch");
+    setLinkedKey(key);
+    return "ok";
+  }
 
   useEffect(() => {
     let active = true;
-
-    if (farmId !== "mauli" || !allowLegacyMauliFeed) {
-      setState(
-        emptyState(
-          "unassigned",
-          "No sensor is assigned to this demo farm. Its readings are not borrowed from another farm.",
+    const setState = (value: SensorDataState) => {
+      if (active) update({ scope, value });
+    };
+    function consume(raw: Record<string, unknown>) {
+      const data: LiveSensorData = {
+        nitrogen: readNumber(raw.nitrogen),
+        phosphorus: readNumber(raw.phosphorus),
+        potassium: readNumber(raw.potassium),
+        moisture: readNumber(raw.moisture),
+        ph: readNumber(raw.ph),
+        temperature: readNumber(raw.temperature),
+        ec: readNumber(raw.ec),
+        salinity: readNumber(
+          raw.salinity ??
+            raw.saltinity ??
+            raw.soilSalinity ??
+            raw.soil_salinity,
         ),
-      );
-      return () => {
-        active = false;
+        crop: readText(raw.crop),
+        fertilizer: readText(raw.fertilizer),
       };
-    }
 
-    setState(mauliDemoState("Temporary demo values are shown until the first real Mauli sensor reading arrives."));
+      const numericReadings = [
+        data.nitrogen,
+        data.phosphorus,
+        data.potassium,
+        data.moisture,
+        data.ph,
+        data.temperature,
+        data.ec,
+        data.salinity,
+      ];
+      const hasAnyReading = numericReadings.some((value) => value !== null);
+      const hasCompleteReadings = numericReadings.every(
+        (value) => value !== null,
+      );
+
+      if (!hasAnyReading) {
+        setState(emptyState("no-data", "Waiting for valid readings."));
+        return;
+      }
+
+      const lastUpdatedAt =
+        readTimestamp(raw.updatedAt) ??
+        readTimestamp(raw.timestamp) ??
+        readTimestamp(raw.receivedAt);
+      if (!lastUpdatedAt) {
+        setState({
+          data,
+          loading: false,
+          status: "timestamp-unknown",
+          hasAnyReading,
+          hasCompleteReadings,
+          isFresh: false,
+          isDemoFallback: false,
+          lastUpdatedAt: null,
+          message:
+            "Readings exist, but the sensor update time is missing. They are not treated as live.",
+        });
+        return;
+      }
+
+      const age = Date.now() - lastUpdatedAt.getTime();
+      const isFresh =
+        age >= -FUTURE_CLOCK_TOLERANCE_MS && age <= SENSOR_MAX_AGE_MS;
+
+      setState({
+        data,
+        loading: false,
+        status: isFresh ? "live" : "stale",
+        hasAnyReading,
+        hasCompleteReadings,
+        isFresh,
+        isDemoFallback: false,
+        lastUpdatedAt,
+        message: isFresh
+          ? "Sensor readings are recent."
+          : "The last sensor update is older than 15 minutes. Refresh the device before using it for advice.",
+      });
+    }
+    if (!sensorId && !legacy) {
+      setState(
+        failedKey === key
+          ? emptyState("error", "Could not check sensor link. Retrying…")
+          : demoState("Demo readings only. Scan your sensor QR to connect."),
+      );
+      return;
+    }
+    setState(emptyState("loading", "Checking sensor…"));
 
     const sensorRef = ref(db, "sensorData");
     const unsubscribe = onValue(
@@ -170,22 +295,30 @@ export function useSensorData(farmId: string, allowLegacyMauliFeed = false): Sen
         if (!active) return;
 
         if (!snapshot.exists()) {
-          setState(mauliDemoState("No real reading has arrived yet. Temporary demo values are shown; they will disappear automatically when the sensor sends real data."));
+          setState(emptyState("no-data", "Waiting for sensor 001."));
           return;
         }
-
         const raw = snapshot.val() as Record<string, unknown> | null;
         if (!raw || typeof raw !== "object") {
-          setState(mauliDemoState("The sensor feed is empty. Temporary demo values are shown until a real reading arrives."));
+          setState(emptyState("no-data", "Waiting for sensor 001."));
           return;
         }
-
+        const reportedSensor = raw.sensorId ?? raw.sensor_id;
+        if (reportedSensor != null && String(reportedSensor) !== "001") {
+          setState(
+            emptyState("farm-mismatch", "Sensor number does not match 001."),
+          );
+          return;
+        }
         const reportedFarmId =
           readText(raw.farmId) ??
           readText(raw.farm_id) ??
           readText(raw.assignedFarmId);
 
-        if (reportedFarmId && normalizeFarmId(reportedFarmId) !== normalizeFarmId(farmId)) {
+        if (
+          reportedFarmId &&
+          normalizeFarmId(reportedFarmId) !== normalizeFarmId("mauli")
+        ) {
           setState(
             emptyState(
               "farm-mismatch",
@@ -195,78 +328,12 @@ export function useSensorData(farmId: string, allowLegacyMauliFeed = false): Sen
           return;
         }
 
-        const data: LiveSensorData = {
-          nitrogen: readNumber(raw.nitrogen),
-          phosphorus: readNumber(raw.phosphorus),
-          potassium: readNumber(raw.potassium),
-          moisture: readNumber(raw.moisture),
-          ph: readNumber(raw.ph),
-          temperature: readNumber(raw.temperature),
-          ec: readNumber(raw.ec),
-          salinity: readNumber(raw.salinity ?? raw.saltinity ?? raw.soilSalinity ?? raw.soil_salinity),
-          crop: readText(raw.crop),
-          fertilizer: readText(raw.fertilizer),
-        };
-
-        const numericReadings = [
-          data.nitrogen,
-          data.phosphorus,
-          data.potassium,
-          data.moisture,
-          data.ph,
-          data.temperature,
-          data.ec,
-          data.salinity,
-        ];
-        const hasAnyReading = numericReadings.some((value) => value !== null);
-        const hasCompleteReadings = numericReadings.every((value) => value !== null);
-
-        if (!hasAnyReading) {
-          setState(mauliDemoState("No valid numeric reading has arrived yet. Temporary demo values are shown."));
-          return;
-        }
-
-        const lastUpdatedAt =
-          readTimestamp(raw.updatedAt) ??
-          readTimestamp(raw.timestamp) ??
-          readTimestamp(raw.receivedAt);
-        if (!lastUpdatedAt) {
-          setState({
-            data,
-            loading: false,
-            status: "timestamp-unknown",
-            hasAnyReading,
-            hasCompleteReadings,
-            isFresh: false,
-            isDemoFallback: false,
-            lastUpdatedAt: null,
-            message: "Readings exist, but the sensor update time is missing. They are not treated as live.",
-          });
-          return;
-        }
-
-        const age = Date.now() - lastUpdatedAt.getTime();
-        const isFresh =
-          age >= -FUTURE_CLOCK_TOLERANCE_MS && age <= SENSOR_MAX_AGE_MS;
-
-        setState({
-          data,
-          loading: false,
-          status: isFresh ? "live" : "stale",
-          hasAnyReading,
-          hasCompleteReadings,
-          isFresh,
-          isDemoFallback: false,
-          lastUpdatedAt,
-          message: isFresh
-            ? "Mauli sensor readings are recent."
-            : "The last sensor update is older than 15 minutes. Refresh the device before using it for advice.",
-        });
+        consume(raw);
       },
       () => {
         if (active) {
           setState(
-            mauliDemoState("Sensor connection is unavailable. Showing clearly labelled temporary demo values until real readings arrive."),
+            emptyState("error", "Firebase sensor connection unavailable."),
           );
         }
       },
@@ -276,7 +343,7 @@ export function useSensorData(farmId: string, allowLegacyMauliFeed = false): Sen
       active = false;
       unsubscribe();
     };
-  }, [farmId, allowLegacyMauliFeed]);
+  }, [farmId, allowLegacyMauliFeed, scope, sensorId, failedKey, key, legacy]);
 
-  return state;
+  return { ...state, sensorId, pair };
 }
