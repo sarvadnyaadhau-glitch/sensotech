@@ -137,135 +137,80 @@ const clerkAppearance = {
 
 
 
-function AuthExperience({
-  children,
-  mode,
-}: {
-  children: ReactNode;
-  mode: "sign-in" | "sign-up";
-}) {
-  const isSignUp = mode === "sign-up";
+const fieldAppearance = {
+  ...clerkAppearance,
+  variables: {
+    colorPrimary: "#116043",
+    colorForeground: "#172f25",
+    colorMutedForeground: "#52655c",
+    colorDanger: "#ad2727",
+    colorBackground: "#ffffff",
+    colorInput: "#ffffff",
+    colorInputForeground: "#172f25",
+    colorNeutral: "#243d32",
+    fontFamily: "Inter, system-ui, sans-serif",
+    borderRadius: "0.55rem",
+  },
+  elements: {
+    rootBox: "w-full min-w-0",
+    cardBox: "!w-full !max-w-none !bg-transparent !border-0 !shadow-none",
+    card: "!bg-transparent !border-0 !shadow-none !p-0",
+    footer: "!bg-transparent !border-0 !shadow-none",
+    logoBox: "!hidden",
+    header: "!items-start !text-left",
+    headerTitle: "!text-[#173b2c] !text-2xl !font-semibold !tracking-tight",
+    headerSubtitle: "!text-[#52655c] !text-sm",
+    socialButtonsBlockButton: "!min-h-12 !bg-white !border !border-[#bdccc3] !shadow-none hover:!bg-[#f3f7f4]",
+    socialButtonsBlockButtonText: "!text-[#172f25] !font-semibold",
+    dividerLine: "!bg-[#d9e2dc]",
+    dividerText: "!text-[#52655c]",
+    formFieldLabel: "!text-[#243d32] !text-sm !font-medium",
+    formFieldInput: "!min-h-12 !bg-white !border !border-[#a4b7ac] !text-base !text-[#172f25] placeholder:!text-[#65776e] focus:!border-[#116043] focus:!ring-2 focus:!ring-[#116043]/25",
+    formFieldInputShowPasswordButton: "!text-[#52655c]",
+    formButtonPrimary: "!min-h-12 !bg-none !bg-[#116043] !text-white !font-semibold !shadow-none hover:!bg-[#09462f]",
+    footerActionText: "!text-[#52655c]",
+    footerActionLink: "!text-[#116043] !font-semibold hover:underline",
+    identityPreviewText: "!text-[#172f25]",
+    identityPreviewEditButton: "!text-[#116043]",
+    formFieldSuccessText: "!text-[#116043]",
+    alertText: "!text-[#ad2727]",
+    otpCodeFieldInput: "!bg-white !border-[#a4b7ac] !text-[#172f25]",
+    backLink: "!text-[#116043]",
+  },
+};
 
+function AuthExperience({ children }: { children: ReactNode }) {
   return (
     <main className="sens-auth-page">
-      <div className="sens-auth-grid" aria-hidden="true" />
-      <div className="sens-auth-glow sens-auth-glow--blue" aria-hidden="true" />
-      <div className="sens-auth-glow sens-auth-glow--green" aria-hidden="true" />
-
-      <div className="sens-auth-layout">
-        <section className="sens-auth-story">
-          <a className="sens-auth-brand" href={basePath || "/"} aria-label="SENSOTECH home">
-            <img src={`${basePath}/logo.svg`} alt="" />
-            <span>
-              <strong>SENSO<span>TECH</span></strong>
-              <small>Smart Soil Intelligence</small>
-            </span>
+      <div className="sens-auth-sheet">
+        <div className="sens-auth-masthead">
+          <a href={basePath || "/"} aria-label="SENSOTECH home">
+            <img src={`${basePath}/logo.svg`} width="34" height="34" alt="" />
+            SENSOTECH
           </a>
-
-          <div className="sens-auth-copy">
-            <div className="sens-auth-kicker">
-              <span className="sens-auth-live-dot" />
-              AI-POWERED AGRICULTURE PLATFORM
-            </div>
-            <h1>
-              Smarter Farming
-              <br />
-              with <span>AI Power.</span>
-            </h1>
-            <p className="sens-auth-lead">
-              Analyze. Recommend. Grow.
-              <br />
-              Turn soil data into better decisions for every field.
-            </p>
-
-            <div className="sens-auth-features">
-              <div><span className="sens-auth-feature-icon">◉</span><span>Soil Intelligence</span></div>
-              <div><span className="sens-auth-feature-icon">⌁</span><span>Live Sensor Insights</span></div>
-              <div><span className="sens-auth-feature-icon">✧</span><span>AI Recommendations</span></div>
-            </div>
-          </div>
-
-          <div className="sens-auth-visual" aria-hidden="true">
-            <div className="sens-auth-globe">
-              <div className="sens-auth-globe-grid" />
-              <span className="sens-auth-globe-shine" />
-            </div>
-            <div className="sens-auth-orbit sens-auth-orbit--one" />
-            <div className="sens-auth-orbit sens-auth-orbit--two" />
-            <div className="sens-auth-orbit sens-auth-orbit--three" />
-            <div className="sens-auth-satellite">
-              <span className="sens-auth-solar sens-auth-solar--left" />
-              <span className="sens-auth-satellite-core" />
-              <span className="sens-auth-solar sens-auth-solar--right" />
-              <i />
-            </div>
-            <div className="sens-auth-soil-core">
-              <span className="sens-auth-core-ring" />
-              <svg viewBox="0 0 220 190" role="presentation">
-                <defs>
-                  <linearGradient id="sens-leaf-gradient" x1="0" x2="1" y1="1" y2="0">
-                    <stop offset="0" stopColor="#16b96b" />
-                    <stop offset="1" stopColor="#b6ff83" />
-                  </linearGradient>
-                  <radialGradient id="sens-soil-gradient">
-                    <stop offset="0" stopColor="#9a8051" />
-                    <stop offset="1" stopColor="#27394a" />
-                  </radialGradient>
-                </defs>
-                <ellipse cx="110" cy="145" rx="82" ry="19" fill="url(#sens-soil-gradient)" stroke="#6ce9c1" strokeOpacity=".55" />
-                <path d="M110 139 C108 108 108 72 110 36" fill="none" stroke="#8af2bd" strokeWidth="5" strokeLinecap="round" />
-                <path d="M108 86 C73 85 55 64 58 37 C91 39 109 56 108 86Z" fill="url(#sens-leaf-gradient)" />
-                <path d="M112 67 C116 35 140 18 168 22 C163 54 143 72 112 67Z" fill="url(#sens-leaf-gradient)" />
-                <path d="M108 86 C89 65 78 51 66 42 M113 65 C129 49 144 36 158 28" stroke="#d5ffe0" strokeOpacity=".65" strokeWidth="2" fill="none" />
-                <path d="M110 140 C96 151 91 159 88 169 M110 140 C124 151 130 159 134 169" stroke="#f4d6a1" strokeWidth="2.5" fill="none" strokeLinecap="round" />
-              </svg>
-            </div>
-            <div className="sens-auth-data-tag sens-auth-data-tag--left">
-              <span>NPK</span><strong>SOIL DATA</strong>
-            </div>
-            <div className="sens-auth-data-tag sens-auth-data-tag--right">
-              <span>✧</span><strong>AI INSIGHTS</strong>
-            </div>
-            <div className="sens-auth-data-tag sens-auth-data-tag--bottom">
-              <span className="sens-auth-pulse" /> CONNECTED INTELLIGENCE
-            </div>
-          </div>
-
-          <div className="sens-auth-story-footer">
-            <span className="sens-auth-shield">✓</span>
-            <span>Built for Indian agriculture</span>
-            <i />
-            <span>Smart Soil. Smarter Decisions.</span>
-          </div>
-        </section>
-
-        <section className="sens-auth-panel-wrap">
-          <div className="sens-auth-panel">
-            <div className="sens-auth-panel-brand">
-              <img src={`${basePath}/logo.svg`} alt="" />
-              <span>SENSO<span>TECH</span></span>
-            </div>
-            <div className="sens-auth-panel-intro">
-              <div className="sens-auth-panel-mark">✦</div>
-              <p className="sens-auth-welcome">{isSignUp ? "Join the future of farming" : "Welcome Back!"}</p>
-              <p className="sens-auth-panel-subtitle">
-                {isSignUp ? "Create your account and grow smarter." : "Sign in to continue your farming journey."}
-              </p>
-            </div>
-            <div className="sens-auth-clerk-form">{children}</div>
-            <div className="sens-auth-panel-footer">
-              <span className="sens-auth-lock">⌑</span>
-              <span>Secure authentication</span>
-              <i />
-              <span>Powered by Clerk</span>
-            </div>
-          </div>
-        </section>
+          <svg viewBox="0 0 480 126" aria-hidden="true" focusable="false">
+            <circle cx="383" cy="61" r="32" fill="#f4b555" />
+            <path fill="none" stroke="#425f50" strokeWidth="1.6" strokeLinecap="round"
+              d="M291 39q6-2 10 4 3-7 9-7m6-11q5-1 8 3 2-5 7-5" />
+            <path fill="#b6cbb4" d="M0 80Q63 54 112 75T236 74Q286 53 350 69T480 48V126H0Z" />
+            <path fill="#779d78" d="M0 66Q68 80 132 83T303 78T480 69V126H0Z" />
+            <path fill="#dfc477" d="M0 82Q233 78 480 103V126H0Z" />
+            <path fill="#466f4e" d="M480 77Q321 81 166 126H480Z" />
+            <path fill="#aac06b" d="M480 82Q348 90 220 126H253Q362 92 480 82M480 90Q392 98 302 126H340Q409 99 480 90M480 103Q440 108 399 126H442Z" />
+            <path fill="#204f3d" d="M0 89Q169 89 317 126H0Z" />
+            <path fill="#719255" d="M0 97Q142 99 241 126H199Q124 102 0 97M0 106Q73 109 145 126H98Z" />
+            <g fill="#214c39">
+              <path d="M369 85l2-22 3 22zm-15 1 1-16 3 16z" />
+              <path d="M357 70c-9-1-6-13 1-14 2-12 21-14 24-3 15 4 9 20-4 18-6 4-14 3-21-1Z" />
+              <ellipse cx="355" cy="71" rx="9" ry="7" />
+            </g>
+          </svg>
+        </div>
+        <div className="sens-auth-form">{children}</div>
       </div>
     </main>
   );
 }
-
 
 function DeviceProfileSync() {
   useEffect(() => {
@@ -339,13 +284,13 @@ function AuthLoading() {
 
 function SignInPage() {
   return (
-    <AuthExperience mode="sign-in">
+    <AuthExperience>
       <SignIn
         routing="path"
         path={`${basePath}/sign-in`}
         signUpUrl={`${basePath}/sign-up`}
         fallbackRedirectUrl={basePath || "/"}
-        appearance={clerkAppearance}
+        appearance={fieldAppearance}
       />
     </AuthExperience>
   );
@@ -353,13 +298,13 @@ function SignInPage() {
 
 function SignUpPage() {
   return (
-    <AuthExperience mode="sign-up">
+    <AuthExperience>
       <SignUp
         routing="path"
         path={`${basePath}/sign-up`}
         signInUrl={`${basePath}/sign-in`}
         fallbackRedirectUrl={basePath || "/"}
-        appearance={clerkAppearance}
+        appearance={fieldAppearance}
       />
     </AuthExperience>
   );
