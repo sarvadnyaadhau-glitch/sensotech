@@ -1,5 +1,5 @@
 import SensorScanner from "@/components/SensorScanner";
-import { useState, useEffect, type FormEvent } from "react";
+import { useState, useEffect, useLayoutEffect, type FormEvent } from "react";
 import { Leaf, Mic, Phone, Wind, MapPin, Search, RotateCcw } from "lucide-react";
 import { t, type Language } from "@/lib/translations";
 import { useSensorData } from "@/lib/useSensorData";
@@ -171,6 +171,10 @@ export default function FarmDashboard({
   allowLegacyMauliFeed,
   onMenuNavigate,
 }: FarmDashboardProps) {
+  useLayoutEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+  }, [farmId]);
+
   const sensor = useSensorData(farmId, allowLegacyMauliFeed);
   const { data: sensorData } = sensor;
   const [weatherLocation, setWeatherLocation] = useState(getInitialWeatherLocation);
@@ -396,7 +400,7 @@ export default function FarmDashboard({
         </div>
 
         {/* Content */}
-        <div className="sens-app-content sens-dashboard-content sens-app-content--bottom-nav flex-1 px-4 pt-4 pb-28 overflow-y-auto">
+        <div className="sens-app-content sens-dashboard-content sens-app-content--bottom-nav flex-1 px-4 pt-4 pb-28">
           {/* Weather */}
           <div className="sens-dashboard-section sens-dashboard-weather mb-5">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
