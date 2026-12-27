@@ -1,3 +1,4 @@
+import SensorScanner from "@/components/SensorScanner";
 import { useState, useEffect, type FormEvent } from "react";
 import { Leaf, Mic, Phone, Wind, MapPin, Search, RotateCcw } from "lucide-react";
 import { t, type Language } from "@/lib/translations";
@@ -389,18 +390,9 @@ export default function FarmDashboard({
               {currentFarmName} {t(lang, "dashboard")}
             </h1>
           </div>
-          <div className="flex max-w-[42%] items-center gap-1.5">
-            <div className={`h-2 w-2 rounded-full ${sensor.isFresh ? "bg-green-400 animate-pulse" : "bg-amber-400"}`} />
-            <span className="text-right text-xs text-white/70">
-              {sensor.isFresh
-                ? t(lang, "liveSensors")
-                : sensor.isDemoFallback
-                  ? (lang === "hi" ? "डेमो वैल्यू — असली नहीं" : lang === "mr" ? "डेमो मूल्य — खरे नाही" : "Demo values — not real")
-                  : sensor.status === "loading"
-                    ? "Checking sensor…"
-                    : sensor.message}
-            </span>
-          </div>
+          <span className="shrink-0 text-xs font-semibold text-green-200">
+            {sensor.isFresh ? t(lang, "liveSensors") : sensor.isDemoFallback ? (lang === "en" ? "Demo" : "डेमो") : sensor.sensorId ? "#" + sensor.sensorId : ""}
+          </span>
         </div>
 
         {/* Content */}
@@ -569,15 +561,17 @@ export default function FarmDashboard({
 
           {/* Sensor Charts - Large */}
           <div className="sens-dashboard-section sens-dashboard-sensors mb-5">
-            <h2 className="text-white font-bold text-base mb-3">
-              {t(lang, "sensorReadings")}
-            </h2>
-            <p className="mb-3 text-xs text-white/55">{sensor.message}</p>
-            {sensor.isDemoFallback && (
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <h2 className="text-white font-bold text-base">
+                {t(lang, "sensorReadings")} {sensor.sensorId && <span className="text-green-300">#{sensor.sensorId}</span>}
+              </h2>
+              <SensorScanner key={farmId} lang={lang} pair={sensor.pair} />
+            </div>
+            {sensor.isDemoFallback ? (
               <p className="mb-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs leading-5 text-amber-100">
-                {lang === "hi" ? "ये केवल अस्थायी डेमो नंबर हैं। असली सेंसर डेटा आते ही ये अपने-आप हट जाएंगे।" : lang === "mr" ? "हे फक्त तात्पुरते डेमो आकडे आहेत. खरा सेन्सर डेटा आला की ते आपोआप हटतील." : "Temporary demo values only. They will disappear automatically when real sensor readings arrive."}
+                {lang === "hi" ? "डेमो डेटा • असली रीडिंग के लिए सेंसर का QR स्कैन करें।" : lang === "mr" ? "डेमो डेटा • खऱ्या नोंदींसाठी सेन्सरचा QR स्कॅन करा." : "Demo data • Scan your sensor QR for real readings."}
               </p>
-            )}
+            ) : <p className="mb-3 text-xs text-white/70">{sensor.message}</p>}
             <div
               className="rounded-2xl p-4"
               style={{
