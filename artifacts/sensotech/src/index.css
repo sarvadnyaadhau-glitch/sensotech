@@ -336,6 +336,15 @@ input, textarea, select {
   width: 100%;
   overscroll-behavior-y: contain;
 }
+/* The document scrolls on farm pages. Let vertical swipes over the
+   horizontal forecast strip reach it as well. */
+.sens-app-dashboard .sens-dashboard-content,
+.sens-app-dashboard .sens-weather-days {
+  overscroll-behavior-y: auto;
+}
+.sens-app-dashboard .sens-dashboard-content {
+  overflow-y: visible;
+}
 .sens-app-header {
   min-width: 0;
   padding-top: max(12px, var(--sens-safe-top));
