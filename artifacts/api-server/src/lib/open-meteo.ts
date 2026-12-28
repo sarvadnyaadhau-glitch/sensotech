@@ -218,7 +218,7 @@ async function fetchMetNorwayForecast(
   const roundedLatitude = Number(latitude.toFixed(4));
   const roundedLongitude = Number(longitude.toFixed(4));
   const resolvedTimezone = timezone && timezone !== "auto" ? timezone : "Asia/Kolkata";
-  const cacheKey = roundedLatitude.toFixed(4) + ":" + roundedLongitude.toFixed(4);
+  const cacheKey = roundedLatitude.toFixed(4) + ":" + roundedLongitude.toFixed(4) + ":" + forecastDays + ":" + resolvedTimezone;
   const cached = metNoFallbackCache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) {
     return {
@@ -494,6 +494,11 @@ export async function geocodeOpenMeteoLocation(location: string): Promise<{
   const query = location.trim();
   if (!query) throw new Error("OPEN_METEO_LOCATION_REQUIRED");
 
+  // The dashboard default must work even during a geocoder outage.
+  if (/^akola,\s*maharashtra,\s*india$/i.test(query)) {
+    return { name: "Akola, Maharashtra, India", latitude: 20.7096, longitude: 76.9981, timezone: "Asia/Kolkata" };
+  }
+
   const hosts = getOpenMeteoHosts();
   const cacheKey = query.toLowerCase();
   const cached = geocodeCache.get(cacheKey);
@@ -606,42 +611,35 @@ export async function fetchOpenMeteoForecast(
   url.searchParams.set("precipitation_unit", "mm");
   if (hosts.apiKey) url.searchParams.set("apikey", hosts.apiKey);
 
-  const response = await fetch(url, { signal: AbortSignal.timeout(12_000) });
-  if (!response.ok) {
-    const upstreamBody = (await response.text().catch(() => ""))
-      .replace(/\s+/g, " ")
-      .slice(0, 500);
-    if (response.status === 429) {
-      try {
-        const fallback = await fetchMetNorwayForecast(
-          latitude,
-          longitude,
-          forecastDays,
-          locationName,
-          locationTimezone || "Asia/Kolkata",
-        );
-        const fallbackExpiry = Date.parse(fallback.cacheExpiresAt ?? "");
-        forecastCache.set(cacheKey, {
-          expiresAt: Number.isFinite(fallbackExpiry)
-            ? fallbackExpiry
-            : Date.now() + MET_NORWAY_MIN_CACHE_MS,
-          value: fallback,
-        });
-        return fallback;
-      } catch (fallbackError) {
-        const fallbackMessage =
-          fallbackError instanceof Error ? fallbackError.message : String(fallbackError);
-        throw new Error(
-          `OPEN_METEO_FORECAST_FAILED: HTTP 429; MET_NO_FALLBACK_FAILED: ${fallbackMessage}`,
-        );
-      }
+  let raw: OpenMeteoRawResponse;
+  try {
+    const response = await fetch(url, { signal: AbortSignal.timeout(6_000) });
+    if (!response.ok) {
+      const body = (await response.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 500);
+      throw new Error(`OPEN_METEO_FORECAST_FAILED: HTTP ${response.status}; ${body}`);
     }
-    throw new Error(
-      `OPEN_METEO_FORECAST_FAILED: HTTP ${response.status}; ${upstreamBody || "empty response body"}`,
-    );
+    raw = await response.json() as OpenMeteoRawResponse;
+    if (!Array.isArray(raw?.daily?.time) || !raw.daily.time.length) {
+      throw new Error("OPEN_METEO_EMPTY_FORECAST");
+    }
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : "Network failure";
+    if (reason.startsWith("OPEN_METEO_FORECAST_FAILED: HTTP 400;")) throw error;
+    try {
+      const fallback = await fetchMetNorwayForecast(
+        latitude, longitude, forecastDays, locationName, locationTimezone,
+      );
+      forecastCache.set(cacheKey, {
+        expiresAt: Date.parse(fallback.cacheExpiresAt ?? "") || Date.now() + MET_NORWAY_MIN_CACHE_MS,
+        value: fallback,
+      });
+      return fallback;
+    } catch (fallbackError) {
+      const detail = fallbackError instanceof Error ? fallbackError.message : "Network failure";
+      throw new Error(`OPEN_METEO_FORECAST_FAILED: ${reason}; MET_NO_FALLBACK_FAILED: ${detail}`);
+    }
   }
 
-  const raw = (await response.json()) as OpenMeteoRawResponse;
   const current = raw.current ?? {};
   const hourly = raw.hourly ?? {};
   const daily = raw.daily ?? {};
