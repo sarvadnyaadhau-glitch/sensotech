@@ -397,3 +397,29 @@ test("allocates MET Norway interval rainfall across local midnight and keeps dai
   assert.equal(result.daily[1].precipitationProbabilityMax, 80);
   assert.ok(Date.parse(result.fetchedAt) >= now);
 });
+
+for (const failure of ["timeout", "503", "empty"]) {
+  test("Akola default skips geocoding and recovers from " + failure, async (t) => {
+    const { fetchOpenMeteoForecastForLocation: load } = await import("./open-meteo.ts?" + failure);
+    const hosts = [];
+    t.after(() => { globalThis.fetch = originalFetch; });
+    globalThis.fetch = async (url) => {
+      hosts.push(url.hostname);
+      if (url.hostname !== "api.met.no") {
+        if (failure === "timeout") throw new DOMException("Timeout", "TimeoutError");
+        return failure === "503" ? new Response("", { status: 503 }) : Response.json({});
+      }
+      const timeseries = Array.from({ length: 120 }, (_, i) => ({
+        time: new Date(Date.now() + i * 3600000).toISOString(),
+        data: { instant: { details: { air_temperature: 25 } } },
+      }));
+      return Response.json({ properties: { timeseries } });
+    };
+    const forecast = await load("Akola, Maharashtra, India", 5);
+    assert.equal(forecast.provider, "MET Norway");
+    assert.equal(forecast.daily.length, 5);
+    assert.equal(hosts.length, 2);
+    assert.equal(hosts[0].includes("geocoding"), false);
+    assert.equal(hosts[1], "api.met.no");
+  });
+}
