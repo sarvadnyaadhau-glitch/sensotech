@@ -177,6 +177,7 @@ export default function FarmDashboard({
   const [weatherLocationInput, setWeatherLocationInput] = useState(weatherLocation);
   const [weatherForecast, setWeatherForecast] = useState<OpenMeteoForecast | null>(null);
   const [weatherLoading, setWeatherLoading] = useState(true);
+  const [weatherRetry, setWeatherRetry] = useState(0);
   const [weatherError, setWeatherError] = useState<string | null>(null);
   const weatherDays = weatherForecast ? mapOpenMeteoDays(weatherForecast) : [];
 
@@ -237,7 +238,7 @@ export default function FarmDashboard({
       cancelled = true;
       window.clearTimeout(midnightTimer);
     };
-  }, [weatherLocation]);
+  }, [weatherLocation, weatherRetry]);
   const speak = (text: string) => {
     const utter = new SpeechSynthesisUtterance(text);
     utter.lang = lang === "hi" ? "hi-IN" : lang === "mr" ? "mr-IN" : "en-IN";
@@ -540,7 +541,7 @@ export default function FarmDashboard({
             {weatherError && !weatherLoading && (
               <div className="mt-3 rounded-xl border border-amber-400/20 bg-amber-400/[0.06] px-3 py-2.5">
                 <p className="text-xs text-amber-100/80">Weather could not be loaded for “{weatherLocation}”. {weatherError}</p>
-                <p className="mt-1 text-[10px] text-white/45">Try again later. Changing cities will not bypass a provider-wide limit. No weather values are fabricated.</p>
+                <button type="button" onClick={() => setWeatherRetry(n => n + 1)} className="mt-2 rounded-lg border border-amber-200/40 px-4 py-2 text-sm text-amber-100">Retry forecast</button>
               </div>
             )}
             {weatherForecast && (
