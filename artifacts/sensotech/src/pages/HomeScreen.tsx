@@ -511,6 +511,15 @@ function FarmingNews({ lang }: { lang: Language }) {
         </div>
       )}
 
+      {!loading && items.length === 0 && (
+        <a className="block mb-3 p-3 rounded-xl bg-green-950 text-green-100 underline"
+          href="https://news.google.com/search?q=India%20agriculture%20farmers&hl=en-IN&gl=IN&ceid=IN:en"
+          target="_blank" rel="noopener noreferrer">
+          {lang === "mr" ? "Google News वर शेतीच्या बातम्या वाचा" :
+            lang === "hi" ? "Google News पर खेती की खबरें पढ़ें" : "Open farming headlines on Google News"} ↗
+        </a>
+      )}
+
       {error && (
         <div
           className="rounded-xl p-4 mb-3 text-sm text-red-100"
@@ -557,6 +566,8 @@ function FarmingNews({ lang }: { lang: Language }) {
 
       <div className="flex flex-col gap-3 mt-3">
         {items.map((item) => {
+          const action = item.videoId ? copy.watchVideo :
+            lang === "mr" ? "बातमी वाचा" : lang === "hi" ? "खबर पढ़ें" : "Read article";
           const publishedLabel = item.publishedAt
             ? new Date(item.publishedAt).toLocaleString(locale, {
                 day: "numeric",
@@ -569,18 +580,18 @@ function FarmingNews({ lang }: { lang: Language }) {
 
           return (
             <a
-              key={item.videoId}
+              key={item.id}
               href={item.url}
               target="_blank"
               rel="noopener noreferrer"
-              aria-label={item.title + " — " + copy.watchVideo}
+              aria-label={item.title + " — " + action}
               className="block rounded-xl overflow-hidden group focus:outline-none focus-visible:ring-2 focus-visible:ring-green-300"
               style={{
                 background: "rgba(0, 15, 0, 0.72)",
                 border: "1px solid rgba(74, 222, 128, 0.2)",
               }}
             >
-              <div className="relative">
+              {item.videoId && <div className="relative">
                 <img
                   src={item.thumbnailUrl}
                   alt={item.title}
@@ -609,7 +620,7 @@ function FarmingNews({ lang }: { lang: Language }) {
                 <span className="absolute left-3 bottom-3 rounded px-2 py-1 text-[10px] font-black text-white bg-red-600">
                   YouTube
                 </span>
-              </div>
+              </div>}
 
               <div className="p-3">
                 <div className="flex items-center justify-between gap-2 mb-2">
@@ -642,7 +653,7 @@ function FarmingNews({ lang }: { lang: Language }) {
                     {item.source}
                   </span>
                   <span className="inline-flex items-center gap-1.5 text-xs font-bold text-green-200">
-                    {copy.watchVideo}
+                    {action}
                     <ExternalLink size={13} />
                   </span>
                 </div>
