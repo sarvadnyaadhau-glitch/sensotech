@@ -26,20 +26,18 @@ function CircleProgress({
   label,
   unit,
   icon,
-  showProgress = true,
 }: {
   value: number | null;
-  max: number;
+  max?: number;
   color: string;
   label: string;
   unit: string;
   icon: string;
-  showProgress?: boolean;
 }) {
   const radius = 52;
   const circumference = 2 * Math.PI * radius;
   const safeValue = value !== null && Number.isFinite(value) ? value : 0;
-  const pct = showProgress ? Math.max(0, Math.min(safeValue / max, 1)) : 0;
+  const pct = max !== undefined && max > 0 ? Math.max(0, Math.min(safeValue / max, 1)) : 0;
   const filled = pct * circumference;
   const gap = circumference - filled;
 
@@ -55,7 +53,7 @@ function CircleProgress({
             stroke="rgba(255,255,255,0.07)"
             strokeWidth="11"
           />
-          <circle
+          {max !== undefined && <circle
             cx="65"
             cy="65"
             r={radius}
@@ -66,7 +64,7 @@ function CircleProgress({
             strokeDasharray={`${filled} ${gap}`}
             className="progress-ring-circle"
             style={{ filter: `drop-shadow(0 0 8px ${color}90)` }}
-          />
+          />}
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center">
           <span className="text-2xl">{icon}</span>
@@ -598,26 +596,23 @@ export default function FarmDashboard({
                 />
                 <CircleProgress
                   value={sensorData.phosphorus}
-                  max={500}
                   color="#c084fc"
                   label="Phosphorus"
-                  unit="sensor"
+                  unit={lang === "hi" ? "मूल रीडिंग" : lang === "mr" ? "मूळ नोंद" : "Raw"}
                   icon="⚗️"
                 />
                 <CircleProgress
                   value={sensorData.nitrogen}
-                  max={200}
                   color="#4ade80"
                   label={t(lang, "nitrogen")}
-                  unit="sensor"
+                  unit={lang === "hi" ? "मूल रीडिंग" : lang === "mr" ? "मूळ नोंद" : "Raw"}
                   icon="🌿"
                 />
                 <CircleProgress
                   value={sensorData.potassium}
-                  max={500}
                   color="#fb923c"
                   label="Potassium"
-                  unit="sensor"
+                  unit={lang === "hi" ? "मूल रीडिंग" : lang === "mr" ? "मूळ नोंद" : "Raw"}
                   icon="🌾"
                 />
                 <CircleProgress
@@ -630,7 +625,6 @@ export default function FarmDashboard({
                 />
                 <CircleProgress
                   value={sensorData.ec}
-                  max={3000}
                   color="#06b6d4"
                   label="EC"
                   unit="µS/cm"
@@ -638,12 +632,10 @@ export default function FarmDashboard({
                 />
                 <CircleProgress
                   value={sensorData.salinity}
-                  max={1}
                   color="#a3e635"
                   label={lang === "hi" ? "लवणता" : lang === "mr" ? "क्षारता" : "Salinity"}
-                  unit="sensor"
+                  unit={lang === "hi" ? "मूल रीडिंग" : lang === "mr" ? "मूळ नोंद" : "Raw"}
                   icon="🧂"
-                  showProgress={false}
                 />
               </div>
             </div>
