@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { classifyNewsContent, filterNewsForIndiaDate, getIndiaDateKey, parseFeed, parseYoutubeUploads, uniqueAndSort } from "./index.ts";
+import { parseAgricultureArticles, classifyNewsContent, filterNewsForIndiaDate, getIndiaDateKey, parseFeed, parseYoutubeUploads, uniqueAndSort } from "./index.ts";
 
 const feed = {
   source: "DD Kisan",
@@ -250,4 +250,18 @@ test("YouTube API fallback preserves actual publish date, source and clickable v
     { ...upload, snippet: { ...upload.snippet, videoOwnerChannelId: "wrong" } },
     { ...upload, snippet: { ...upload.snippet, title: "Cotton farming podcast" } },
   ], feed), []);
+});
+
+test("article fallback keeps distinct recent farming headlines and rejects unsafe links", () => {
+  const now = Date.parse("2026-12-28T06:00:00Z");
+  const article = (id, host = "news.google.com", age = 1000) =>
+    `<item><title>India farmers get irrigation aid - Daily</title><source>Daily</source>
+    <link>https://${host}/rss/articles/${id}?oc=5</link>
+    <pubDate>${new Date(now - age).toUTCString()}</pubDate></item>`;
+  const items = uniqueAndSort(parseAgricultureArticles(
+    article("A") + article("B") + article("A") + article("C", "example.org") +
+    article("D", undefined, 864000000), now));
+  assert.equal(items.length, 2);
+  assert.equal(items[0].title, "India farmers get irrigation aid");
+  assert.equal(items[0].videoId, "");
 });
