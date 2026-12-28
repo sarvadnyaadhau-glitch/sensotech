@@ -598,21 +598,21 @@ export default function FarmDashboard({
                   value={sensorData.phosphorus}
                   color="#c084fc"
                   label="Phosphorus"
-                  unit={lang === "hi" ? "मूल रीडिंग" : lang === "mr" ? "मूळ नोंद" : "Raw"}
+                  unit="mg/kg"
                   icon="⚗️"
                 />
                 <CircleProgress
                   value={sensorData.nitrogen}
                   color="#4ade80"
                   label={t(lang, "nitrogen")}
-                  unit={lang === "hi" ? "मूल रीडिंग" : lang === "mr" ? "मूळ नोंद" : "Raw"}
+                  unit="mg/kg"
                   icon="🌿"
                 />
                 <CircleProgress
                   value={sensorData.potassium}
                   color="#fb923c"
                   label="Potassium"
-                  unit={lang === "hi" ? "मूल रीडिंग" : lang === "mr" ? "मूळ नोंद" : "Raw"}
+                  unit="mg/kg"
                   icon="🌾"
                 />
                 <CircleProgress
@@ -634,7 +634,7 @@ export default function FarmDashboard({
                   value={sensorData.salinity}
                   color="#a3e635"
                   label={lang === "hi" ? "लवणता" : lang === "mr" ? "क्षारता" : "Salinity"}
-                  unit={lang === "hi" ? "मूल रीडिंग" : lang === "mr" ? "मूळ नोंद" : "Raw"}
+                  unit="ppm"
                   icon="🧂"
                 />
               </div>
