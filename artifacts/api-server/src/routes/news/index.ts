@@ -326,7 +326,7 @@ async function getTodayNews(forceRefresh = false): Promise<TodayNewsSnapshot> {
     return todayNewsCache;
   }
 
-  const results = await Promise.allSettled(FEEDS.map(fetchFeed));
+  const results = await loadFeeds();
   const successfulFeeds = results.filter(
     (result): result is PromiseFulfilledResult<NewsItem[]> => result.status === "fulfilled",
   );
@@ -667,13 +667,66 @@ async function fetchFeed(feed: NewsFeed): Promise<NewsItem[]> {
   }
 }
 
+export function parseAgricultureArticles(xml: string, now = Date.now()): NewsItem[] {
+  const articles: NewsItem[] = [];
+  for (const [entry] of xml.matchAll(/<item\b[^>]*>[\s\S]*?<\/item\s*>/gi)) {
+    const link = readArticleLink(entry);
+    const publishedAt = parsePublishedDate(entry);
+    if (!link || !publishedAt) continue;
+    const age = now - Date.parse(publishedAt);
+    if (age < 0 || age > 7 * STALE_CACHE_MAX_AGE_MS) continue;
+    let url: URL;
+    try { url = new URL(link); } catch { continue; }
+    if (url.origin !== "https://news.google.com" || url.username || url.password ||
+        !/^\/rss\/articles\/[A-Za-z0-9_-]+$/.test(url.pathname)) continue;
+    const source = cleanXmlText(readTag(entry, "source") ?? "").slice(0, 100) || "Google News";
+    const headline = cleanXmlText(readTag(entry, "title") ?? "");
+    const title = headline.endsWith(" - " + source)
+      ? headline.slice(0, -source.length - 3) : headline;
+    const category = classifyNewsContent(title, "");
+    if (!category) continue;
+    articles.push({
+      id: url.pathname, videoId: "", thumbnailUrl: "", summary: "",
+      title, source, category, publishedAt, url: url.origin + url.pathname + "?oc=5",
+    });
+    if (articles.length >= MAX_ITEMS) break;
+  }
+  return articles;
+}
+
+async function fetchArticles(): Promise<NewsItem[]> {
+  const response = await fetch(
+    "https://news.google.com/rss/search?q=India+agriculture+OR+farmers+OR+mandi+when:7d&hl=en-IN&gl=IN&ceid=IN:en",
+    { signal: AbortSignal.timeout(4500), redirect: "error" },
+  );
+  if (!response.ok || Number(response.headers.get("content-length")) > 2000000) {
+    throw new Error("Article feed unavailable");
+  }
+  const xml = await response.text();
+  if (xml.length > 2000000) throw new Error("Article feed too large");
+  return parseAgricultureArticles(xml);
+}
+
+async function loadFeeds() {
+  const results = await Promise.allSettled(FEEDS.map(fetchFeed));
+  if (!results.some(result => result.status === "fulfilled" && result.value.length)) {
+    try {
+      const articles = await fetchArticles();
+      if (articles.length) results.push({ status: "fulfilled", value: articles });
+    } catch {
+      console.warn("[news] Article feed unavailable");
+    }
+  }
+  return results;
+}
+
 export function uniqueAndSort(items: NewsItem[]): NewsItem[] {
   const unique = new Map<string, NewsItem>();
 
   for (const item of items) {
     // The YouTube video ID is the stable identity. Removing query strings from
     // watch URLs would strip "v=<id>" and collapse every video into one card.
-    const key = item.videoId.toLowerCase();
+    const key = item.videoId ? item.videoId.toLowerCase() : item.id;
     if (!unique.has(key)) unique.set(key, item);
   }
 
@@ -891,7 +944,7 @@ router.get("/", async (req, res) => {
     return;
   }
 
-  const results = await Promise.allSettled(FEEDS.map(fetchFeed));
+  const results = await loadFeeds();
   const successfulFeeds = results.filter(
     (result): result is PromiseFulfilledResult<NewsItem[]> =>
       result.status === "fulfilled",
