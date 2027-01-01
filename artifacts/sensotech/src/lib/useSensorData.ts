@@ -3,6 +3,7 @@ import { useAuth } from "@clerk/react";
 import { apiFetch } from "./api-url";
 import { onValue, ref } from "firebase/database";
 import { db } from "./firebase";
+import { appendStabilitySample, getStableSensorFields, SENSOR_STABILITY_WINDOW_MS, type StabilitySample, type StableSensorFields } from "./sensor-stability";
 
 export interface LiveSensorData {
   nitrogen: number | null;
@@ -38,6 +39,7 @@ export interface SensorDataState {
   isDemoFallback: boolean;
   lastUpdatedAt: Date | null;
   message: string;
+  stableFields: StableSensorFields;
 }
 
 const EMPTY_SENSOR_DATA: LiveSensorData = {
@@ -119,6 +121,7 @@ function emptyState(
     isDemoFallback: false,
     lastUpdatedAt: null,
     message,
+    stableFields: {},
   };
 }
 
@@ -133,6 +136,7 @@ function demoState(message: string): SensorDataState {
     isDemoFallback: true,
     lastUpdatedAt: null,
     message,
+    stableFields: {},
   };
 }
 
@@ -198,8 +202,19 @@ export function useSensorData(farmId: string, allowLegacyMauliFeed = false) {
 
   useEffect(() => {
     let active = true;
+    let stabilitySamples: StabilitySample[] = [];
+    let expiryTimer: ReturnType<typeof setTimeout> | undefined;
     const setState = (value: SensorDataState) => {
-      if (active) update({ scope, value });
+      clearTimeout(expiryTimer);
+      if (value.status !== "live") stabilitySamples = [];
+      if (!active) return;
+      update({ scope, value });
+      if (Object.values(value.stableFields).some(Boolean) && stabilitySamples.length) {
+        const expiresAt = stabilitySamples[0].timestamp + SENSOR_STABILITY_WINDOW_MS;
+        expiryTimer = setTimeout(() => {
+          if (active) update({ scope, value: { ...value, stableFields: {} } });
+        }, Math.max(0, expiresAt - Date.now()));
+      }
     };
     function consume(raw: Record<string, unknown>) {
       const data: LiveSensorData = {
@@ -254,6 +269,7 @@ export function useSensorData(farmId: string, allowLegacyMauliFeed = false) {
           isFresh: false,
           isDemoFallback: false,
           lastUpdatedAt: null,
+          stableFields: {},
           message:
             "Readings exist, but the sensor update time is missing. They are not treated as live.",
         });
@@ -264,8 +280,15 @@ export function useSensorData(farmId: string, allowLegacyMauliFeed = false) {
       const isFresh =
         age >= -FUTURE_CLOCK_TOLERANCE_MS && age <= SENSOR_MAX_AGE_MS;
 
+      const now = Date.now();
+      stabilitySamples = isFresh
+        ? appendStabilitySample(stabilitySamples, { timestamp: lastUpdatedAt.getTime(), data }, now)
+        : [];
+      const stableFields = isFresh ? getStableSensorFields(stabilitySamples, now) : {};
+
       setState({
         data,
+        stableFields,
         loading: false,
         status: isFresh ? "live" : "stale",
         hasAnyReading,
@@ -341,6 +364,7 @@ export function useSensorData(farmId: string, allowLegacyMauliFeed = false) {
 
     return () => {
       active = false;
+      clearTimeout(expiryTimer);
       unsubscribe();
     };
   }, [farmId, allowLegacyMauliFeed, scope, sensorId, failedKey, key, legacy]);
