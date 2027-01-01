@@ -26,6 +26,8 @@ function CircleProgress({
   label,
   unit,
   icon,
+  stable,
+  stableLabel,
 }: {
   value: number | null;
   max?: number;
@@ -33,6 +35,8 @@ function CircleProgress({
   label: string;
   unit: string;
   icon: string;
+  stable?: boolean;
+  stableLabel: string;
 }) {
   const radius = 52;
   const circumference = 2 * Math.PI * radius;
@@ -71,7 +75,12 @@ function CircleProgress({
           <span className="text-white font-black text-lg leading-none mt-0.5">
             {value === null ? "—" : safeValue}
           </span>
-          <span className="text-white/50 text-xs">{unit}</span>
+          <div className="flex items-center justify-center gap-1">
+            <span className="text-white/50 text-xs">{unit}</span>
+            {stable && <span className="inline-flex items-center gap-0.5 rounded-full bg-green-400/15 px-1.5 py-0.5 text-[10px] font-semibold text-green-300" aria-label={stableLabel}>
+              <span aria-hidden="true">✓</span> {stableLabel}
+            </span>}
+          </div>
         </div>
       </div>
       <span className="text-white/70 text-xs mt-2 text-center font-medium leading-tight">
@@ -171,6 +180,7 @@ export default function FarmDashboard({
 }: FarmDashboardProps) {
   const sensor = useSensorData(farmId, allowLegacyMauliFeed);
   const { data: sensorData } = sensor;
+  const stableLabel = lang === "hi" || lang === "mr" ? "स्थिर" : "Stable";
   const [weatherLocation, setWeatherLocation] = useState(getInitialWeatherLocation);
   const [weatherLocationInput, setWeatherLocationInput] = useState(weatherLocation);
   const [weatherForecast, setWeatherForecast] = useState<OpenMeteoForecast | null>(null);
@@ -580,6 +590,8 @@ export default function FarmDashboard({
               <div className="sens-sensor-grid grid grid-cols-2 gap-3 justify-items-center sm:grid-cols-4">
                 <CircleProgress
                   value={sensorData.moisture}
+                  stable={sensor.status === "live" && sensor.stableFields.moisture === true}
+                  stableLabel={stableLabel}
                   max={100}
                   color="#60a5fa"
                   label={t(lang, "soilMoisture")}
@@ -588,6 +600,8 @@ export default function FarmDashboard({
                 />
                 <CircleProgress
                   value={sensorData.ph}
+                  stable={sensor.status === "live" && sensor.stableFields.ph === true}
+                  stableLabel={stableLabel}
                   max={14}
                   color="#fde047"
                   label={t(lang, "phValue")}
@@ -596,6 +610,8 @@ export default function FarmDashboard({
                 />
                 <CircleProgress
                   value={sensorData.phosphorus}
+                  stable={sensor.status === "live" && sensor.stableFields.phosphorus === true}
+                  stableLabel={stableLabel}
                   color="#c084fc"
                   label="Phosphorus"
                   unit="mg/kg"
@@ -603,6 +619,8 @@ export default function FarmDashboard({
                 />
                 <CircleProgress
                   value={sensorData.nitrogen}
+                  stable={sensor.status === "live" && sensor.stableFields.nitrogen === true}
+                  stableLabel={stableLabel}
                   color="#4ade80"
                   label={t(lang, "nitrogen")}
                   unit="mg/kg"
@@ -610,6 +628,8 @@ export default function FarmDashboard({
                 />
                 <CircleProgress
                   value={sensorData.potassium}
+                  stable={sensor.status === "live" && sensor.stableFields.potassium === true}
+                  stableLabel={stableLabel}
                   color="#fb923c"
                   label="Potassium"
                   unit="mg/kg"
@@ -617,6 +637,8 @@ export default function FarmDashboard({
                 />
                 <CircleProgress
                   value={sensorData.temperature}
+                  stable={sensor.status === "live" && sensor.stableFields.temperature === true}
+                  stableLabel={stableLabel}
                   max={60}
                   color="#ef4444"
                   label="Temperature"
@@ -625,6 +647,8 @@ export default function FarmDashboard({
                 />
                 <CircleProgress
                   value={sensorData.ec}
+                  stable={sensor.status === "live" && sensor.stableFields.ec === true}
+                  stableLabel={stableLabel}
                   color="#06b6d4"
                   label="EC"
                   unit="µS/cm"
@@ -632,12 +656,19 @@ export default function FarmDashboard({
                 />
                 <CircleProgress
                   value={sensorData.salinity}
+                  stable={sensor.status === "live" && sensor.stableFields.salinity === true}
+                  stableLabel={stableLabel}
                   color="#a3e635"
                   label={lang === "hi" ? "लवणता" : lang === "mr" ? "क्षारता" : "Salinity"}
                   unit="ppm"
                   icon="🧂"
                 />
               </div>
+              {!sensor.isDemoFallback && <p className="mt-3 text-center text-[11px] leading-relaxed text-white/50">
+                {lang === "hi" ? "स्थिर: 2 मिनट के भीतर लगातार 3 रीडिंग लगभग समान हैं। यह सटीकता या लैब सत्यापन का प्रमाण नहीं है।"
+                  : lang === "mr" ? "स्थिर: 2 मिनिटांत सलग 3 नोंदी जवळपास समान आहेत. हे अचूकतेचे किंवा प्रयोगशाळेतील पडताळणीचे प्रमाण नाही."
+                    : "Stable: 3 consecutive readings are similar within 2 minutes. This does not verify measurement accuracy."}
+              </p>}
             </div>
           </div>
 
